@@ -163,7 +163,7 @@
       {
         "target": "acuan",
         "title": "Panel Acuan",
-        "body": "Di halaman **Buat**, pilih **Desain AI** dulu. Panel acuan muncul di bawahnya.",
+        "body": "Di halaman **Buat**, klik **Desain** lalu pilih **Desain AI**. Panel acuan muncul di bawahnya.",
         "fallback": "desain"
       },
       {
@@ -193,7 +193,7 @@
       {
         "target": "acuan",
         "title": "The reference panel",
-        "body": "On **Create**, choose **AI design** first. The reference panel shows below it.",
+        "body": "On **Create**, click **Design** and choose **AI design**. The reference panel shows below it.",
         "fallback": "desain"
       },
       {
@@ -277,75 +277,51 @@
     "id": [
       {
         "target": "desain",
-        "title": "Acuan untuk post baru",
-        "body": "Acuan dipakai untuk **Desain AI**. Pilih **Desain AI** di sini, lalu panel acuannya muncul di bawahnya.",
+        "title": "Contoh desain untuk post baru",
+        "body": "Buka tab **Desain AI** di sini. Kamu cukup memilih satu: contoh dari Instagram, contoh dari Carousely, atau gaya saja.",
         "fallback": ""
       },
       {
         "target": "acuan-instagram",
-        "title": "Desain dari Instagram-mu",
-        "body": "Kartu **Instagram-mu** menampilkan desain carousel yang diambil dari akun Instagram yang terhubung. Ketuk kartunya untuk **Pakai** atau melepasnya. Kalau dilepas, kartunya tetap di sini dan bisa dipakai lagi kapan saja.",
+        "title": "Ikuti desain Instagram",
+        "body": "Ketuk satu post. Yang dipakai persis post itu. Belum punya? Pakai **Akun lain** atau **Unggah contoh**.",
         "fallback": "desain"
       },
       {
         "target": "acuan-galeri",
-        "title": "Cari dari galeri",
-        "body": "Buka **Galeri template Carousely**, cari dengan **Cari template**, lalu pilih paket.",
-        "fallback": "desain"
-      },
-      {
-        "target": "acuan-tambah",
-        "title": "Tambah acuanmu sendiri",
-        "body": "Unggah gambar, potong dari grid, atau ambil dari akun Instagram lain. Desain dari Instagram-mu sudah ada di kartu **Instagram-mu**.",
-        "fallback": "desain"
-      },
-      {
-        "target": "acuan-cara",
-        "title": "Cara memakai",
-        "body": "Kalau memilih beberapa acuan, tentukan dipakai acak, bergiliran, atau satu saja.",
+        "title": "Atau contoh dari Carousely",
+        "body": "Ketuk satu contoh, atau klik **Cari dan lihat semua**.",
         "fallback": "desain"
       },
       {
         "target": "topik",
         "title": "Lanjut buat konten",
-        "body": "Tulis topik di sini atau pakai **Cari ide**. Desainnya mengikuti acuan yang dipilih."
+        "body": "Tulis topik di sini atau pakai **Ide siap pakai**. Semua slide mengikuti desain yang kamu pilih."
       }
     ],
     "en": [
       {
         "target": "desain",
-        "title": "References for new posts",
-        "body": "References are for **AI design**. Choose **AI design** here, and the reference panel shows below it.",
+        "title": "A design example for new posts",
+        "body": "Open the **AI design** tab here. You pick just one: an Instagram example, a Carousely example, or only a style.",
         "fallback": ""
       },
       {
         "target": "acuan-instagram",
-        "title": "Designs from your Instagram",
-        "body": "The **Your Instagram** card shows the carousel designs taken from your connected Instagram account. Tap the card to **Use** it or leave it out. When left out, the card stays here so you can use it again any time.",
+        "title": "Follow an Instagram design",
+        "body": "Tap one post. Exactly that post is used. None yet? Use **Another account** or **Upload a sample**.",
         "fallback": "desain"
       },
       {
         "target": "acuan-galeri",
-        "title": "Browse the gallery",
-        "body": "Open the **Carousely template gallery**, use **Search templates**, then pick a pack.",
-        "fallback": "desain"
-      },
-      {
-        "target": "acuan-tambah",
-        "title": "Add your own",
-        "body": "Upload images, cut them from a grid, or take them from another Instagram account. Designs from your own Instagram are already on the **Your Instagram** card.",
-        "fallback": "desain"
-      },
-      {
-        "target": "acuan-cara",
-        "title": "How to use them",
-        "body": "With several references, choose random, in turn, or just one.",
+        "title": "Or a Carousely example",
+        "body": "Tap one example, or click **Search and see all**.",
         "fallback": "desain"
       },
       {
         "target": "topik",
         "title": "Then create",
-        "body": "Write a topic here or use **Find ideas**. The design follows the references you picked."
+        "body": "Write a topic here or use **Ready-to-use ideas**. Every slide follows the design you picked."
       }
     ]
   },
@@ -354,13 +330,13 @@
     "id": [
       {
         "target": "cari-ide",
-        "title": "Klik Cari ide",
+        "title": "Klik Ide siap pakai",
         "body": "Mimo membuat 3 ide lengkap dengan skrip dari isi Brand-mu."
       },
       {
         "target": "daftar-konten",
         "title": "Pilih satu ide",
-        "body": "Ide muncul di daftar ini. Klik satu untuk membuka skrip slide-nya."
+        "body": "Ide muncul di daftar ini. Klik satu untuk membuka isi tiap slide-nya."
       },
       {
         "target": "topik",
@@ -377,13 +353,13 @@
       {
         "target": "",
         "title": "Buat gambarnya",
-        "body": "Setelah skrip cocok, buat gambar slide-nya, lalu periksa slide dan caption sebelum dijadwalkan."
+        "body": "Ubah teks atau petunjuk gambarnya, atau minta Mimo. Setelah cocok, tekan **Buat carousel**, lalu periksa slide dan caption sebelum dijadwalkan."
       }
     ],
     "en": [
       {
         "target": "cari-ide",
-        "title": "Click Find ideas",
+        "title": "Click Ready-to-use ideas",
         "body": "Mimo makes 3 complete ideas with scripts from your Brand."
       },
       {
@@ -406,7 +382,7 @@
       {
         "target": "",
         "title": "Make the images",
-        "body": "Once the script is right, make the slide images, then check slides and caption before scheduling."
+        "body": "Change the text or picture instructions, or ask Mimo. Once it is right, press **Create carousel**, then check slides and caption before scheduling."
       }
     ]
   },

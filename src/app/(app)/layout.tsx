@@ -20,7 +20,6 @@ import { AdminSection, Sidebar, VideoSection } from '@/components/sidebar'
 import { CreditMeter, RenewalBanner, TrialBanner } from '@/components/subscription-status'
 import { WorkspaceBadge } from '@/components/workspace-badge'
 import { currentUser, isAdmin } from '@/lib/auth'
-import { getConnection } from '@/lib/connection'
 import { canUseVideo } from '@/lib/video/access'
 
 interface AppLayoutProps {
@@ -77,7 +76,7 @@ export default async function AppLayout({ children }: AppLayoutProps) {
       />
       <div className="flex min-w-0 flex-1 flex-col md:py-3 md:pr-3">
         <div className="flex min-h-0 flex-1 flex-col overflow-hidden bg-paper md:rounded-2xl md:border md:border-hairline">
-          <header className="flex h-14 shrink-0 items-center gap-2 border-b border-hairline px-4 max-[374px]:px-3 md:px-5">
+          <header className="relative flex h-14 shrink-0 items-center gap-2 border-b border-hairline px-4 max-[374px]:px-3 md:px-5">
             <Breadcrumb />
             <div className="ml-auto flex shrink-0 items-center gap-1">
               {/* The language control lives here on every screen size, beside the notification bell. */}
@@ -137,9 +136,7 @@ async function AdminNav() {
 async function Tour() {
   const user = await currentUser()
   if (!user) return null
-  const connection = await getConnection(user.id).catch(() => null)
-  const instagramConnected = Boolean(connection && !connection.provisional)
-  return <IntlMessages namespaces={['common', 'guide']}><WelcomeVideo userId={user.id} /><ProductTour userId={user.id} instagramConnected={instagramConnected} /></IntlMessages>
+  return <IntlMessages namespaces={['common', 'guide']}><WelcomeVideo userId={user.id} /><ProductTour userId={user.id} /></IntlMessages>
 }
 
 /** The header's tour menu (top right), one tour per tutorial in the guide. */

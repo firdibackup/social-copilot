@@ -4,46 +4,43 @@
     "cutOff": "Koneksi terputus sebelum jawaban selesai. Muat ulang halaman untuk melihat jawabannya.",
     "history": "Riwayat",
     "newChat": "Chat baru",
-    "hello": "Halo, saya Mimo",
+    "startTitle": "Mau tanya atau cari ide apa?",
     "suggestions": "Saran pesan",
-    "intro": "Klik pintasan di bawah atau tulis sendiri. Mimo bisa membaca analitik akun kamu, riset akun lain dengan Intel Kompetitor, menulis skrip carousel, menyusun strategi, dan menjadwalkan konten.",
+    "startText": "Di sini kamu dapat daftar ide dan jawaban. Kalau ada ide yang cocok, tekan “Buat carousel dari ide ini”.",
+    "haveTopic": "Sudah punya topik?",
+    "toCreate": "Langsung ke Buat",
     "shortcuts": {
       "label": "Pintasan",
+      "groups": { "ideas": "Cari ide", "ask": "Tanya dan pelajari" },
       "pillar": {
-        "title": "Susun content pillar",
-        "description": "Dari brand dan konten yang paling direspons",
+        "title": "Tema apa yang cocok untuk akun saya?",
         "prompt": "Susun content pillar dari brand aku. Cek analitik akun aku dulu supaya porsi tiap pillar mengikuti topik yang paling direspons audiens, lalu usulkan strateginya."
       },
       "weekIdeas": {
-        "title": "5 ide minggu ini",
-        "description": "Sesuai pillar dan porsinya",
+        "title": "Kasih 5 ide konten untuk minggu ini",
         "prompt": "Buatkan 5 ide konten untuk minggu ini sesuai pillar aku dan porsinya. Pakai pelajaran dari konten aku yang paling ramai."
       },
       "learnAccount": {
-        "title": "Pelajari akun lain",
-        "description": "Ambil pola hook, pillar, dan frekuensinya",
+        "title": "Apa yang bisa ditiru dari akun lain?",
         "prompt": "Pelajari akun @"
       },
       "topContent": {
-        "title": "Bedah konten terlaris",
-        "description": "Kenapa konten teratas kamu berhasil",
+        "title": "Kenapa konten terlaris saya ramai?",
         "prompt": "Bedah 5 konten aku yang paling ramai 90 hari terakhir: kenapa berhasil, pola hook, topik, dan formatnya, lalu apa yang perlu aku ulangi dan hindari."
       },
       "moreLikeTop": {
-        "title": "Ide dari konten terlaris",
-        "description": "Ulangi pola yang terbukti, sudut baru",
+        "title": "Ide yang mirip konten terlaris saya",
         "prompt": "Lihat konten aku yang paling ramai, lalu buatkan 5 ide baru dengan pola yang sama tapi sudut berbeda."
       },
       "scheduleWeek": {
-        "title": "Jadwalkan minggu ini",
-        "description": "Di jam post kamu paling ramai",
+        "title": "Bantu atur jadwal posting minggu ini",
         "prompt": "Jadwalkan konten aku untuk minggu ini. Pakai jam posting terbaik dari analitik aku."
       }
     }
   },
   "composer": {
     "imageError": "Gambar tidak bisa dibaca browser. Coba gambar lain.",
-    "placeholder": "Tanya Mimo… (Enter untuk kirim, Shift + Enter untuk baris baru)",
+    "placeholder": "Minta ide atau tanya, misal: ide konten untuk hari hujan",
     "message": "Pesan untuk Mimo",
     "attach": "Lampirkan gambar atau PDF (maks. 5 MB)",
     "intel": "Intel Kompetitor",
@@ -51,9 +48,11 @@
     "sending": "Mengirim…",
     "send": "Kirim (Enter)",
     "active": "Aktif · {count} riset/hari",
-    "locked": "Tersedia di paket Pro dan Max",
+    "locked": "Belum termasuk di paketmu",
     "remove": "Hapus {name}",
-    "imageName": "gambar"
+    "imageName": "gambar",
+    "pasteLink": "Gambarnya belum ikut tersalin. Klik kanan atau tekan lama gambarnya, pilih Salin gambar, lalu tempel lagi di sini.",
+    "use": { "title": "Gambar ini untuk apa?", "show": { "name": "Tampilkan gambar ini", "words": "Buatkan konten yang menampilkan gambar ini. Topiknya: " }, "design": { "name": "Tiru desainnya", "words": "Buatkan konten yang meniru desain gambar ini. Topiknya: " }, "read": { "name": "Cukup dibaca Mimo", "words": "Baca gambar ini, lalu beri ide konten dari isinya." } }
   },
   "sessions": {
     "label": "Riwayat chat",
@@ -234,7 +233,8 @@
     "slotAverage": "rata-rata {count} interaksi, {posts} post",
     "formatLine": "{format}: {posts} post, rata-rata {count} interaksi",
     "ideaNumber": "Pilih ide {number}: {title}",
-    "makeIdea": "Buka di Buat",
+    "makeIdea": "Buat carousel dari ide ini",
+    "ideasNotYet": "Belum jadi konten, jadi pilih dulu yang kamu suka.",
     "ideasPicked": "{count} ide dipilih",
     "pickAll": "Pilih semua",
     "pickNone": "Batal pilih",

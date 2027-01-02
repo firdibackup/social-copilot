@@ -79,6 +79,12 @@ export async function listAnalyticsPosts(userId: string, accountId: string, sinc
   return rows.map(toPost)
 }
 
+/** The captions of these posts of the account, as far as they were synced. */
+export async function listCaptions(userId: string, accountId: string, permalinks: string[]): Promise<{ permalink: string | null; caption: string | null }[]> {
+  if (permalinks.length === 0) return []
+  return unwrap(await db().from('ig_media').select('permalink, caption').eq('user_id', userId).eq('account_id', accountId).in('permalink', permalinks))
+}
+
 /** Which of these Instagram posts went out through the app's worker. */
 export async function listAppMediaIds(userId: string, mediaIds: string[]): Promise<Set<string>> {
   if (mediaIds.length === 0) return new Set()

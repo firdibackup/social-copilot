@@ -14,7 +14,7 @@ export async function GET(request: Request) {
   // The editor's `user:account` scope: the asset row below must belong to both, so no connection lookup is needed.
   const [owner, accountId] = params.get('scope')?.split(':') ?? []
   const noStore = { 'cache-control': 'private, no-store' }
-  if (!isUuid(id) || ![96, 256].includes(width) || owner !== userId || !accountId) {
+  if (!isUuid(id) || ![96, 256, 640].includes(width) || owner !== userId || !accountId) {
     return new Response(null, { status: 400, headers: noStore })
   }
   try {

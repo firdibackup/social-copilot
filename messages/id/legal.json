@@ -232,7 +232,7 @@
   "refund": {
     "title": "Kebijakan Refund",
     "intro": [
-      "Kebijakan ini berlaku untuk semua pembayaran langganan {app} (paket Pro dan Max, satu bulan maupun bayar di muka untuk beberapa bulan) dan merupakan bagian dari <terms>Syarat & Ketentuan</terms>."
+      "Kebijakan ini berlaku untuk semua pembayaran langganan {app} (satu bulan maupun bayar di muka untuk beberapa bulan) dan merupakan bagian dari <terms>Syarat & Ketentuan</terms>."
     ],
     "sections": [
       {

@@ -32,7 +32,7 @@ async function AuthenticatedWorkspace({ children }: { children: ReactNode }) {
   return (
     <IntlMessages namespaces={['common', 'editor', 'brand']}><EditorProvider key={scope} scope={scope}>
       <WorkspaceFrame list={
-        <Suspense fallback={<div className="w-full shrink-0 md:w-[320px]"><LoadingState variant="line" label={t('message2')} /></div>}>
+        <Suspense fallback={<div className="w-full shrink-0 lg:w-[320px]"><LoadingState variant="line" label={t('message2')} /></div>}>
           <DraftList />
         </Suspense>
       }>{children}</WorkspaceFrame>

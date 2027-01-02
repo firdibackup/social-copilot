@@ -83,13 +83,14 @@ vi.mock('./ideas', () => ({
   recentTitles: vi.fn(async () => []),
   reviseAccountIdea: vi.fn(),
   saveAccountIdeaScript: vi.fn(),
+  setIdeaAttachment: vi.fn(),
 }))
 
 vi.mock('./content-jobs', () => ({ enqueueContentJob: vi.fn() }))
 vi.mock('./chat-schedule', () => ({ discoverScheduleRefs: vi.fn(), loadScheduleData: vi.fn() }))
 vi.mock('./analytics', () => ({ getSyncState: vi.fn(), listAnalyticsPosts: vi.fn() }))
 vi.mock('./analytics-sync', () => ({ syncAnalytics: vi.fn() }))
-vi.mock('./brand', () => ({ getAccountBrandContext: vi.fn() }))
+vi.mock('./brand', () => ({ getAccountBrandContext: vi.fn(), VISUAL_BODY_BUDGET: 900_000 }))
 vi.mock('./editorial-reference', () => ({ editorialForPrompt: vi.fn(async () => ({ guide: 'Pola editorial @kopi.a', used: 2 })) }))
 vi.mock('./billing', () => ({ creditsUsed: vi.fn(), getCurrentPeriod: vi.fn() }))
 
@@ -222,7 +223,7 @@ describe('historyText', () => {
     ]
     expect(historyText({ content: 'Ini dia', parts }).split('\n')).toEqual([
       'Ini dia',
-      '[Gambar: a.jpg]',
+      '[Gambar: a.jpg, tidak bisa dilihat lagi]',
       '[web_search "tren kopi": Tren (https://x.test)]',
       '[Skrip ideaId=idea-1 "Seduh V60", 1 slide: Mulai (dibuang owner)]',
       '[Skrip gagal: Promo: gagal]',
@@ -882,8 +883,8 @@ describe('answerChat', () => {
     const reply = await answerChat(request())
 
     expect(peak).toBe(2)
-    expect(addIdea).toHaveBeenNthCalledWith(1, USER, 'account-1', expect.objectContaining({ title: 'Satu' }))
-    expect(addIdea).toHaveBeenNthCalledWith(2, USER, 'account-1', expect.objectContaining({ title: 'Dua' }))
+    expect(addIdea).toHaveBeenNthCalledWith(1, USER, 'account-1', expect.objectContaining({ title: 'Satu' }), null)
+    expect(addIdea).toHaveBeenNthCalledWith(2, USER, 'account-1', expect.objectContaining({ title: 'Dua' }), null)
     expect(reply.parts).toEqual([
       expect.objectContaining({ type: 'scripts', items: [expect.objectContaining({ ideaId: 'idea-1' }), expect.objectContaining({ ideaId: 'idea-2' })] }),
     ])
@@ -951,7 +952,7 @@ describe('answerChat', () => {
 
     const reply = await answerChat(request())
 
-    expect(addIdea).toHaveBeenCalledWith(USER, 'account-1', expect.objectContaining({ title: 'Latte art' }))
+    expect(addIdea).toHaveBeenCalledWith(USER, 'account-1', expect.objectContaining({ title: 'Latte art' }), null)
     expect(enqueueContentJob).not.toHaveBeenCalled()
     expect(reply.parts).toEqual([
       { type: 'scripts', items: [expect.objectContaining({ ideaId: 'idea-1', title: 'Latte art' })], errors: [] },

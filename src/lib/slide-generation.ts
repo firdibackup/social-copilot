@@ -11,10 +11,12 @@ import { drawImage, imageErrorMessage, imageLog, PhotoAreaMissing, polaSlide, ty
 import type { ImageFormat, SlideDesign } from './image-options'
 import { stampLogo } from './logo-stamp'
 import { stampMarks } from './mark-stamp'
-import { ImageChannelsBusy, RouterApiError } from './nine-router'
+import { ImageChannelsBusy, isRefusedPrompt, RouterApiError } from './nine-router'
 import { POLA_LOGO_AREA } from './pola-gpt'
+import { returnPostCharge } from './post-charge'
 import { getPost, type Post } from './posts'
 import { padToFormat, toReferenceDataUrl, toSlideJpeg, toSystemDataUrl } from './slide-image'
+import { composeScene, shownChanges } from './slide-photos'
 import { loadDesignSet, postDesignSlides } from './template-sets'
 import { parseSlots } from './template-system'
 import {
@@ -23,6 +25,7 @@ import {
   failSlide,
   findSlideAsset,
   findSlideAssetAt,
+  keepScene,
   listUnfinishedSlides,
   requeueSlide,
   SlideError,
@@ -117,9 +120,9 @@ export async function slideDesign(userId: string, post: Post, slide: { headline:
   return { templates: set.templates, pack: set.pack, marks: set.marks[slide.role ?? 'isi'] ?? set.marks.single ?? [], cover, previous }
 }
 
-/** 9Router unreachable or too slow, throttled, failing on its side, or no place left for the owner's photo: worth another try. */
+/** Anything but a prompt the model turned down: worth another try, also a channel that refuses its account (403) or a slide with no place left for the owner's photo. */
 export function isTransientSlideError(error: unknown): boolean {
-  return error instanceof PhotoAreaMissing || error instanceof RouterApiError && (error.status === 0 || error.status === 429 || error.status >= 500)
+  return error instanceof PhotoAreaMissing || error instanceof RouterApiError && !isRefusedPrompt(error)
 }
 
 /**
@@ -140,7 +143,7 @@ export async function processSlide({ userId, accountId, attemptCount, slide, lea
       'content_slide',
       { postId: slide.postId, position: slide.position, headline: slide.headline, scene: slide.scene },
       async () => {
-        const [post, unfinished, { palette, original, language }] = await Promise.all([
+        const [post, unfinished, { palette, original, style, language }] = await Promise.all([
           getPost(userId, slide.postId), listUnfinishedSlides(userId, slide.postId), postLook(userId, slide.postId),
         ])
         if (!post) throw new SlideError('Post tidak ditemukan.')
@@ -157,20 +160,24 @@ export async function processSlide({ userId, accountId, attemptCount, slide, lea
           example: slide.example,
           productGroupIds: slide.productGroupIds,
           photoIds: slide.photoIds,
+          photoChanges: slide.photoChanges,
+          attachedPhoto: slide.attachmentPath,
           includeLogo: slide.includeLogo,
           // A slide with a reference or example follows that, never another AI slide (drawImage drops it too).
           siblingImage: slide.referenceImageId || slide.example || design ? null : await siblingImage(userId, post, slide.role, null, pola),
           edit: null,
-          attachment: slide.attachmentPath ? { path: slide.attachmentPath, note: slide.attachmentNote } : null,
+          attachment: slide.attachmentPath && slide.attachmentNote ? { path: slide.attachmentPath, note: slide.attachmentNote } : null,
           slide: position,
           palette,
           original,
+          style,
           language,
           design,
           postId: slide.postId,
         }, watch!.signal)
         await watch!.check()
         assetId = await storeSlideImage(userId, accountId, drawn, slide.format, slide.includeLogo)
+        if (drawn.kept.length > 0) await keepScene(slide.id, composeScene(slide.scene, slide.photoIds, shownChanges(slide.photoChanges, drawn.kept)), lease)
         await attachSlide(slide.id, assetId, lease)
         assetId = null
         return drawn
@@ -190,6 +197,7 @@ export async function processSlide({ userId, accountId, attemptCount, slide, lea
         await requeueSlide(slide.id, message, RETRY_DELAYS_MS[Math.min(attemptCount, RETRY_DELAYS_MS.length) - 1], lease)
       } else {
         await failSlide(slide.id, message, lease)
+        await returnPostCharge(userId, slide.postId)
       }
     } catch (failure) {
       // The slide stays generating and is taken again after 5 minutes.

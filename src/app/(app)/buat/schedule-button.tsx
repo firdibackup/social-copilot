@@ -52,6 +52,8 @@ interface ScheduleButtonProps {
   /** The next empty posting slots, earliest first: the first is offered in one click, the rest as the queue. */
   queue: Slot[]
   disabled: boolean
+  /** Why it can't be scheduled yet, said under the button. */
+  reason?: string | null
 }
 
 function confirmNow(event: MouseEvent<HTMLButtonElement>, locale: Locale = 'id') {
@@ -65,7 +67,7 @@ function confirmNow(event: MouseEvent<HTMLButtonElement>, locale: Locale = 'id')
 }
 
 /** Left: the Jadwalkan dialog. Right: the suggested slot in one click. */
-export function ScheduleButton({ post, caption, assetIds, slot, queue, disabled }: ScheduleButtonProps) {
+export function ScheduleButton({ post, caption, assetIds, slot, queue, disabled, reason }: ScheduleButtonProps) {
   const t = useTranslations('editor.scheduleButton')
   const locale = useLocale()
 
@@ -142,7 +144,8 @@ export function ScheduleButton({ post, caption, assetIds, slot, queue, disabled 
           </button>
         </form>
       </div>
-      {state.error && (
+      {reason && <p className="text-right text-xs text-ink-muted">{reason}</p>}
+      {state.error && !reason && (
         <p role="alert" className="max-w-xs text-right text-xs text-red-700">
           {state.error}
         </p>

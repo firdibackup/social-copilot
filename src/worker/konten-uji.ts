@@ -1,6 +1,7 @@
-// The test site's main worker: writes and draws carousels, and nothing else. No publishing, Stories, Threads, DMs,
+// The test site's main worker: writes and draws carousels and answers Mimo's chat, and nothing else. No publishing, Stories, Threads, DMs,
 // comments, payments, trends, Gemini login or reports, so it can't reach a person or a real account. Production runs index.ts.
 import { releaseStaleCredits } from '@/lib/ai'
+import { claimChatJob, processChatJob } from '@/lib/chat-jobs'
 import { processContentJob } from '@/lib/content-generation'
 import { claimContentJob, claimTemplateJob } from '@/lib/content-jobs'
 import { claimEditorialReference, processEditorialReference } from '@/lib/editorial-reference'
@@ -12,8 +13,8 @@ import { claimNextSlide } from '@/lib/slides'
 import { processTemplateJob } from '@/lib/template-job'
 
 const IDLE_MS = 3_000
-/** Fewer than production's 6: both share one 9Router. */
-const SLIDE_SLOTS = 2
+/** Fewer than production's 6, as both share one 9Router, but enough for a six-slide post in its two waves. */
+const SLIDE_SLOTS = 4
 const CREDITS_MS = 60_000
 
 if (!/^http:\/\/(127\.0\.0\.1|localhost)[:/]/.test(process.env.NEXT_PUBLIC_SUPABASE_URL ?? '')) {
@@ -54,12 +55,13 @@ async function credits(): Promise<void> {
 }
 
 async function main(): Promise<void> {
-  console.log('[konten-uji] berjalan: carousel saja, tanpa penerbitan')
+  console.log('[konten-uji] berjalan: carousel dan Mimo saja, tanpa penerbitan')
   await Promise.all([
     serve('naskah', claimContentJob, processContentJob),
     serve('templat', claimTemplateJob, processTemplateJob),
     serve('revisi', claimSlideEdit, processSlideEditJob),
     serve('ide', claimIdeaJob, processIdeaJob),
+    serve('mimo', claimChatJob, processChatJob),
     serve('acuan', claimEditorialReference, processEditorialReference),
     ...Array.from({ length: SLIDE_SLOTS }, () => serve('slide', claimNextSlide, processSlide)),
     credits(),

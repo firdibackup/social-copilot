@@ -307,8 +307,8 @@
       "height": 66,
       "autoFit": {
        "enabled": true,
-       "min": 24,
-       "max": 30
+       "min": 32,
+       "max": 32
       },
       "verticalAlign": "middle"
      },
@@ -320,7 +320,7 @@
          "style": {
           "fontFamily": "Inter",
           "fontStyle": "Regular",
-          "fontSize": 30,
+          "fontSize": 32,
           "axes": {
            "wght": 700
           },
@@ -484,7 +484,7 @@
       "height": 120,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 34
       },
       "verticalAlign": "top"
@@ -554,8 +554,8 @@
       "height": 44,
       "autoFit": {
        "enabled": false,
-       "min": 24,
-       "max": 30
+       "min": 32,
+       "max": 32
       },
       "verticalAlign": "top"
      },
@@ -567,7 +567,7 @@
          "style": {
           "fontFamily": "Inter",
           "fontStyle": "Regular",
-          "fontSize": 30,
+          "fontSize": 32,
           "axes": {
            "wght": 600
           },
@@ -597,14 +597,14 @@
      "id": "392e70c3-d522-44a2-a7b9-d00405fead9a",
      "name": "Geser",
      "transform": {
-      "x": 684,
+      "x": 784,
       "y": 1256,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
      },
      "size": {
-      "width": 300,
+      "width": 200,
       "height": 44
      },
      "opacity": 1,
@@ -620,12 +620,12 @@
      "type": "text",
      "box": {
       "mode": "fixed",
-      "width": 300,
+      "width": 200,
       "height": 44,
       "autoFit": {
        "enabled": false,
-       "min": 24,
-       "max": 30
+       "min": 32,
+       "max": 32
       },
       "verticalAlign": "top"
      },
@@ -637,7 +637,7 @@
          "style": {
           "fontFamily": "Inter",
           "fontStyle": "Regular",
-          "fontSize": 30,
+          "fontSize": 32,
           "axes": {
            "wght": 700
           },
@@ -776,14 +776,14 @@
      "name": "Kaca",
      "transform": {
       "x": 72,
-      "y": 140,
+      "y": 110,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
      },
      "size": {
       "width": 936,
-      "height": 1020
+      "height": 1106
      },
      "opacity": 1,
      "effects": [
@@ -838,14 +838,14 @@
      "name": "Foto poin",
      "transform": {
       "x": 120,
-      "y": 188,
+      "y": 158,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
      },
      "size": {
       "width": 840,
-      "height": 470
+      "height": 400
      },
      "opacity": 1,
      "type": "shape",
@@ -891,7 +891,7 @@
      "name": "Kategori (latar)",
      "transform": {
       "x": 120,
-      "y": 702,
+      "y": 594,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
@@ -921,7 +921,7 @@
      "name": "Kategori",
      "transform": {
       "x": 120,
-      "y": 702,
+      "y": 594,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
@@ -949,8 +949,8 @@
       "height": 66,
       "autoFit": {
        "enabled": true,
-       "min": 24,
-       "max": 30
+       "min": 32,
+       "max": 32
       },
       "verticalAlign": "middle"
      },
@@ -962,7 +962,7 @@
          "style": {
           "fontFamily": "Inter",
           "fontStyle": "Regular",
-          "fontSize": 30,
+          "fontSize": 32,
           "axes": {
            "wght": 700
           },
@@ -993,14 +993,14 @@
      "name": "Judul poin",
      "transform": {
       "x": 120,
-      "y": 792,
+      "y": 688,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
      },
      "size": {
       "width": 840,
-      "height": 160
+      "height": 180
      },
      "opacity": 1,
      "data": {
@@ -1018,10 +1018,10 @@
      "box": {
       "mode": "fixed",
       "width": 840,
-      "height": 160,
+      "height": 180,
       "autoFit": {
        "enabled": true,
-       "min": 32,
+       "min": 40,
        "max": 58
       },
       "verticalAlign": "top"
@@ -1098,14 +1098,14 @@
      "name": "Isi poin",
      "transform": {
       "x": 120,
-      "y": 968,
+      "y": 884,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
      },
      "size": {
       "width": 840,
-      "height": 160
+      "height": 300
      },
      "opacity": 1,
      "data": {
@@ -1123,11 +1123,11 @@
      "box": {
       "mode": "fixed",
       "width": 840,
-      "height": 160,
+      "height": 300,
       "autoFit": {
        "enabled": true,
-       "min": 24,
-       "max": 34
+       "min": 32,
+       "max": 40
       },
       "verticalAlign": "top"
      },
@@ -1139,7 +1139,7 @@
          "style": {
           "fontFamily": "Inter",
           "fontStyle": "Regular",
-          "fontSize": 34,
+          "fontSize": 40,
           "axes": {
            "wght": 400
           },
@@ -1196,8 +1196,8 @@
       "height": 44,
       "autoFit": {
        "enabled": false,
-       "min": 24,
-       "max": 30
+       "min": 32,
+       "max": 32
       },
       "verticalAlign": "top"
      },
@@ -1209,7 +1209,7 @@
          "style": {
           "fontFamily": "Inter",
           "fontStyle": "Regular",
-          "fontSize": 30,
+          "fontSize": 32,
           "axes": {
            "wght": 600
           },
@@ -1351,14 +1351,14 @@
      "name": "Kaca",
      "transform": {
       "x": 132,
-      "y": 380,
+      "y": 300,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
      },
      "size": {
       "width": 816,
-      "height": 560
+      "height": 750
      },
      "opacity": 1,
      "effects": [
@@ -1413,14 +1413,14 @@
      "name": "Penutup",
      "transform": {
       "x": 180,
-      "y": 450,
+      "y": 372,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
      },
      "size": {
       "width": 720,
-      "height": 240
+      "height": 210
      },
      "opacity": 1,
      "data": {
@@ -1438,7 +1438,7 @@
      "box": {
       "mode": "fixed",
       "width": 720,
-      "height": 240,
+      "height": 210,
       "autoFit": {
        "enabled": true,
        "min": 42,
@@ -1514,11 +1514,83 @@
      ]
     },
     {
+     "id": "0b7c5d1e-6f43-4a8e-9c21-5a7be3f0d417",
+     "name": "Isi penutup",
+     "transform": {
+      "x": 180,
+      "y": 606,
+      "scaleX": 1,
+      "scaleY": 1,
+      "rotation": 0
+     },
+     "size": {
+      "width": 720,
+      "height": 236
+     },
+     "opacity": 1,
+     "data": {
+      "carousely": {
+       "field": {
+        "kind": "text",
+        "mode": "ai",
+        "prompt": "Satu atau dua kalimat yang merangkum isinya.",
+        "length": "long"
+       },
+       "role": "isi"
+      }
+     },
+     "type": "text",
+     "box": {
+      "mode": "fixed",
+      "width": 720,
+      "height": 236,
+      "autoFit": {
+       "enabled": true,
+       "min": 32,
+       "max": 40
+      },
+      "verticalAlign": "top"
+     },
+     "content": [
+      {
+       "runs": [
+        {
+         "text": "Kopi hangat, kursi empuk, dan playlist pelan. Buka sampai jam 11 malam.",
+         "style": {
+          "fontFamily": "Inter",
+          "fontStyle": "Regular",
+          "fontSize": 40,
+          "axes": {
+           "wght": 400
+          },
+          "fill": {
+           "type": "solid",
+           "color": {
+            "srgb": {
+             "r": 0.0902,
+             "g": 0.0941,
+             "b": 0.1529,
+             "a": 1.0
+            }
+           }
+          }
+         }
+        }
+       ],
+       "style": {
+        "align": "center",
+        "direction": "auto",
+        "lineHeight": 1.42
+       }
+      }
+     ]
+    },
+    {
      "id": "c8f6ddd5-3b3f-4fff-8670-c8addd5d8df1",
      "name": "Ajakan (latar)",
      "transform": {
       "x": 310,
-      "y": 776,
+      "y": 890,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
@@ -1548,7 +1620,7 @@
      "name": "Ajakan",
      "transform": {
       "x": 310,
-      "y": 776,
+      "y": 890,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
@@ -1574,8 +1646,8 @@
       "height": 88,
       "autoFit": {
        "enabled": true,
-       "min": 24,
-       "max": 30
+       "min": 32,
+       "max": 32
       },
       "verticalAlign": "middle"
      },
@@ -1587,7 +1659,7 @@
          "style": {
           "fontFamily": "Inter",
           "fontStyle": "Regular",
-          "fontSize": 30,
+          "fontSize": 32,
           "axes": {
            "wght": 700
           },
@@ -1644,8 +1716,8 @@
       "height": 44,
       "autoFit": {
        "enabled": false,
-       "min": 24,
-       "max": 30
+       "min": 32,
+       "max": 32
       },
       "verticalAlign": "top"
      },
@@ -1657,7 +1729,7 @@
          "style": {
           "fontFamily": "Inter",
           "fontStyle": "Regular",
-          "fontSize": 30,
+          "fontSize": 32,
           "axes": {
            "wght": 600
           },

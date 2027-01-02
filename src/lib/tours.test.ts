@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest'
 import { NAV_ITEMS, tourTarget } from '@/components/nav-items'
 import { BRAND_TABS, brandTabTarget } from '@/app/(app)/(halaman)/brand/brand-tabs'
 import { guideImage, tourVideo } from './panduan-images'
-import { APP_TOUR_NEXT, awaited, findTour, pendingTours, skippedWith, tourForNow, tourHref, tourPageKey, tourSlugs, type TourPage } from './tours'
+import { awaited, findTour, pendingTours, skippedWith, tourForNow, tourHref, tourSlugs, type TourPage } from './tours'
 
 const files = (dir: string): string[] => readdirSync(dir).flatMap((name) => {
   const path = join(dir, name)
@@ -27,8 +27,8 @@ describe('tours', () => {
   })
 
   it('lead from the app tour to connecting Instagram, on Pengaturan', () => {
-    expect(tourHref(APP_TOUR_NEXT)).toBe('/pengaturan?tur=hubungkan-instagram')
-    expect(findTour(APP_TOUR_NEXT, 'id')!.steps.some((step) => step.target === 'ig-hubungkan')).toBe(true)
+    expect(tourHref('hubungkan-instagram')).toBe('/pengaturan?tur=hubungkan-instagram')
+    expect(findTour('hubungkan-instagram', 'id')!.steps.some((step) => step.target === 'ig-hubungkan')).toBe(true)
   })
 
   it('show only pictures that were synced, in both languages', () => {
@@ -72,12 +72,9 @@ describe('tours', () => {
     expect(now('?ide=1')).toBeNull()
     expect(now('?ide=1', 'boost-berita')).toBe('boost-di-buat')
     expect(now('?id=1')).toBeNull()
-    // An older post that is opened is left alone; the one just made gets its tour once its slides are there.
+    // The result tour waits in the tour menu: two tours in a row were one too many.
     expect(now('?id=1', 'edit-desain')).toBeNull()
-    expect(awaited(pending)).toEqual(['sedang-dibuat'])
-    const made = new Set(['sedang-dibuat'])
-    expect(tourForNow(pending, page({ search: '?id=1', shown: made }))).toBeNull()
-    expect(tourForNow(pending, page({ search: '?id=1', onScreen: (target) => target === 'edit-desain', shown: made }))).toBe('hasil-carousel')
+    expect(awaited(pending)).toEqual([])
     expect(tourForNow(pendingTours('/boost', unseen), page())).toBe('kenali-boost')
   })
 
@@ -88,10 +85,10 @@ describe('tours', () => {
     expect(tourForNow(pending, page({ search: '?ide=1', onScreen: (target) => target === 'boost-berita', filled }))).toBe('boost-di-buat')
   })
 
-  it('hold after the app tour until another page, post or idea is opened', () => {
-    expect(tourPageKey('/kalender', '?tampilan=minggu')).toBe(tourPageKey('/kalender', ''))
-    expect(tourPageKey('/boost', '')).not.toBe(tourPageKey('/kalender', ''))
-    expect(tourPageKey('/buat', '?id=1')).not.toBe(tourPageKey('/buat', '?baru=1'))
+  it('point at something on every card of Buat', () => {
+    for (const locale of ['id', 'en'] as const) {
+      expect(findTour('buat-carousel', locale)!.steps.map((step) => step.target)).toEqual(['tulis-topik', 'desain-tab', 'tombol-buat'])
+    }
   })
 
   it('keep the app tour to seven cards, all on elements', () => {

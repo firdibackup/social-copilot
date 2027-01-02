@@ -4,6 +4,7 @@ import { loadSlidePhotos, type SlidePhoto } from './assets'
 import { loadAttachment } from './attachments'
 import { getBrandVisual, loadReferenceImage, VISUAL_BODY_BUDGET, type BrandVisual } from './brand'
 import { buildImagePrompt, drawImage, EDIT_PROPORTIONS, imageErrorMessage, imageLog, PhotoAreaMissing } from './image-ai'
+import { DESIGN_STYLES, type DesignStyleId } from './design-styles'
 import type { ImageInput } from './image-options'
 import { NO_COPIED_LOGO } from './logo-options'
 import { chatCompletion, generateImage, RouterApiError } from './nine-router'
@@ -242,6 +243,21 @@ describe('design styles in the prompt', () => {
     for (const role of ['cover', 'isi', 'cta'] as const) expect(carousel(role)).toContain('Design style: Minimalis Modern.')
   })
 
+  it.each(Object.keys(DESIGN_STYLES) as DesignStyleId[])('draws a post in the style picked for it, %s, over the brand’s own', (id) => {
+    const style = DESIGN_STYLES[id]
+    const own: BrandVisual = { ...BRAND, designStyle: id === 'bold' ? 'natural' : 'bold', visualStyle: 'Cat air lembut' }
+    for (const role of ['cover', 'isi', 'cta'] as const) {
+      for (const brand of [own, null]) {
+        const prompt = buildImagePrompt({ ...INPUT, style: id, slide: { index: 2, count: 5, role } }, brand, [])
+        expect(prompt).toContain(`Design style: ${style.label}.`)
+        expect(prompt).toContain(style.look)
+        expect(prompt).toContain(style.layouts[role])
+        expect(prompt).not.toContain('Cat air lembut')
+      }
+    }
+    expect(buildImagePrompt({ ...INPUT, style: id, slide: { index: 1, count: 5, role: 'cover' } }, own, [])).toContain('Brand colours:')
+  })
+
   it('takes the style’s fonts when the owner picked none', () => {
     expect(carousel('cover')).toContain('Set it in Plus Jakarta Sans bold')
     const bold = buildImagePrompt(INPUT, { ...minimal, designStyle: 'bold' }, [])
@@ -430,7 +446,7 @@ describe('drawImage', () => {
 
     expect(Buffer.from(drawn.bytes)).toEqual(JPEG)
     expect(drawn).toMatchObject({ sent: [], skipped: [] })
-    expect(vi.mocked(generateImage).mock.calls[0][0]).toEqual({ prompt: drawn.prompt, size: '1088x1360', images: [] })
+    expect(vi.mocked(generateImage).mock.calls[0][0]).toEqual({ prompt: drawn.prompt, size: '1088x1360', images: [], everyChannel: true, group: undefined })
   })
 
   it('asks for the square size', async () => {
@@ -692,7 +708,7 @@ describe('drawImage', () => {
 
     const drawn = await drawImage(USER, ACCOUNT, { ...INPUT, attachment: { path, note: 'Follow its layout.' } })
 
-    expect(loadAttachment).toHaveBeenCalledWith(USER, path)
+    expect(loadAttachment).toHaveBeenCalledWith(USER, path, { small: true })
     expect(vi.mocked(generateImage).mock.calls[0][0].images).toEqual([stored])
     expect(drawn.sent).toEqual(['attachment'])
   })
@@ -787,7 +803,7 @@ describe('drawImage', () => {
 
 describe('imageLog', () => {
   it('keeps the byte count, the prompt and what was sent, never image data', () => {
-    const drawn = { bytes: new Uint8Array(1234), prompt: 'Kafe', sent: ['sibling' as const], skipped: ['logo (tidak ditemukan)'], marks: { marks: [], slide: null, handle: null }, pola: false }
+    const drawn = { bytes: new Uint8Array(1234), prompt: 'Kafe', sent: ['sibling' as const], skipped: ['logo (tidak ditemukan)'], marks: { marks: [], slide: null, handle: null }, pola: false, kept: [] }
 
     expect(imageLog(drawn)).toEqual({ bytes: 1234, prompt: 'Kafe', sent: ['sibling'], skipped: ['logo (tidak ditemukan)'], marks: [] })
   })
@@ -885,7 +901,7 @@ describe('drawImage for a template slide', () => {
     expect(drawn.prompt).not.toContain(INPUT.scene)
     expect(drawn.bytes).toBe(PLACED)
 
-    expect((await drawImage(USER, ACCOUNT, { ...slide, productGroupIds: [] })).prompt).not.toContain('PHOTO AREA')
+    expect((await drawImage(USER, ACCOUNT, { ...slide, productGroupIds: [], photoIds: [] })).prompt).not.toContain('PHOTO AREA')
     vi.mocked(loadSlidePhotos).mockReset().mockResolvedValue([])
   })
 
@@ -909,7 +925,9 @@ describe('imageErrorMessage', () => {
   it('tells the owner what to do when no image came, without the provider’s own words', () => {
     const refused = 'AI tidak bisa membuat gambar ini. Ubah instruksinya, lalu coba lagi.'
     expect(imageErrorMessage(new RouterApiError('Codex did not return an image.', 200))).toBe(refused)
-    expect(imageErrorMessage(new RouterApiError('model is not supported', 400))).toBe(refused)
+    expect(imageErrorMessage(new RouterApiError('rejected by the safety system', 400))).toBe(refused)
+    // The service's own trouble: the owner's instructions are fine.
+    expect(imageErrorMessage(new RouterApiError('model is not supported', 400))).toBe('Layanan AI sedang bermasalah. Coba lagi nanti.')
   })
 
   it('falls back to the AI messages', () => {

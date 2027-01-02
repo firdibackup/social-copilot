@@ -5,7 +5,7 @@
     "heading": "Instagram AI Carousel by Carousely",
     "lead": "Carousely helps you make an Instagram carousel from an idea: a script for each slide, a design that follows your brand, and a caption. You still check and edit the result before it is published.",
     "sections": [
-      { "title": "How it works", "steps": ["Fill in your brand.", "Write a topic or use Find ideas.", "Read and fix the script for each slide.", "Choose Carousely template or AI design.", "Check it, then schedule or publish."] },
+      { "title": "How it works", "steps": ["Fill in your brand.", "Write a topic or use Ready-to-use ideas.", "Read and fix the script for each slide.", "Choose Carousely template or AI design.", "Check it, then schedule or publish."] },
       { "id": "desain", "title": "Designs that follow your brand", "body": "A reference is a sample design whose style you want to follow. What it follows is the layout, background, and lettering style; the colors still come from your brand." },
       { "title": "Edit before you publish", "body": "Make changes in Edit design or ask AI for a revision. Check the numbers, prices, and facts." },
       { "title": "Schedule straight to Instagram", "body": "Pick a date and time (WIB) or the next available slot, then follow it in Calendar." },

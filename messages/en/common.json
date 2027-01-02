@@ -392,7 +392,6 @@
       "feature": "After you pay, this feature opens at once.",
       "publish": "Once you pay, your scheduled posts publish on their own again."
     },
-    "waitlist": "{plans} are not open yet: join their waitlist on the plans page.",
     "secure": "Secure payment through Mayar.",
     "upgrade": "Unlock everything",
     "later": "Later"

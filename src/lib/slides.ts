@@ -1,7 +1,7 @@
 import 'server-only'
 import type { SlideRole } from './brand-options'
 import { isImageFormat, type ImageFormat } from './image-options'
-import { parseScene } from './slide-photos'
+import { parseScene, type PhotoChanges } from './slide-photos'
 import { db, unwrap } from './supabase'
 
 export type SlideStatus = 'pending' | 'generating' | 'ready' | 'failed' | 'cancelled'
@@ -24,6 +24,8 @@ export interface SlideRecord {
   productGroupIds: string[]
   /** The owner's photos it shows (the first line of its stored scene, slide-photos.ts). */
   photoIds: string[]
+  /** What the AI changes in them, by photo id; the others are shown as they are. */
+  photoChanges?: PhotoChanges
   includeLogo: boolean
   /** The owner's image this slide uses and what it does with it; null when it uses none. */
   attachmentPath: string | null
@@ -109,6 +111,21 @@ export async function listUnfinishedSlides(userId: string, postId: string): Prom
       .order('position'),
   )
   return rows.map(toSlide)
+}
+
+/** The posts these slides belong to, each once. */
+export async function postsOfSlides(userId: string, slideIds: string[]): Promise<string[]> {
+  const rows = unwrap(await db().from('post_slides').select('post_id').eq('user_id', userId).in('id', slideIds)) as { post_id: string }[]
+  return [...new Set(rows.map((row) => row.post_id))]
+}
+
+/** The finished slides of a post with a photo the AI changed for the owner ("Ubah dengan AI"). */
+export async function listChangedPhotos(userId: string, postId: string): Promise<(SlideRecord & { assetId: string })[]> {
+  const rows: (SlideRow & { asset_id: string })[] = unwrap(
+    await db().from('post_slides').select(`${COLUMNS}, asset_id`).eq('user_id', userId).eq('post_id', postId).eq('status', 'ready')
+      .not('asset_id', 'is', null).like('scene', '[foto]%[ubah]%'),
+  )
+  return rows.map((row) => ({ ...toSlide(row), assetId: row.asset_id })).filter((slide) => slide.photoChanges)
 }
 
 /** True while an image of the post is still to come, when saving the post's photos would race attach_slide. */
@@ -235,6 +252,12 @@ export async function retrySlide(userId: string, slideId: string): Promise<boole
 /** The image is in the post. */
 export async function attachSlide(slideId: string, assetId: string, lease: string): Promise<void> {
   const { error } = await db().rpc('attach_claimed_slide', { p_slide_id: slideId, p_asset_id: assetId, p_lease: lease })
+  check(error)
+}
+
+/** What the slide says of its photos, once it is drawn. Only a slide still being made. */
+export async function keepScene(slideId: string, scene: string, lease: string): Promise<void> {
+  const { error } = await db().from('post_slides').update({ scene }).eq('id', slideId).eq('lease', lease)
   check(error)
 }
 

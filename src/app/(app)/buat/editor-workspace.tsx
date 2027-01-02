@@ -43,7 +43,7 @@ function pickedSlot(value: string | undefined, now: Date, locale: Locale) {
  * Two columns: the post list and ideas, and the editor. `?id=` opens a post, `?ide=` starts a new one from an idea,
  * `?baru=1` starts an empty one, `?tanggal=` (a day picked in Kalender) starts one suggested for that day, and
  * `?slot=` (an empty slot picked in Kalender) one for that slot. `?platform=threads` shows the Threads version. On a
- * phone only one column shows at a time.
+ * phone only one column shows at a time: the editor, or with `?daftar=1` the list.
  */
 export function EditorWorkspace({ initial }: { initial: EditorInitial }) {
   const t = useTranslations('editor.editorWorkspace')
@@ -78,6 +78,7 @@ export function EditorWorkspace({ initial }: { initial: EditorInitial }) {
   const rawId = firstValue(params.id)
   const id = rawId && hidden.has(rawId) ? undefined : rawId
   const ideaParam = firstValue(params.ide)
+  const chatParam = firstValue(params.dari)
   const postId = isUuid(id) ? id : null
   const ideaKey = !postId && isUuid(ideaParam) ? ideaParam : ''
   const seeded = initial.id === (postId ?? '') && initial.idea === ideaKey
@@ -97,7 +98,7 @@ export function EditorWorkspace({ initial }: { initial: EditorInitial }) {
   if (!detail.data || !support.data) return <LoadingState variant="editor" className="h-full" label={t('message17')} />
   const data = detail.data
   const { post, slides, edits, idea, threadItems } = data
-  const { instagram, kit, products, credits, trial, plan, threads, defaultDensity, tiktok } = support.data
+  const { instagram, kit, products, credits, trial, plan, threads, defaultDensity, tiktok, mimoLeft } = support.data
   const density = data.job?.kind === 'script' ? data.job.payload.density ?? DEFAULT_DENSITY : defaultDensity
   const now = new Date()
   const queue = data.queue.flatMap((slot) => { const picked = pickedSlot(slot.value, now, locale); return picked ? [picked] : [] })
@@ -122,7 +123,7 @@ export function EditorWorkspace({ initial }: { initial: EditorInitial }) {
       {id && !post && (
         <Notice tone="error">
            {t('message19')}{' '}
-          <Link href="/buat" className="underline">
+          <Link href="/buat?daftar=1" className="underline">
              {t('message20')} </Link>
         </Notice>
       )}
@@ -155,7 +156,7 @@ export function EditorWorkspace({ initial }: { initial: EditorInitial }) {
   )
 
   return (
-      <section aria-label="Editor" className={`min-h-0 min-w-0 flex-1 flex-col ${editing ? 'flex' : 'hidden md:flex'}`}>
+      <section aria-label="Editor" className={`min-h-0 min-w-0 flex-1 flex-col ${editing || !params.daftar ? 'flex' : 'hidden lg:flex'}`}>
         <ContentEditor
           key={`${post?.id ?? `baru-${idea?.id ?? ''}-${platform}`}-${data.job?.kind ?? ''}-${data.job?.kind === 'content' && data.job.status === 'ready' ? 'ready' : ''}`}
           post={data.job?.kind === 'script' ? null : post}
@@ -163,6 +164,8 @@ export function EditorWorkspace({ initial }: { initial: EditorInitial }) {
           slides={slides}
           edits={edits}
           versions={data.versions ?? {}}
+          photoEdits={data.photoEdits ?? {}}
+          photoEditGroups={support.data!.photoEdits ?? []}
           reel={data.reel ?? null}
           idea={idea}
           account={{ username: instagram?.username ?? null, avatarUrl: kit.logoUrl }}
@@ -173,6 +176,8 @@ export function EditorWorkspace({ initial }: { initial: EditorInitial }) {
             description: product.description,
             imageCount: product.imageCount,
           }))}
+          noInstagram={!instagram || instagram.provisional}
+          listBeside={!editing}
           ownInstagram={instagramReady ? instagram.username : null}
           hasLogo={kit.logoUrl !== null}
           brandColors={kit.colors ?? []}
@@ -183,6 +188,8 @@ export function EditorWorkspace({ initial }: { initial: EditorInitial }) {
           credits={credits}
           trial={trial}
           planCredits={plan.credits}
+          mimoLeft={mimoLeft}
+          backTo={isUuid(chatParam) ? chatParam : null}
           rates={support.data!.rates}
           slot={kalenderSlot ?? daySlot ?? queue[0] ?? suggestedSlot(now, locale)}
           queue={queue}

@@ -143,6 +143,11 @@ export async function toPhotoJpeg(bytes: Uint8Array): Promise<SlideImage> {
 }
 
 /** A small JPEG data URL of a stored slide, for 9Router to keep its look in another image. */
+export async function imageSize(bytes: Uint8Array): Promise<{ width: number; height: number }> {
+  const { width, height } = await sharp(bytes).metadata()
+  return { width, height }
+}
+
 /**
  * A design image for template mode (SPEK-TEMPLATE-SISTEM §7): 768 px on its long side at quality 72, so three
  * template slides, the cover and the slide before fit one request with room to spare.

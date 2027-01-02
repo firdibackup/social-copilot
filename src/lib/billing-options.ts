@@ -138,7 +138,14 @@ export const DEFAULT_TRIAL_LIMITS: TrialLimits = {
 export const TRIAL_TASKS: Partial<Record<LoggedTask, number>> = { content: 3, content_slide: 0, chat: 0, chat_summary: 0 }
 
 /** The trial's counters in trial_usage; each allows that many uses of TrialLimits in total. */
-export type TrialCounter = 'revision' | 'writing' | 'publish' | 'videos'
+export type TrialCounter = 'revision' | 'writing' | 'script' | 'publish' | 'videos'
+
+/** How often a free user has Buat write the slides of one carousel; what one leaves goes to the next. */
+export const SCRIPTS_PER_CONTENT = 3
+
+/** The `script` counter's limit: none without a free carousel left, since its script could never be made. */
+export const trialScriptLimit = ({ contentLimit, contentUsed }: Pick<TrialStatus, 'contentLimit' | 'contentUsed'>) =>
+  contentUsed < contentLimit ? SCRIPTS_PER_CONTENT * (contentUsed + 1) : 0
 
 /** The tasks the trial covers by count instead of by price. */
 export const TRIAL_COUNTED: Partial<Record<LoggedTask, TrialCounter>> = {
@@ -201,8 +208,11 @@ export const usedPercent = (used: number, credits: number) =>
   Math.max(0, Math.min(100, Math.floor((used * 100) / credits)))
 
 
-/** What a cost is as a share of the period's `total` credits, e.g. "6,3%" or "0,2%". */
-export const formatCreditShare = (credits: number, total: number, locale: Locale = 'id') => `${new Intl.NumberFormat(intlLocale(locale), { maximumFractionDigits: 1 }).format((credits / total) * 100)}%`
+/** What a cost is as a share of the period's `total` credits, e.g. "6,3%" or "0,2%". A small cost reads "0,1%", never a free "0%". */
+export const formatCreditShare = (credits: number, total: number, locale: Locale = 'id') => {
+  const share = (credits / total) * 100
+  return `${new Intl.NumberFormat(intlLocale(locale), { maximumFractionDigits: 1 }).format(credits > 0 ? Math.max(0.1, share) : share)}%`
+}
 
 /** e.g. "Rp 99.000", with a no-break space. */
 export const formatRupiah = (amount: number, locale: Locale = 'id') =>

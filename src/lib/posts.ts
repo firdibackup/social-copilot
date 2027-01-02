@@ -7,6 +7,7 @@ import enMessages from '../../messages/en/editor.json'
 const postTranslations = (locale: Locale) => createTranslator({ locale, messages: locale === 'en' ? enMessages : idMessages, namespace: 'posts' })
 import { activeEdits, contentRevision, type ContentRevisionRow, type SlideEditRow } from './content-revision'
 import { signMediaUrls } from './assets'
+import { PICTURE_UNREADABLE } from './attachment-options'
 import { truncate, type SlideRole } from './brand-options'
 import type { ContentPlan } from './content-ai'
 import type { ContentRequest } from './content-options'
@@ -22,7 +23,7 @@ import {
   type PostThreads,
   type PostThreadsRow,
 } from './post-threads'
-import { composeScene } from './slide-photos'
+import { ATTACHED_PHOTO, composeScene } from './slide-photos'
 import { db, unwrap } from './supabase'
 
 const POST_FIELDS =
@@ -319,6 +320,10 @@ export interface ContentListItem {
   reel: boolean
   /** Slides still waiting, being made or being revised. */
   inProgress: number
+  /** Slides whose picture failed, to try again. */
+  failedSlides: string[]
+  /** Its text could not be written. */
+  failedJob: boolean
   instagramEnabled: boolean
   threadsEnabled: boolean
 }
@@ -327,9 +332,11 @@ const WORK_STATUSES: PostStatus[] = ['draft', 'scheduled', 'failed', 'cancelled'
 // ponytail: the 50 most recently changed posts; paginate if the list outgrows them.
 const CONTENT_LIST_LIMIT = 50
 
+interface ListedJob { kind: string; status: string; error: string | null }
+
 interface ContentListRow {
   updated_at: string
-  content_jobs?: { kind: string; status: string } | { kind: string; status: string }[] | null
+  content_jobs?: ListedJob | ListedJob[] | null
   id: string
   title: string
   caption: string
@@ -346,6 +353,12 @@ interface ContentListRow {
 const threadsEnabledOf = (value: ContentListRow['post_threads']) =>
   Boolean((Array.isArray(value) ? value[0] : value)?.enabled)
 
+/** A topic that waits for a picture Mimo can read (content-jobs.ts): nothing was made, so it is no draft yet. */
+const waitsForPicture = (row: ContentListRow) => {
+  const job = [row.content_jobs].flat()[0]
+  return job?.status === 'failed' && job.error === PICTURE_UNREADABLE
+}
+
 /** The account's unpublished posts, most recently changed first. */
 export async function listContentPosts(userId: string, accountId: string, locale: Locale = 'id'): Promise<ContentListItem[]> {
   const t = postTranslations(locale)
@@ -353,7 +366,7 @@ export async function listContentPosts(userId: string, accountId: string, locale
     await db()
       .from('posts')
       .select(
-        'id, updated_at, title, caption, status, scheduled_at, instagram_enabled, post_media(position, assets(id, storage_path)), post_slides(id, status, updated_at), post_threads(enabled), post_videos(post_id), content_jobs(kind, status), slide_edit_jobs(id, asset_id, status)',
+        'id, updated_at, title, caption, status, scheduled_at, instagram_enabled, post_media(position, assets(id, storage_path)), post_slides(id, status, updated_at), post_threads(enabled), post_videos(post_id), content_jobs(kind, status, error), slide_edit_jobs(id, asset_id, status)',
       )
       .eq('user_id', userId)
       .eq('account_id', accountId)
@@ -361,7 +374,7 @@ export async function listContentPosts(userId: string, accountId: string, locale
       .order('updated_at', { ascending: false })
       .limit(CONTENT_LIST_LIMIT)
       .overrideTypes<ContentListRow[], { merge: false }>(),
-  )
+  ).filter((row) => !waitsForPicture(row))
   const covers = rows.map((row) => [...row.post_media].sort((a, b) => a.position - b.position)[0]?.assets.storage_path)
   const urls = await signMediaUrls(covers.filter((path): path is string => Boolean(path)))
   let urlIndex = 0
@@ -388,6 +401,8 @@ export async function listContentPosts(userId: string, accountId: string, locale
       reel: Boolean([row.post_videos].flat()[0]),
       inProgress: (pending ? 1 : 0) + unfinished.filter((slide) => slide.status === 'pending' || slide.status === 'generating').length
         + activeEdits(row.slide_edit_jobs),
+      failedSlides: unfinished.filter((slide) => slide.status === 'failed').map((slide) => slide.id),
+      failedJob: job?.status === 'failed',
       instagramEnabled: row.instagram_enabled,
       threadsEnabled: threadsEnabledOf(row.post_threads),
     }
@@ -433,10 +448,10 @@ export async function createContentPost(
     p_title: plan.title,
     p_caption: plan.caption,
     p_slides: plan.slides.map((slide, index) => {
-      const attached = attachmentPath !== null && slide.attachment !== ''
+      const attached = attachmentPath !== null && (slide.attachment !== '' || slide.photoIds.includes(ATTACHED_PHOTO))
       return {
         headline: slide.headline,
-        scene: composeScene(slide.scene, slide.photoIds),
+        scene: composeScene(slide.scene, slide.photoIds, slide.photoChanges),
         format: request.format,
         role: references[index]?.role ?? null,
         reference_image_id: references[index]?.referenceImageId ?? null,

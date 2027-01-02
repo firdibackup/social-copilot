@@ -1,8 +1,8 @@
 import 'server-only'
 import { getPlan } from './app-settings'
 import { getBillingCatalog } from './billing-catalog'
-import { remainingCredits, trialCredits } from './ai'
-import { listProductGroups } from './assets'
+import { remainingCredits, trialCredits, trialStatus } from './ai'
+import { listProductGroups, loadAssetsByIds } from './assets'
 import { currentUser, type AccountScope } from './auth'
 import { getBrandKit, listReferenceOptions } from './brand'
 import { getConnection } from './connection'
@@ -14,6 +14,8 @@ import { toSlot } from './format'
 import { getAccountIdea, getIdeaBrief } from './ideas'
 import { firstValue, isUuid, type SearchParams } from './params'
 import { listThreadItems } from './post-threads'
+import { photoEditGroups } from './photo-edit'
+import type { PhotoEdit } from './photo-edit-options'
 import { getPostTikTok } from './post-tiktok'
 import { getPost } from './posts'
 import { getTrendIdea } from './trend-ideas'
@@ -21,7 +23,8 @@ import { getScheduleSettings, listTakenTimes } from './schedule'
 import { nextEmptySlots, SLOT_LOOKAHEAD_DAYS } from './schedule-slots'
 import { listEditSteps, listSlideEdits } from './slide-edit-jobs'
 import { slideVersions, type SlideVersions } from './slide-edit-options'
-import { listUnfinishedSlides } from './slides'
+import { ATTACHED_PHOTO } from './slide-photos'
+import { listChangedPhotos, listUnfinishedSlides } from './slides'
 import { ideaShape } from './template-pick'
 import { getThreadsConnection } from './threads-connection'
 import { getTikTokConnection, mayPostToTikTok } from './tiktok-connection'
@@ -30,18 +33,30 @@ import { getPostReel } from './video/reel-post'
 
 const DAY_MS = 86_400_000
 
+/** What the AI changed in the photos of finished slides, by the slide's image, with the original to lay beside it. */
+async function photoEditsOf(userId: string, postId: string): Promise<Record<string, PhotoEdit[]>> {
+  const slides = await listChangedPhotos(userId, postId)
+  const originals = new Map((await loadAssetsByIds(userId, [...new Set(slides.flatMap((slide) => Object.keys(slide.photoChanges!)))].filter((id) => id !== ATTACHED_PHOTO))).map((asset) => [asset.id, asset.url]))
+  return Object.fromEntries(slides.map((slide) => [slide.assetId, Object.entries(slide.photoChanges!).map(([id, note]) => ({ id, note, url: originals.get(id) ?? null }))]))
+}
+
 /** Independent of the selected draft. The browser reuses this for five minutes. */
 export async function loadEditorSupport({ userId, accountId }: AccountScope) {
-  const [instagram, kit, products, references, balance, trial, legacyPlan, threads, defaultDensity, billing, tiktok] = await Promise.all([
+  const [instagram, kit, products, references, balance, trial, legacyPlan, threads, defaultDensity, billing, tiktok, free] = await Promise.all([
     getConnection(userId), getBrandKit(userId, accountId), listProductGroups(userId, accountId), listReferenceOptions(userId, accountId),
     remainingCredits(userId).catch(() => null), trialCredits(userId).catch(() => null), getPlan(),
     getThreadsConnection(userId, accountId).catch(logAndNull),
     getDensityDefault(userId, accountId).catch(() => DEFAULT_DENSITY),
     getBillingCatalog(),
     tiktokOf(userId, accountId).catch(logAndNull),
+    trialStatus(userId).catch(() => null),
   ])
   return { instagram, kit: { logoUrl: kit.logoUrl, colors: kit.colors, name: kit.name, websiteUrl: kit.websiteUrl }, products, references, credits: balance?.remaining ?? null, trial,
-    plan: balance?.period.plan ?? legacyPlan, rates: billing.catalog.rates, threads, defaultDensity, tiktok }
+    plan: balance?.period.plan ?? legacyPlan, rates: billing.catalog.rates, threads, defaultDensity, tiktok,
+    /** What "Ubah dengan AI" offers this account; empty hides it. */
+    photoEdits: photoEditGroups(userId),
+    /** Messages to Mimo Chat a free user still has; null for a paying one, whose limit starts anew every day. */
+    mimoLeft: free ? Math.max(0, free.limits.chatMessages - free.chatUsed) : null }
 }
 
 /** The TikTok account posts go to; null hides TikTok from who can't use it yet. */
@@ -68,7 +83,7 @@ export async function loadEditorDetail({ userId, accountId }: AccountScope, para
   // Check account ownership before loading dependent records or signing their media.
   const post = postId ? await getPost(userId, postId, accountId) : null
   const jobPromise = post ? getContentJob(userId, post.id) : Promise.resolve(null)
-  const [job, slides, edits, steps, idea, threadItems, schedule, taken, reel, tiktok] = await Promise.all([
+  const [job, slides, edits, steps, idea, threadItems, schedule, taken, reel, tiktok, photoEdits] = await Promise.all([
     jobPromise,
     post ? listUnfinishedSlides(userId, post.id) : [],
     post ? listSlideEdits(userId, post.id, now) : [],
@@ -81,6 +96,7 @@ export async function loadEditorDetail({ userId, accountId }: AccountScope, para
     listTakenTimes(userId, accountId, now, new Date(now.getTime() + SLOT_LOOKAHEAD_DAYS * DAY_MS)).catch(() => []),
     post ? reelOf(userId, post.id).catch(logAndNull) : null,
     post ? mayPostToTikTok(userId).then((may) => (may ? getPostTikTok(userId, post.id) : null)).catch(logAndNull) : null,
+    post ? photoEditsOf(userId, post.id).catch(logAndNull) : null,
   ])
   // What "Biar AI pilih" reads from the idea: its title, the facts it came with and its script.
   const shape = idea ? ideaShape({
@@ -98,7 +114,7 @@ export async function loadEditorDetail({ userId, accountId }: AccountScope, para
     if (found.undo || found.redo) versions[assetId] = found
   }
   return {
-    post, job, edits, versions, idea, story, threadItems, shape, reel, tiktok,
+    post, job, edits, versions, idea, story, threadItems, shape, reel, tiktok, photoEdits: photoEdits ?? {},
     slides: slides.map(({ id, position, format, status, error }) => ({
       id, position, format, status: status === 'ready' ? 'generating' as const : status, error,
     })),

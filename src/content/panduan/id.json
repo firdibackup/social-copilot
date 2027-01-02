@@ -408,7 +408,7 @@
     "collection": "acuan",
     "order": 3,
     "title": "Memilih Acuan di halaman Buat",
-    "summary": "Kamu memilih Acuan (sebaiknya satu dulu) dan cara memakainya sebelum membuat konten.",
+    "summary": "Kamu memilih satu contoh desain untuk ditiru, lalu semua slide mengikutinya.",
     "minutes": 4,
     "before": [
       "Sudah tahu apa itu Acuan (lihat artikel sebelumnya)"
@@ -416,43 +416,31 @@
     "steps": [
       {
         "title": "Buka halaman Buat",
-        "body": "Klik **Buat** di menu kiri, lalu pilih **Desain AI** di panel **Desain**. Panel **Acuan desain** muncul di bawahnya. Di layar kecil, ketuk dulu label **Desain:** di kotak topik.",
-        "image": "pilih-acuan-di-buat/1.png",
-        "alt": "Panel Acuan desain di halaman Buat ditandai"
+        "body": "Klik **Buat carousel** di menu kiri. Di kartu **Pilih desain**, buka tab **Desain AI**."
       },
       {
-        "title": "Lihat acuan awalnya",
-        "body": "Pertama kali dibuka, panel berisi kartu **Instagram-mu** yang menampilkan desain carousel dari akun Instagram yang terhubung, dan paket yang kamu pilih saat daftar. Kalau keduanya belum ada, dipakai paket sesuai gaya brand.",
-        "image": "pilih-acuan-di-buat/2.png",
-        "alt": "Daftar acuan awal"
+        "title": "Ikuti desain Instagram",
+        "body": "Di bagian **Ikuti desain Instagram**, ketuk satu post carousel-mu. Yang dipakai persis post yang kamu ketuk, dan namanya tertulis di bawah daftar. Ketuk lagi untuk melepasnya. Semua post ada di **Semua post**."
       },
       {
-        "title": "Pilih Acuan, sebaiknya satu dulu",
-        "body": "Ketuk kartu acuan untuk **Pakai**, ketuk lagi untuk melepasnya. Kartu yang dilepas tetap tampil, jadi bisa dipakai lagi kapan saja. Sarannya **pilih 1** dulu. Belum punya? Ambil dari **Galeri template Carousely** (langkah 5). Tulisan **dipilih** menunjukkan jumlahnya. Tiap post tetap memakai **1 acuan utuh**.",
-        "image": "pilih-acuan-di-buat/3.png",
-        "alt": "Acuan yang dicentang dan hitungan dipilih ditandai"
+        "title": "Tiru akun lain atau gambar sendiri",
+        "body": "Belum punya carousel di Instagram? Ketuk **Akun lain** lalu tulis nama akunnya, atau **Unggah contoh** untuk memakai gambarmu. Contoh baru langsung terpilih."
       },
       {
-        "title": "Pilih Cara memakai (kalau lebih dari satu)",
-        "body": "Kalau kamu memilih lebih dari satu Acuan, atur di **Cara memakai**: **Acak tiap post** (tiap post memilih acak dari Acuan yang dicentang), **Bergiliran** (Acuan dipakai bergantian), atau **Satu saja** (hanya satu Acuan yang dipakai).",
-        "image": "pilih-acuan-di-buat/4.png",
-        "alt": "Tiga pilihan Cara memakai ditandai"
+        "title": "Atau pakai contoh dari Carousely",
+        "body": "Di bagian **Atau tiru contoh dari Carousely**, ketuk satu contoh. Klik **Cari dan lihat semua** untuk mencari dengan kata, misalnya kopi, properti, atau promo."
       },
       {
-        "title": "Cari template Carousely",
-        "body": "Klik **Galeri template Carousely** untuk membuka banyak paket lengkap (cover, isi, dan CTA) dalam 8 gaya. Ini pilihan paling mudah buat pemula. Ketik kata di **Cari template**, misalnya kopi, properti, skincare, atau promo, lalu pilih paket dan klik **Pakai paket**.",
-        "image": "pilih-acuan-di-buat/5.png",
-        "alt": "Galeri template dengan kolom Cari template dan chip gaya"
+        "title": "Atau pilih gaya saja",
+        "body": "Kalau tidak mau meniru contoh tertentu, pilih satu gaya. **Otomatis** membiarkan AI yang memilih."
       },
       {
-        "title": "Tambah acuanmu sendiri",
-        "body": "Klik **Unggah, grid, atau akun lain** untuk mengunggah gambar, memakai grid, atau mengambil dari akun Instagram lain. Desain dari Instagram-mu sudah ada di kartu **Instagram-mu**.",
-        "image": "pilih-acuan-di-buat/6.png",
-        "alt": "Tombol Tambah acuan ditandai"
+        "title": "Atur warna, ukuran, dan logo",
+        "body": "Klik **Warna, ukuran gambar & logo** di bawahnya. Setelah isi slide jadi, baris **Desain untuk semua slide** di atas Slide 1 selalu menyebut desain yang dipakai. Klik **Ganti** untuk mengubahnya."
       }
     ],
     "tips": [
-      "Pilihanmu tersimpan per akun di browser ini.",
+      "Pilihan terakhirmu yang dipakai: memilih gaya menggantikan contoh yang dipilih sebelumnya, begitu juga sebaliknya.",
       "Kalau pencarian tidak menemukan apa pun, coba **Cari di semua gaya**."
     ],
     "related": [
@@ -475,15 +463,15 @@
     "steps": [
       {
         "title": "Buka halaman Buat",
-        "body": "Klik **Buat** di menu kiri. Di sebelah kiri ada **Daftar konten** berisi draft, konten yang sudah dibuat, dan **Ide**.",
+        "body": "Klik **Buat carousel** di menu kiri. Di sebelah kiri ada **Daftar konten** berisi draft, konten yang sudah dibuat, dan **Ide**.",
         "image": "cari-ide-dan-skrip/1.png",
         "alt": "Halaman Buat dengan Daftar konten ditandai"
       },
       {
-        "title": "Klik Cari ide",
-        "body": "Klik **Cari ide**. Mimo menyusun **3 ide lengkap beserta skrip** dari Brand-mu. Tunggu sampai muncul **Skrip siap**.",
+        "title": "Klik Ide siap pakai",
+        "body": "Klik **Ide siap pakai**. Mimo menyusun **3 ide lengkap beserta skrip** dari Brand-mu. Tunggu sampai muncul **Skrip siap**.",
         "image": "cari-ide-dan-skrip/2.png",
-        "alt": "Tombol Cari ide dan daftar Ide ditandai"
+        "alt": "Tombol Ide siap pakai dan daftar Ide ditandai"
       },
       {
         "title": "Pilih satu ide",
@@ -493,29 +481,29 @@
       },
       {
         "title": "Atur banyaknya teks",
-        "body": "Di menu **Teks**, pilih seberapa padat tulisan di slide isi: **Padat** (judul dan poin kunci saja, paling cepat dibaca), **Ringkas** (judul, satu kalimat penjelasan, beberapa poin singkat), **Seimbang** (1–2 kalimat penjelasan, poin atau contoh), atau **Lengkap** (penjelasan utuh, contoh, tips). Hook dan CTA tetap singkat. Pilihan bawaannya diatur di **Pengaturan**."
+        "body": "Di **Pengaturan**, pilih seberapa padat tulisan di slide isi: **Padat** (judul dan poin kunci saja, paling cepat dibaca), **Ringkas** (judul, satu kalimat penjelasan, beberapa poin singkat), **Seimbang** (1–2 kalimat penjelasan, poin atau contoh), atau **Lengkap** (penjelasan utuh, contoh, tips). Hook dan CTA tetap singkat."
       },
       {
         "title": "Baca skrip slide-nya",
-        "body": "Skrip terdiri dari beberapa slide: **hook** (pembuka yang menarik perhatian), isi, dan **CTA** (ajakan bertindak). Periksa angka dan faktanya. Perbaiki yang kurang tepat.",
+        "body": "Skrip terdiri dari beberapa slide: **hook** (pembuka yang menarik perhatian), isi, dan **CTA** (ajakan bertindak). Periksa angka dan faktanya. Di bawah tiap slide ada **Petunjuk gambar**: tulis gambar apa yang kamu mau, atau kosongkan supaya AI yang memilih. Semua bisa diketik sendiri, atau minta Mimo lewat **Obrolan dengan Mimo**.",
         "image": "cari-ide-dan-skrip/4.png",
         "alt": "Skrip slide dengan label Hook, Isi, dan CTA ditandai"
       },
       {
         "title": "Pilih desain",
-        "body": "Di panel **Desain**, pilih **Template Carousely** (hemat kuota, cocok untuk mulai) atau **Desain AI** (tiap slide digambar dari nol). Template bisa disaring menurut **jenis**: Berita, Tips, Promo & produk, Angka & data, Kutipan, atau Cerita. Bingung? Biarkan di **Biar AI pilih**; kalau jenisnya sudah kamu pilih, AI memilih dari jenis itu saja. Untuk Desain AI, kamu bisa menentukan acuannya, lihat artikel *Memilih Acuan di halaman Buat*.",
+        "body": "Di kartu **Pilih desain**, ketuk salah satu **template** (hemat kuota, cocok untuk mulai) atau **Desain AI** (tiap slide digambar dari nol). Di HP, setelah isi slide jadi, pilihannya ada di tombol **Desain** di bawah. Klik **Lihat semua** di tab Template untuk pilihan lainnya dan warnanya. Template bisa disaring menurut **jenis**: Berita, Tips, Promo & produk, Angka & data, Kutipan, atau Cerita. Bingung? Ketuk **Template otomatis**; kalau jenisnya sudah kamu pilih, AI memilih dari jenis itu saja. Untuk Desain AI, kamu bisa menentukan acuannya, lihat artikel *Memilih Acuan di halaman Buat*.",
         "image": "cari-ide-dan-skrip/5.png",
         "alt": "Panel Acuan desain ditandai"
       },
       {
         "title": "Buat gambarnya",
-        "body": "Klik tombol untuk membuat gambar. Saat prosesnya berjalan, kamu melihat tulisan **sedang dibuat**. Kamu tidak perlu menunggu di halaman ini.",
+        "body": "Klik **Buat carousel**. Saat prosesnya berjalan, kamu melihat tulisan **sedang dibuat**. Kamu tidak perlu menunggu di halaman ini.",
         "image": "cari-ide-dan-skrip/6.png",
         "alt": "Tombol buat gambar dan tulisan sedang dibuat ditandai"
       },
       {
         "title": "Periksa slide dan caption",
-        "body": "Setiap slide muncul sebagai gambar. Cek teks dan tampilannya. Kalau perlu, ubah lewat **Edit desain** atau minta revisi AI.",
+        "body": "Setiap slide muncul sebagai gambar. Cek teks dan tampilannya. Kalau perlu, ubah lewat **Edit desain** atau minta Mimo.",
         "image": "cari-ide-dan-skrip/7.png",
         "alt": "Hasil slide dan caption ditandai"
       },
@@ -528,7 +516,7 @@
       "Teks di slide AI harus dibaca ulang. Periksa angka, harga, dan klaim sebelum posting.",
       "Kalau skrip sudah siap tapi gambar belum dibuat, kamu belum bisa menjadwalkannya.",
       "Mau banyak konten sekaligus? Minta Mimo membuat rencana konten massal.",
-      "Skrip yang sudah ada tidak berubah kalau kamu mengganti **Teks**. Susun ulang skripnya supaya pilihan baru dipakai.",
+      "Skrip yang sudah ada tidak berubah kalau kamu mengganti banyaknya teks di **Pengaturan**. Klik **Tulis ulang** supaya pilihan baru dipakai.",
       "Mau semua post Instagram ikut ke Story? Nyalakan **Selalu bagikan ke Story** di **Pengaturan**. Kamu masih bisa mematikannya per post."
     ],
     "related": [
@@ -666,13 +654,13 @@
     "steps": [
       {
         "title": "Buka Mimo Chat",
-        "body": "Klik **Mimo Chat** di menu kiri. Ketik pesanmu di kolom chat di bawah.",
+        "body": "Klik **Cari ide & tanya** di menu kiri. Ketik pesanmu di kolom chat di bawah.",
         "image": "ngobrol-dengan-mimo/1.png",
         "alt": "Menu Mimo Chat dan kolom chat ditandai"
       },
       {
         "title": "Mulai dari pintasan",
-        "body": "Di layar awal ada kartu pintasan: **Susun content pillar**, **5 ide minggu ini**, **Pelajari akun lain**, **Bedah konten terlaris**, **Ide dari konten terlaris**, dan **Jadwalkan minggu ini**. Klik salah satu, Mimo langsung mengerjakannya. **Pelajari akun lain** khusus paket Pro dan Max.",
+        "body": "Di layar awal ada kartu pintasan: **Susun content pillar**, **5 ide minggu ini**, **Pelajari akun lain**, **Bedah konten terlaris**, **Ide dari konten terlaris**, dan **Jadwalkan minggu ini**. Klik salah satu, Mimo langsung mengerjakannya. **Pelajari akun lain** perlu langganan.",
         "image": "tur-mimo/pintasan.png",
         "alt": "Kartu pintasan di layar awal Mimo Chat"
       },
@@ -710,7 +698,7 @@
     "tips": [
       "Skrip siap belum berarti gambar sudah jadi. Buat gambarnya dulu sebelum menjadwalkan.",
       "Pesan chat Mimo ada batas hariannya.",
-      "Kolom tulis Mimo punya pilihan **Intel Kompetitor**, tersedia di paket Pro dan Max."
+      "Kolom tulis Mimo punya pilihan **Intel Kompetitor** untuk yang berlangganan."
     ],
     "related": [
       "cari-ide-dan-skrip",

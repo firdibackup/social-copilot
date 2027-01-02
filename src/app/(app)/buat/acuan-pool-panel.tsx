@@ -58,8 +58,9 @@ const sourceOf = (data: AcuanData): PoolSource => ({
 /**
  * Buat's Acuan pool, kept per account in the browser: what new posts may follow and how each picks one. A new
  * account starts from its own carousels (else none: the Carousely pola); a reference added from the panel joins it.
+ * `onPicked` hears of every change the owner makes to it.
  */
-export function useAcuanPool(scope: string, enabled: boolean) {
+export function useAcuanPool(scope: string, enabled: boolean, onPicked?: () => void) {
   const [saved, setSaved] = useState<Saved | null>(null)
   const latest = useRef<Saved | null>(null)
   const update = useCallback((next: Saved) => {
@@ -72,6 +73,7 @@ export function useAcuanPool(scope: string, enabled: boolean) {
     const current = latest.current ?? readSaved(scope) ?? { pool: startingPool(sourceOf(data)), mode: null, turn: 0 }
     const pool = added ? (current.mode === 'satu' ? [added] : [...current.pool, added]) : current.pool
     update({ ...current, pool })
+    if (added) onPicked?.()
   })
 
   const source = useMemo(() => (acuan.data ? sourceOf(acuan.data) : null), [acuan.data])
@@ -89,12 +91,14 @@ export function useAcuanPool(scope: string, enabled: boolean) {
       if (!saved) return
       const has = pool.includes(entry)
       update({ ...saved, pool: has ? pool.filter((item) => item !== entry) : saved.mode === 'satu' ? [entry] : [...pool, entry] })
+      onPicked?.()
     },
     /** The template packs picked in the gallery, in place of the pool's packs. */
     setPacks(packs: string[]) {
       if (!saved) return
       const kept = pool.filter((entry) => !entry.startsWith('pack:'))
       update({ ...saved, pool: saved.mode === 'satu' ? [packs[0] ?? kept[0]].filter(Boolean) : [...kept, ...packs] })
+      onPicked?.()
     },
     setMode(next: PoolMode) {
       if (!saved) return
@@ -201,14 +205,14 @@ export function AcuanPoolPanel({ pool, instagramUsername, labelCredits }: PoolPa
         {adding && data && (
           <AddReferences room={MAX_REFERENCES - data.groups.length} permalinks={permalinks} instagramUsername={null} labelCredits={labelCredits} />
         )}
-        <button data-tour="acuan-galeri" type="button" disabled={!data} onClick={() => { setGalleryOpen(true); galleryRef.current?.showModal() }}
+        {data?.packs.length !== 0 && <button data-tour="acuan-galeri" type="button" disabled={!data} onClick={() => { setGalleryOpen(true); galleryRef.current?.showModal() }}
           className="flex w-full items-center gap-3 rounded-xl bg-ink p-3 text-left text-white transition-colors hover:bg-zinc-800 disabled:opacity-50">
           <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent"><LayoutGrid size={16} aria-hidden="true" /></span>
           <span className="min-w-0">
             <span className="block text-xs font-semibold">{t('gallery')}</span>
             {data && <span className="block text-[11px] text-zinc-300">{t('galleryHint', { count: data.packs.length })}</span>}
           </span>
-        </button>
+        </button>}
       </section>
 
       <dialog ref={galleryRef} onClose={() => setGalleryOpen(false)} aria-label={t('gallery')}
@@ -288,7 +292,7 @@ function PackEntry({ entry, data, onRemove }: { entry: string; data: AcuanData; 
  * Indonesian and by style. Several can join the pool; in Satu saja one replaces it.
  */
 export function TemplateGallery({ packs, style, single, initial, onDone }: {
-  packs: Pack[]; style: DesignStyleId; single: boolean; initial: string[]; onDone: (packs: string[] | null) => void
+  packs: Pack[]; style: DesignStyleId | ''; single: boolean; initial: string[]; onDone: (packs: string[] | null) => void
 }) {
   const t = useTranslations('editor.acuan')
   const styleText = useTranslations('common.design.styles')

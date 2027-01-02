@@ -34,6 +34,11 @@ describe('parseContentRequest', () => {
     expect(parseContentRequest({ ...INPUT, palette: '#ff0000' })).toEqual({ request: INPUT })
   })
 
+  it('keeps a known style, which then decides the look instead of a reference, and drops an unknown one', () => {
+    expect(parseContentRequest({ ...INPUT, style: 'bold' })).toEqual({ request: { ...INPUT, referenceId: null, style: 'bold' } })
+    expect(parseContentRequest({ ...INPUT, style: 'neon' })).toEqual({ request: INPUT })
+  })
+
   it('keeps the template\'s own colours only when no palette is picked', () => {
     expect(parseContentRequest({ ...INPUT, original: true })).toEqual({ request: { ...INPUT, original: true } })
     expect(parseContentRequest({ ...INPUT, original: true, palette: 'terakota' })).toEqual({ request: { ...INPUT, palette: 'terakota' } })

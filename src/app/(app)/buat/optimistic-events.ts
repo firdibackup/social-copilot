@@ -43,7 +43,7 @@ export async function removePostOptimistically(client: QueryClient, scope: strin
   const previousUrl = `${window.location.pathname}${window.location.search}`
   const platform = new URLSearchParams(window.location.search).get('platform')
   setPostVisible(id, false)
-  window.history.replaceState(null, '', platform === 'threads' ? '/buat?platform=threads' : '/buat')
+  window.history.replaceState(null, '', platform === 'threads' ? '/buat?daftar=1&platform=threads' : '/buat?daftar=1')
   client.removeQueries({ queryKey: key })
   return () => {
     setPostVisible(id, true)

@@ -1,8 +1,8 @@
 {
   "nav": {
     "calendar": "Calendar",
-    "mimo": "Mimo Chat",
-    "create": "Create",
+    "mimo": "Find ideas & ask",
+    "create": "Create carousel",
     "ideas": "Boost FYP",
     "inbox": "Inbox",
     "analytics": "Analytics",
@@ -10,7 +10,8 @@
     "brand": "Brand",
     "settings": "Settings",
     "admin": "Admin",
-    "mimoShort": "Mimo",
+    "mimoShort": "Ideas",
+    "createShort": "Create",
     "video": "Video editor",
     "more": "More"
   },

@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { loadAccountBrandContext } from './ai'
+import { loadAccountBrandContext, trialStatus } from './ai'
+import type { TrialStatus } from './billing-options'
 import { getConnectedAccountId } from './connection'
 import { planContent, writeScript } from './content-ai'
 import { processContentJob } from './content-generation'
@@ -11,7 +12,7 @@ import { contentAttemptActive, GenerationCancelled } from './generation-cancella
 import { listReferenceOptions, listReferencePool } from './brand'
 import { listTemplateBank } from './templates'
 
-vi.mock('./ai', () => ({ loadAccountBrandContext: vi.fn(), aiErrorMessage: () => 'AI gagal' }))
+vi.mock('./ai', () => ({ loadAccountBrandContext: vi.fn(), trialStatus: vi.fn(async () => null), aiErrorMessage: () => 'AI gagal' }))
 vi.mock('./connection', () => ({ getConnectedAccountId: vi.fn() }))
 vi.mock('./content-ai', async (original) => ({ ...(await original<typeof import('./content-ai')>()), planContent: vi.fn(), writeScript: vi.fn(), loadScriptSources: vi.fn(async () => ({ assets: [] })) }))
 vi.mock('./content-jobs', () => ({ failContentJob: vi.fn() }))
@@ -67,7 +68,7 @@ describe('durable content worker', () => {
 
     expect(getAccountIdea).toHaveBeenCalledWith('owner', 'instagram', 'idea')
     expect(loadAccountBrandContext).toHaveBeenCalledWith('owner', 'instagram')
-    expect(writeScript).toHaveBeenCalledWith('owner', expect.anything(), expect.any(Function), '', null, expect.any(AbortSignal), 'lengkap', 'id', { assets: [] })
+    expect(writeScript).toHaveBeenCalledWith('owner', expect.anything(), expect.any(Function), '', null, expect.any(AbortSignal), 'lengkap', 'id', { assets: [], attached: null }, '', undefined, 'script')
     expect(rpc).toHaveBeenCalledWith('finish_script_job', { p_post_id: 'draft', p_lease: 'worker-lease', p_script: [] })
     expect(failContentJob).not.toHaveBeenCalled()
   })
@@ -77,10 +78,19 @@ describe('durable content worker', () => {
 
     await processContentJob({ ...job, payload: { density: 'lengkap', resize: { slides: 3, text: 'Slide 1 — Hook\nKopi pagi' } } })
 
-    const [request, length] = vi.mocked(writeScript).mock.calls[0].slice(-2)
+    const [request, length] = vi.mocked(writeScript).mock.calls[0].slice(-3)
     expect(request).toContain('tepat 3 slide')
     expect(request).toContain('Slide 1 — Hook\nKopi pagi')
     expect(length).toEqual({ min: 3, max: 3 })
+  })
+
+  it('writes a free user\'s script in as many slides as a free carousel has', async () => {
+    vi.mocked(getAccountIdea).mockResolvedValue({ id: 'idea', title: 'Kopi', script: null, pillarId: null })
+    vi.mocked(trialStatus).mockResolvedValueOnce({ limits: { maxSlides: 5 } } as TrialStatus)
+
+    await processContentJob(job)
+
+    expect(vi.mocked(writeScript).mock.calls[0].slice(-2)).toEqual([{ min: 3, max: 5 }, 'script'])
   })
 
   it('writes a bulk plan\'s script from its approved brief', async () => {
@@ -89,7 +99,7 @@ describe('durable content worker', () => {
 
     await processContentJob({ ...job, payload: { density: 'lengkap', brief: 'Tulis tepat 4 slide.' } })
 
-    expect(writeScript).toHaveBeenCalledWith('owner', expect.anything(), expect.any(Function), 'Tulis tepat 4 slide.', null, expect.any(AbortSignal), 'lengkap', 'id', { assets: [] })
+    expect(writeScript).toHaveBeenCalledWith('owner', expect.anything(), expect.any(Function), 'Tulis tepat 4 slide.', null, expect.any(AbortSignal), 'lengkap', 'id', { assets: [], attached: null }, '', undefined, 'script')
   })
 
   it('writes an Ide Konten idea\'s script from the story it came with', async () => {
@@ -100,20 +110,20 @@ describe('durable content worker', () => {
     await processContentJob(job)
 
     expect(getIdeaBrief).toHaveBeenCalledWith('owner', 'idea')
-    expect(writeScript).toHaveBeenCalledWith('owner', expect.anything(), expect.any(Function), 'Ide ini dari berita ANTARA.', null, expect.any(AbortSignal), 'lengkap', 'id', { assets: [] })
+    expect(writeScript).toHaveBeenCalledWith('owner', expect.anything(), expect.any(Function), 'Ide ini dari berita ANTARA.', null, expect.any(AbortSignal), 'lengkap', 'id', { assets: [], attached: null }, '', undefined, 'script')
   })
 
   it('passes a queued English locale to script generation without request cookies', async () => {
     vi.mocked(getAccountIdea).mockResolvedValue({ id: 'idea', title: 'Coffee', script: null, pillarId: null })
     await processContentJob({ ...job, payload: { ...job.payload, language: 'en' } })
-    expect(vi.mocked(writeScript).mock.calls[0].at(-2)).toBe('en')
+    expect(vi.mocked(writeScript).mock.calls[0][7]).toBe('en')
   })
 
   it('recovers English after the SQL auto-script transition rebuilds the payload', async () => {
     const request = { topic: 'Coffee', slides: 2, format: '4:5' as const, referenceId: null, productGroupId: null,
       pillarId: null, includeLogo: false, density: 'seimbang' as const, ideaId: 'idea', language: 'en' as const }
     await processContentJob({ ...job, kind: 'content', payload: { request, script: [] } })
-    expect(vi.mocked(planContent).mock.calls[0].at(-3)).toBe('en')
+    expect(vi.mocked(planContent).mock.calls[0].at(-5)).toBe('en')
     expect(failContentJob).not.toHaveBeenCalled()
   })
 
@@ -184,8 +194,8 @@ describe('durable content worker', () => {
       { role: 'isi', referenceImageId: null, example: null },
       { role: 'cta', referenceImageId: null, example: null },
     ]
-    const polaOf = () => vi.mocked(planContent).mock.calls[0].at(-2)
-    const templateOf = () => vi.mocked(planContent).mock.calls[0].at(-1)
+    const polaOf = () => vi.mocked(planContent).mock.calls[0].at(-4)
+    const templateOf = () => vi.mocked(planContent).mock.calls[0].at(-3)
 
     it('gives Otomatis without an own carousel the Carousely pola, not the template bank', async () => {
       vi.mocked(listReferenceOptions).mockResolvedValue([{ id: 'photo', label: 'Foto', source: 'instagram', slideCount: 1 }])
@@ -206,6 +216,14 @@ describe('durable content worker', () => {
       vi.mocked(planContent).mockClear()
       await processContentJob({ ...job, kind: 'content', payload: { request: { ...request, referenceId: null, slides: 1 } } })
       expect(polaOf()).toBe(false)
+    })
+
+    it('leaves the pola out when the owner picked a style, so its look decides', async () => {
+      await processContentJob({ ...job, kind: 'content', payload: { request: { ...request, referenceId: null, style: 'bold' } } })
+
+      expect(referencesOf()).toEqual(none)
+      expect(polaOf()).toBe(false)
+      expect(templateOf()).toBeNull()
     })
 
     it('follows a pack the owner picked, and refuses one that is gone', async () => {

@@ -12,6 +12,7 @@ import {
   CircleAlert,
   CircleDashed,
   Copy,
+  ArrowRight,
   ExternalLink,
   FileText,
   Globe,
@@ -509,41 +510,42 @@ function IdeasCard({ part, context }: { part: Extract<ChatPart, { type: 'ideas' 
 
   return (
     <ToolResult icon={Lightbulb} label={`${part.title} · ${part.items.length}`}>
+      <p className="pb-3 text-sm text-ink-muted">{t('ideasNotYet')}</p>
       <ol className="divide-y divide-hairline">
         {part.items.map((item, index) => {
           const at = item.when ? parseWibInput(item.when) : null
           return (
-            <li key={item.key} className="flex gap-3 py-3 first:pt-0">
+            <li key={item.key} className="flex flex-wrap items-center gap-x-3 gap-y-2 py-3 first:pt-0 sm:flex-nowrap">
               <input
                 type="checkbox"
                 checked={picked.includes(item.key)}
                 onChange={() => setPicked((current) => (current.includes(item.key) ? current.filter((key) => key !== item.key) : [...current, item.key]))}
                 aria-label={t('ideaNumber', { number: index + 1, title: item.title })}
-                className="mt-0.5 size-4 shrink-0 accent-[var(--color-accent)]"
+                className="mt-0.5 size-4 shrink-0 self-start accent-[var(--color-accent)]"
               />
-              <span className={NUMBER} aria-hidden="true">{index + 1}</span>
-              <div className="min-w-0 flex-1">
+              <span className={`${NUMBER} self-start`} aria-hidden="true">{index + 1}</span>
+              <div className="min-w-0 flex-1 basis-1/2">
                 {at && <p className="text-xs font-medium text-accent">{dateFormat(locale, IDEA_TIME).format(at)} WIB</p>}
                 <p className="text-sm font-semibold text-ink">{item.title}</p>
                 {item.angle && <p className="mt-0.5 text-sm text-ink-muted">{item.angle}</p>}
-                <div className="mt-1.5 flex flex-wrap items-center gap-x-3 gap-y-1">
-                  {item.pillar && <span className="rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-ink-muted">{item.pillar}</span>}
-                  <button
-                    type="button"
-                    disabled={pending}
-                    onClick={() => {
-                      setOpening(item.key)
-                      save([item.key], () => router.push(`/buat?ide=${item.key}`))
-                    }}
-                    className="inline-flex min-h-8 items-center gap-1 text-xs font-medium text-accent hover:underline disabled:opacity-60"
-                  >
-                    {t('makeIdea')}
-                    {opening === item.key
-                      ? <LoaderCircle size={12} className="animate-spin" aria-hidden="true" />
-                      : <ExternalLink size={12} aria-hidden="true" />}
-                  </button>
-                </div>
+                {item.pillar && <span className="mt-1.5 inline-block rounded-full bg-zinc-100 px-2 py-0.5 text-[11px] font-medium text-ink-muted">{item.pillar}</span>}
               </div>
+              <button
+                type="button"
+                disabled={pending}
+                onClick={() => {
+                  setOpening(item.key)
+                  // The conversation goes along, so Buat can lead back to this list.
+                  save([item.key], () => router.push(`/buat?ide=${item.key}${sessionId ? `&dari=${sessionId}` : ''}`))
+                }}
+                className="inline-flex min-h-11 w-full shrink-0 items-center justify-center gap-1.5 rounded-full border border-accent/40 bg-white px-4 text-sm font-semibold text-accent transition-colors hover:bg-accent-soft focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60 sm:w-auto"
+              >
+                {t('makeIdea')}
+                <span className="sr-only">: {item.title}</span>
+                {opening === item.key
+                  ? <LoaderCircle size={14} className="animate-spin" aria-hidden="true" />
+                  : <ArrowRight size={14} aria-hidden="true" />}
+              </button>
             </li>
           )
         })}

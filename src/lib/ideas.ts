@@ -1,7 +1,13 @@
 import 'server-only'
+import { removeUnusedAttachment } from './attachments'
+import { type IdeaAttachment, readIdeaAttachment } from './attachment-options'
 import type { SuggestedIdea } from './content-ai'
+import { describeError } from './errors'
 import { parseScript, type ScriptSlide } from './script-options'
 import { db, unwrap } from './supabase'
+
+/** What a topic longer than an idea's title keeps beside it. */
+export const IDEA_BRIEF_MAX = 2000
 
 // ponytail: the newest 30 ideas and 60 post titles; paginate if the list outgrows them.
 const LIST_LIMIT = 30
@@ -16,6 +22,8 @@ export interface Idea {
   /** The Boost FYP trend (trend_ideas) it was made from: Buat opens it in Boost mode. */
   /** The trend a Boost FYP idea was made from; absent or null for other ideas. */
   trendId?: string | null
+  /** The picture the owner attached for it, read by the script writer and used in its images. */
+  attachment?: IdeaAttachment | null
 }
 
 interface IdeaRow {
@@ -24,14 +32,15 @@ interface IdeaRow {
   pillar_id: string | null
   script: unknown
   trend_id: string | null
+  attachment: unknown
 }
 
-const IDEA_COLUMNS = 'id, title, pillar_id, script, trend_id'
+const IDEA_COLUMNS = 'id, title, pillar_id, script, trend_id, attachment'
 
 /** A stored script that no longer passes the checks is dropped rather than failing the page. */
 const toIdea = (row: IdeaRow): Idea => {
   const parsed = row.script === null ? null : parseScript(row.script)
-  return { id: row.id, title: row.title, pillarId: row.pillar_id, script: parsed && 'script' in parsed ? parsed.script : null, trendId: row.trend_id ?? null }
+  return { id: row.id, title: row.title, pillarId: row.pillar_id, script: parsed && 'script' in parsed ? parsed.script : null, trendId: row.trend_id ?? null, attachment: readIdeaAttachment(row.attachment) }
 }
 
 /** The account's ideas, newest first. */
@@ -81,11 +90,11 @@ export async function addIdeas(userId: string, accountId: string, ideas: Suggest
 }
 
 /** One idea, for Mimo, which writes its script next. Returns its id. */
-export async function addIdea(userId: string, accountId: string, idea: SuggestedIdea): Promise<string> {
+export async function addIdea(userId: string, accountId: string, idea: SuggestedIdea, attachment: IdeaAttachment | null = null): Promise<string> {
   const row = unwrap(
     await db()
       .from('content_ideas')
-      .insert({ user_id: userId, account_id: accountId, title: idea.title, pillar_id: idea.pillarId })
+      .insert({ user_id: userId, account_id: accountId, title: idea.title, pillar_id: idea.pillarId, ...(attachment ? { attachment } : {}) })
       .select('id')
       .single(),
   ) as { id: string }
@@ -97,11 +106,11 @@ export async function addIdea(userId: string, accountId: string, idea: Suggested
  * same idea instead of adding another. Callers look for the plan item's job first, so an idea already used up by its
  * post is not made again.
  */
-export async function ensureIdea(userId: string, accountId: string, id: string, idea: SuggestedIdea, brief = ''): Promise<void> {
+export async function ensureIdea(userId: string, accountId: string, id: string, idea: SuggestedIdea, brief = '', attachment: IdeaAttachment | null = null): Promise<void> {
   unwrap(
     await db()
       .from('content_ideas')
-      .upsert({ id, user_id: userId, account_id: accountId, title: idea.title, pillar_id: idea.pillarId, ...(brief ? { brief } : {}) },
+      .upsert({ id, user_id: userId, account_id: accountId, title: idea.title, pillar_id: idea.pillarId, ...(brief ? { brief } : {}), ...(attachment ? { attachment } : {}) },
         { onConflict: 'id', ignoreDuplicates: true }),
   )
 }
@@ -153,15 +162,32 @@ export async function reviseAccountIdea(
   return rows.length > 0
 }
 
+const ideaPicture = async (userId: string, id: string): Promise<string | null> =>
+  readIdeaAttachment((unwrap(await db().from('content_ideas').select('attachment').eq('id', id).eq('user_id', userId).maybeSingle()) as { attachment: unknown } | null)?.attachment)?.path ?? null
+
+const dropPicture = (userId: string, path: string | null) =>
+  path ? removeUnusedAttachment(userId, path).catch((error: unknown) => console.error('[ide] lampiran gagal dibersihkan:', describeError(error))) : undefined
+
+/** The picture of an idea: another one, another role, or none. A file nothing else uses goes with it. */
+export async function setIdeaAttachment(userId: string, id: string, attachment: IdeaAttachment | null): Promise<void> {
+  const before = await ideaPicture(userId, id)
+  unwrap(await db().from('content_ideas').update({ attachment }).eq('id', id).eq('user_id', userId))
+  if (before !== attachment?.path) await dropPicture(userId, before)
+}
+
 export async function deleteIdea(userId: string, id: string): Promise<void> {
+  const picture = await ideaPicture(userId, id)
   unwrap(await db().from('content_ideas').delete().eq('id', id).eq('user_id', userId))
+  await dropPicture(userId, picture)
 }
 
 /** Account-pinned cleanup for a Mimo idea whose script failed. */
 export async function deleteAccountIdea(userId: string, accountId: string, id: string): Promise<void> {
+  const picture = await ideaPicture(userId, id)
   unwrap(
     await db().from('content_ideas').delete().eq('id', id).eq('user_id', userId).eq('account_id', accountId),
   )
+  await dropPicture(userId, picture)
 }
 
 /** What the idea prompt must not repeat: the ideas still open and the newest posts' titles. */
@@ -182,11 +208,11 @@ export async function recentTitles(userId: string, accountId: string): Promise<s
 }
 
 /** An idea written from outside facts (a news story, a sales moment): the script writer reads `brief` with it. */
-export async function addBriefedIdea(userId: string, accountId: string, title: string, brief: string, trendId: string | null = null): Promise<string> {
+export async function addBriefedIdea(userId: string, accountId: string, title: string, brief: string, trendId: string | null = null, attachment: IdeaAttachment | null = null): Promise<string> {
   const row = unwrap(
     await db()
       .from('content_ideas')
-      .insert({ user_id: userId, account_id: accountId, title, brief, ...(trendId ? { trend_id: trendId } : {}) })
+      .insert({ user_id: userId, account_id: accountId, title, brief, ...(trendId ? { trend_id: trendId } : {}), ...(attachment ? { attachment } : {}) })
       .select('id')
       .single(),
   ) as { id: string }

@@ -139,7 +139,6 @@ function Paywall({ data, trigger, onMonths }: PaywallProps) {
         <Check size={14} className="mt-0.5 shrink-0 text-emerald-600" aria-hidden="true" />
         {t(`trial.after.${paywallReason(trigger, status)}`)}
       </p>
-      {offer.waitlist.length > 0 && <p className="text-xs">{t('trial.waitlist', { plans: offer.waitlist.join(' & ') })}</p>}
       <p className="text-xs">{t('trial.secure')}</p>
     </div>
   )

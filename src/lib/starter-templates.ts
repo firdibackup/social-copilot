@@ -4,7 +4,7 @@
  * an image is dropped in or generated.
  */
 import { hexColor, type DesignNode, type DesignPage, type Paint, type TextNode, type ShapeNode } from './design-doc'
-import type { FieldConfig } from './design-fields'
+import { MIN_TEXT, type FieldConfig } from './design-fields'
 
 export type StarterCategory = 'cover' | 'content' | 'data' | 'quote' | 'cta' | 'promo'
 export const STARTER_CATEGORIES: readonly StarterCategory[] = ['cover', 'content', 'data', 'quote', 'cta', 'promo']
@@ -38,15 +38,16 @@ interface TextOpts {
   ai?: string; length?: 'auto' | 'short' | 'medium' | 'long'; role?: string; valign?: 'top' | 'middle' | 'bottom'
 }
 function text(ctx: Ctx, name: string, value: string, box: Box, o: TextOpts): TextNode {
+  const size = Math.max(MIN_TEXT, o.size)
   const field: FieldConfig | undefined = o.ai ? { kind: 'text', mode: 'ai', prompt: o.ai, length: o.length ?? 'auto' } : undefined
   const data = field || o.role ? { carousely: { ...(field ? { field } : {}), ...(o.role ? { role: o.role } : {}) } } : undefined
   return { id: nextId(ctx), name, type: 'text', transform: { x: box.x, y: box.y, scaleX: 1, scaleY: 1, rotation: 0 },
     size: { width: box.w, height: box.h }, opacity: 1,
     // Shrink-to-fit so AI text longer than the example still stays inside its box.
-    box: { mode: 'fixed', width: box.w, height: box.h, autoFit: { enabled: true, min: Math.min(o.size, Math.max(12, Math.round(o.size * 0.5))), max: o.size },
+    box: { mode: 'fixed', width: box.w, height: box.h, autoFit: { enabled: true, min: Math.max(MIN_TEXT, Math.round(size * 0.5)), max: size },
       verticalAlign: o.valign ?? 'top' },
     content: [{ runs: [{ text: value, style: { fontFamily: o.font ?? 'Plus Jakarta Sans', fontStyle: o.italic ? 'Italic' : 'Regular',
-      fontSize: o.size, axes: { wght: o.weight ?? 400 }, fill: solid(o.color ?? '#171827'), underline: false,
+      fontSize: size, axes: { wght: o.weight ?? 400 }, fill: solid(o.color ?? '#171827'), underline: false,
       letterSpacing: o.spacing ?? 0, case: o.upper ? 'upper' : 'none' } }],
     style: { align: o.align ?? 'left', direction: 'auto', lineHeight: o.lineHeight ?? 1.15 } }],
     ...(data ? { data } : {}) }

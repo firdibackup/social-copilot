@@ -16,7 +16,7 @@ import { retryStory } from '@/lib/post-stories'
 import { getPostTargets, PlatformError, publishThreadsNow, setPostPlatforms } from '@/lib/post-threads'
 import { cancelPost, deletePost, duplicatePost, getPost, PostLockedError, retryPost, savePost } from '@/lib/posts'
 import { scheduleProblem } from '@/lib/publish-checks'
-import { hasSlidesInProgress } from '@/lib/slides'
+import { hasSlidesInProgress, listUnfinishedSlides } from '@/lib/slides'
 import { getThreadsConnection } from '@/lib/threads-connection'
 import { isReelHeld } from '@/lib/video/reel-publish'
 
@@ -72,6 +72,8 @@ export async function savePostAction(_previous: SaveState, formData: FormData): 
   try {
     // save_post replaces the photo list, which would drop an AI slide that lands meanwhile.
     if (postId && (await hasSlidesInProgress(userId, postId))) return { error: t('message8') }
+    // A slide without its image would be missing from the post that goes out.
+    if (postId && intent !== 'draft' && (await listUnfinishedSlides(userId, postId)).length > 0) return { error: t('unfinished') }
     // The free plan's automatic posts: the client opens the paywall on this answer.
     if (intent !== 'draft' && instagram) {
       const problem = await freePublishProblem(userId, postId, locale)

@@ -119,7 +119,7 @@ describe('images before scheduling', () => {
     vi.mocked(readScheduleItem).mockResolvedValue({ stage: 'script', postId: null, imageCost: 100 } as never)
     expect(await makeScheduleImagesAction(SESSION, MESSAGE, CARD, IDEA)).toBeNull()
     expect(enqueueContentJob).toHaveBeenCalledExactlyOnceWith('owner', 'account', IDEA, IDEA, 'content', {
-      request: expect.objectContaining({ ideaId: IDEA, slides: 2, density: 'ringkas', productGroupId: 'auto' }), script: SCRIPT, attachmentPath: null,
+      request: expect.objectContaining({ ideaId: IDEA, slides: 2, density: 'ringkas', productGroupId: 'auto' }), script: SCRIPT, attachmentPath: null, attachmentRole: null,
     }, 'id')
     expect(commitMimoSchedule).not.toHaveBeenCalled()
   })

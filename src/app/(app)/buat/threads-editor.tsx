@@ -73,6 +73,8 @@ interface ThreadsEditorProps {
   editable: boolean
   onCreated: (postId: string) => void
   composerSlot: HTMLElement | null
+  /** Asked before a new chain is written: false when its text looked for ideas and its owner goes there instead. */
+  confirmTopic: (text: string) => Promise<boolean>
   /** Credits left in the period; null when they couldn't be read (the server still checks). */
   credits: number | null
   planCredits: number
@@ -339,7 +341,7 @@ export function ThreadsEditor(props: ThreadsEditorProps) {
       busyLabel={aiBusy ? (hasText ? t('message13') : t('message14')) : null}
       readOnly={aiBusy}
       canAttach={false}
-      onSend={askAi}
+      onSend={async (text) => (hasText || await props.confirmTopic(text)) && askAi(text)}
     >
       {hasText && editable && (
         <div className="flex flex-wrap items-center gap-2 text-xs text-ink-muted">

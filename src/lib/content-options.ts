@@ -5,6 +5,7 @@ import idMessages from '../../messages/id/editor.json'
 import enMessages from '../../messages/en/editor.json'
 /** Choices and limits of Buat Konten, shared by the editor and the server. */
 import { palettePreset } from './brand-presets'
+import { isDesignStyle, type DesignStyleId } from './design-styles'
 import { AUTO_PRODUCT, AUTO_REFERENCE, isPackReference, lengthOf } from './content-basics'
 import { isTextDensity, type TextDensity } from './density-options'
 import { isImageFormat, MAX_SLIDES, type ImageFormat } from './image-options'
@@ -38,6 +39,8 @@ export interface ContentRequest {
   palette?: string
   /** Keep the colours of the template the slides follow (a pack or the owner's reference) instead of the brand's; ignored with a palette. */
   original?: boolean
+  /** A design style picked in Buat for this post: it replaces the brand's own style and is never combined with a reference. */
+  style?: DesignStyleId
 }
 
 /** A brand reference the composer offers. */
@@ -92,12 +95,15 @@ export function parseContentRequest(value: unknown, locale: Locale = 'id'): { re
   if (pillarId !== null && !PILLAR_ID.test(pillarId)) return { error: t('message8') }
   if (ideaId !== null && !isUuid(ideaId)) return { error: t('message9') }
   if (!isTextDensity(value.density)) return { error: t('message10') }
+  // An unknown style (an old browser's choice) keeps the brand's.
+  const style = isDesignStyle(value.style) ? value.style : null
   return {
     request: {
       topic,
       slides,
       format,
-      referenceId,
+      // A reference decides the whole look, so a slide can follow only one of the two.
+      referenceId: style ? null : referenceId,
       productGroupId,
       pillarId,
       includeLogo: value.includeLogo === true,
@@ -105,6 +111,7 @@ export function parseContentRequest(value: unknown, locale: Locale = 'id'): { re
       ideaId,
       // An unknown id (an old browser's choice) keeps the brand's colours.
       ...(palettePreset(value.palette) ? { palette: value.palette as string } : value.original === true ? { original: true } : {}),
+      ...(style ? { style } : {}),
     },
   }
 }

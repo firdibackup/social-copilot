@@ -1,6 +1,7 @@
 /** Choices and limits of AI slides, shared by the editor and the server. */
 import type { ContentLanguage } from './ai-language'
 import type { SlideRole } from './brand-options'
+import type { DesignStyleId } from './design-styles'
 import type { TemplateMark } from './mark-options'
 
 /**
@@ -59,6 +60,10 @@ export interface ImageInput extends Slide {
   productGroupIds: string[]
   /** The very photos of those groups it shows, when the writer picked them (slide-photos.ts). */
   photoIds?: string[]
+  /** What the AI changes in some of those photos, by id, because the owner asked for it; the others stay as they are. */
+  photoChanges?: Record<string, string>
+  /** The owner's attachment among those photos (ATTACHED_PHOTO), as a stored file. */
+  attachedPhoto?: string | null
   includeLogo: boolean
   /**
    * Another slide as a data URL, so the carousel keeps one look; sent only when the slide has no reference or example
@@ -78,6 +83,8 @@ export interface ImageInput extends Slide {
   palette?: string | null
   /** A template-mode slide keeps its template's own colours, not the brand's (ignored with a palette). */
   original?: boolean
+  /** A design style picked for the post in Buat: it replaces the brand kit's design style and visual style. */
+  style?: DesignStyleId | null
   /** The post's content language: the swipe button's words on a pola slide. Indonesian when absent. */
   language?: ContentLanguage
   /**
@@ -98,3 +105,6 @@ export interface SlideDesign {
   cover: string | null
   previous: string | null
 }
+
+/** What a slide keeps when the image service turned its picture down: only another instruction helps. */
+export const PICTURE_REFUSED = 'AI tidak bisa membuat gambar ini. Ubah instruksinya, lalu coba lagi.'

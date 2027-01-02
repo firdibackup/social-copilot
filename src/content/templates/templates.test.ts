@@ -3,6 +3,7 @@ import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { designAssetIds, parseDesignDoc, walkNodes } from '@/lib/design-doc'
 import { isFontName } from '@/lib/layer-doc'
+import { MIN_TEXT } from '@/lib/design-fields'
 import { DEMO_PHOTOS, demoPhotoUrl, TEMPLATE_SETS } from '.'
 
 const dir = fileURLToPath(new URL('.', import.meta.url))
@@ -29,6 +30,14 @@ describe('template sets', () => {
       .flatMap(node => node.type === 'text' ? node.content.flatMap(p => p.runs.map(run => run.style.fontFamily)) : [])
     expect(fonts.length).toBeGreaterThan(0)
     for (const font of fonts) expect(isFontName(font), font).toBe(true)
+  })
+
+  it.each(TEMPLATE_SETS.map(set => [set.slug, set] as const))('%s has no text smaller than a phone can show', (_slug, set) => {
+    for (const page of set.doc.pages) for (const node of walkNodes(page.children)) {
+      if (node.type !== 'text') continue
+      for (const line of node.content) for (const run of line.runs) expect(run.style.fontSize, node.name).toBeGreaterThanOrEqual(MIN_TEXT)
+      if (node.box.autoFit.enabled) expect(node.box.autoFit.min, node.name).toBeGreaterThanOrEqual(MIN_TEXT)
+    }
   })
 
   it('has names and descriptions in both languages', () => {

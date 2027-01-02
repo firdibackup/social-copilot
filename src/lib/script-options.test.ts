@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { cleanScriptSlide, parseScript, readScriptText, scriptHeadline, scriptLines, scriptToText } from './script-options'
+import { cleanScriptSlide, parseScript, readScriptText, SCRIPT_VISUAL_MAX_LENGTH, scriptHeadline, scriptLines, scriptToText, splitScriptText } from './script-options'
 
 const SLIDE = { label: 'IN', title: 'IN = Di dalam', body: '- In the room — Di dalam ruangan' }
 
@@ -15,6 +15,19 @@ describe('cleanScriptSlide', () => {
   it('reads nothing from a slide without text', () => {
     expect(cleanScriptSlide({ label: 'Hook', title: ' ', body: '' })).toBeNull()
     expect(cleanScriptSlide('Hook')).toBeNull()
+  })
+})
+
+describe("a slide's photos", () => {
+  const photos = { by: 'owner', list: [{ id: '00000000-0000-4000-8000-000000000001', use: 'ai', note: 'Dari sudut samping' }, { id: '00000000-0000-4000-8000-000000000002', use: 'original' }] }
+
+  it('come back from a saved draft as they were, an emptied choice included', () => {
+    const script = [{ ...SLIDE, photos }, { ...SLIDE, photos: { by: 'owner', list: [] } }, SLIDE]
+    expect(parseScript(JSON.parse(JSON.stringify(script)))).toEqual({ script })
+  })
+
+  it('never stop an old or odd draft from opening', () => {
+    expect(parseScript([{ ...SLIDE, photos: 'foto' }, { ...SLIDE, photos: { by: 'robot' } }])).toEqual({ script: [SLIDE, SLIDE] })
   })
 })
 
@@ -37,7 +50,7 @@ describe('parseScript', () => {
     const cta = { label: 'CTA', title: 'Ayo', body: '' }
     expect(parseScript([{ label: '', title: 'Judul', body: '😀'.repeat(294) }, cta])).toEqual({ script: expect.any(Array) })
     expect(parseScript([{ label: '', title: 'Judul', body: '😀'.repeat(295) }, cta])).toEqual({
-      error: 'Teks slide 1 maksimal 300 karakter agar muat di gambar.',
+      error: 'Teks slide 1 terlalu panjang untuk gambar (maksimal 300 karakter). Ringkas, atau minta Mimo meringkas.',
     })
   })
 
@@ -85,22 +98,40 @@ describe('readScriptText', () => {
   it('refuses a slide line without text, and a slide over what fits on the image', () => {
     expect(readScriptText('Slide 1 — Hook\n\nSlide 2 — CTA\nAyo')).toEqual({ error: 'Slide 1 di skrip masih kosong.' })
     expect(readScriptText(`Slide 1\nJudul\n${'a'.repeat(300)}\n\nSlide 2\nAyo`)).toEqual({
-      error: 'Teks slide 1 maksimal 300 karakter agar muat di gambar.',
+      error: 'Teks slide 1 terlalu panjang untuk gambar (maksimal 300 karakter). Ringkas, atau minta Mimo meringkas.',
     })
     expect(readScriptText(`Slide 1\nJudul\n${'a'.repeat(300)}`)).toMatchObject({ script: expect.any(Array) })
   })
 })
 
-describe('Visual and Layout lines of earlier scripts', () => {
-  it('are left out: a script holds the slides\' text only, and such a line never reaches the image', () => {
-    const read = readScriptText(`${scriptToText([SLIDE])}\nVisual: Foto Outdoor Gym dari Aset\nLayout: Judul di atas, foto penuh di bawah`)
-    expect(read).toEqual({ intro: '', script: [SLIDE] })
+describe('the picture instruction of a slide', () => {
+  const visual = 'Dua cangkir kopi di meja kayu, cahaya pagi'
 
-    // A stored script from before still has the fields: reading it drops them, and its text no longer shows them.
-    const stored = { ...SLIDE, visual: 'Foto Outdoor Gym dari Aset', layout: 'Judul di atas, foto penuh di bawah' }
-    expect(cleanScriptSlide(stored)).toEqual(SLIDE)
-    expect(scriptToText([stored])).toBe(scriptToText([SLIDE]))
-    expect(scriptToText([stored])).not.toMatch(/Visual|Layout/)
+  it('travels with the script through its one text, under either name', () => {
+    const script = [{ ...SLIDE, visual }, SLIDE]
+    expect(scriptToText(script)).toContain(`Gambar: ${visual}`)
+    const typed = [{ ...script[0], visualAsked: true }, SLIDE]
+    expect(readScriptText(scriptToText(script))).toEqual({ intro: '', script: typed })
+    expect(parseScript(typed)).toEqual({ script: typed })
+    expect(readScriptText(`${scriptToText([SLIDE])}\nVisual: ${visual}`)).toEqual({ intro: '', script: [typed[0]] })
+    expect(parseScript(script)).toEqual({ script })
+  })
+
+  it('may run over more lines, which never become text on the slide', () => {
+    expect(splitScriptText(`Slide 1\nJudul\nIsi\nGambar: Dua cangkir\ndi meja kayu\n\nBaris lain`)?.slides[0]).toEqual({ label: '', title: 'Judul', body: 'Isi\n\nBaris lain', visual: 'Dua cangkir di meja kayu' })
+    expect(splitScriptText('Slide 1\nGambar: Dua cangkir\nJudul\nIsi')?.slides[0]).toEqual({ label: '', title: 'Judul', body: 'Isi', visual: 'Dua cangkir' })
+  })
+
+  it('is one line, left out when empty, and refused when it is too long', () => {
+    expect(cleanScriptSlide({ ...SLIDE, visual: ' Dua\ncangkir  ' })).toEqual({ ...SLIDE, visual: 'Dua cangkir' })
+    expect(cleanScriptSlide({ ...SLIDE, visual: '  ' })).toEqual(SLIDE)
+    expect(parseScript([{ ...SLIDE, visual: 'a'.repeat(SCRIPT_VISUAL_MAX_LENGTH + 1) }])).toHaveProperty('error')
+  })
+
+  it('never brings a layout line of an earlier script back', () => {
+    const stored = { ...SLIDE, visual, layout: 'Judul di atas, foto penuh di bawah' }
+    expect(cleanScriptSlide(stored)).toEqual({ ...SLIDE, visual })
+    expect(readScriptText(`${scriptToText([SLIDE])}\nLayout: Judul di atas`)).toEqual({ intro: '', script: [SLIDE] })
   })
 })
 

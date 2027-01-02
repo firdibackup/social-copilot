@@ -30,16 +30,18 @@ export function parseTemplateRequest(value: unknown): TemplateJobRequest | null 
 }
 
 /** The picture for one photo slot: a realistic photo of what the slide is about, never text, faces or news. */
-export function slotPhotoPrompt(topic: string, slide: Pick<ScriptSlide, 'title' | 'body'>): string {
+export function slotPhotoPrompt(topic: string, slide: Pick<ScriptSlide, 'title' | 'body' | 'visual'>): string {
   const subject = [slide.title, slide.body].map(part => part.trim()).filter(Boolean).join('. ')
   return [
     'A realistic, high-quality photograph for one slide of an Instagram carousel.',
+    slide.visual ? `What the picture shows, as the owner asked (it wins over the rest; only the rules on text, faces and news still hold): ${slide.visual}.` : '',
     `What the slide says: ${subject || topic}.`,
     `What the carousel is about: ${topic}.`,
-    'Show objects, products, food, places or hands at work that fit it, as a professional photographer would.',
+    slide.visual ? 'Photograph exactly that, as a professional photographer would.'
+      : 'Show objects, products, food, places or hands at work that fit it, as a professional photographer would.',
     'No text, letters, numbers, logos, watermarks or screens with writing. No recognisable faces, no public figures, no real news events.',
     'Natural light, clean composition, room around the subject.',
-  ].join('\n')
+  ].filter(Boolean).join('\n')
 }
 
 /** How a photo slot is drawn: the size the image model is asked for, and where its main object goes. */
@@ -61,13 +63,13 @@ export const COMPOSITION: Record<SlotShape, string> = {
  * slides of the carousel share. Never the event itself: a news carousel must not show made-up people or scenes that
  * pass for what happened (CEO decision of 15 Dec 2026). The slide carries no AI label (owner, 16 Dec 2026).
  */
-export function boostIllustrationPrompt(topic: string, slide: Pick<ScriptSlide, 'title' | 'body'>,
+export function boostIllustrationPrompt(topic: string, slide: Pick<ScriptSlide, 'title' | 'body' | 'visual'>,
   { scene = '', mood = '', shape = 'wide' }: { scene?: string; mood?: string; shape?: SlotShape } = {}): string {
   const says = [slide.title, slide.body].map(part => part.trim()).filter(Boolean).join('. ')
   return [
     'The picture for one slide of a news carousel on Instagram. Someone who sees only the picture must understand what the news is about.',
     `The news: ${topic}.`,
-    scene ? `Scene: ${scene}.` : 'Scene: the real object or place this slide talks about, shown plainly.',
+    slide.visual ? `Scene, as the owner asked (the rules at the end still hold): ${slide.visual}.` : scene ? `Scene: ${scene}.` : 'Scene: the real object or place this slide talks about, shown plainly.',
     `What the slide says (for meaning only, never write it in the picture): ${says || topic}.`,
     'Show only things that belong to this news. Add no products, food, drinks, plants or decoration from another subject.',
     'Look: photorealistic editorial photography for a news magazine. Real materials in their own natural colours, one clear subject, crisp detail, strong depth, light that draws the eye.',

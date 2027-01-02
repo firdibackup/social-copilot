@@ -7,8 +7,8 @@
  * the demo's (Kopi Senja, "Nama Brand", @brandkamu, coffee wording, "Contoh"), which is replaced by the owner's handle,
  * brand and website, or rewritten by the AI when it says more than that.
  */
-import { fieldMaxChars } from './design-fields'
-import type { DesignDoc, DesignPage, TextNode } from './design-doc'
+import { fieldMaxChars, MIN_TEXT } from './design-fields'
+import type { DesignDoc, DesignNode, DesignPage, TextNode } from './design-doc'
 import { walkNodes } from './design-doc'
 import type { ScriptSlide } from './script-options'
 
@@ -20,6 +20,8 @@ export interface FillSlot {
   prompt: string
   /** Characters the box holds at its designed size. */
   max: number
+  /** Characters it holds at MIN_TEXT. */
+  holds: number
 }
 
 export interface TemplateFillPlan {
@@ -170,11 +172,12 @@ export function planTemplateFill(doc: DesignDoc, slideCount: number, owner: Fill
       const style = node.content[0]?.runs[0]?.style
       const lineHeight = node.content[0]?.style.lineHeight ?? 1.2
       const original = textOf(node)
+      const holds = Math.max(fieldMaxChars(node.box.width, node.box.height, MIN_TEXT, lineHeight, 'auto'), 12)
       // A one-line label (a pill, a number) must stay one line: its box is about as wide as the demo text.
       const oneLine = style && !original.includes('\n') ? Math.max(Array.from(original).length, labelChars(node.box.width, style.fontSize)) : Infinity
       if (field?.kind === 'text' && field.mode === 'ai') {
         const max = style ? fieldMaxChars(node.box.width, node.box.height, style.fontSize, lineHeight, field.length) : 0
-        slots.push({ key, slide, role, prompt: field.prompt, max: field.length === 'short' ? Math.min(Math.max(12, max), oneLine) : Math.max(12, max) })
+        slots.push({ key, slide, role, prompt: field.prompt, holds, max: field.length === 'short' ? Math.min(Math.max(12, max), oneLine) : Math.max(12, max) })
         continue
       }
       const swapped = swapDemo(original, owner)
@@ -183,7 +186,7 @@ export function planTemplateFill(doc: DesignDoc, slideCount: number, owner: Fill
         fixed[key] = ''
       } else if (DEMO_WORDS.test(text) || HAS_DEMO_HANDLE.test(text)) {
         // Said more than a handle or a name: the AI writes words that do the same job for this brand.
-        slots.push({ key, slide, role, prompt: `Ganti teks contoh "${original}" dengan teks yang fungsinya sama untuk brand ini.`,
+        slots.push({ key, slide, role, prompt: `Ganti teks contoh "${original}" dengan teks yang fungsinya sama untuk brand ini.`, holds,
           max: Math.min(Math.max(12, Array.from(original).length + 8), oneLine) })
       } else if (swapped !== null) {
         fixed[key] = swapped
@@ -217,9 +220,6 @@ export function setText(node: TextNode, text: string): TextNode {
   }) }
 }
 
-/** The smallest an owner's name or handle is drawn (the pages are 1080 wide): 30 characters, Instagram's longest, still fit the narrowest box (260). */
-const OWNER_TEXT_MIN = 12
-
 /**
  * A box now holding the owner's words, allowed to shrink them: boxes sized for "@kopisenja.id" wrapped a long username
  * onto a second line. Left as designed when the words surely fit (≈0.72 em is wider than any handle's average letter).
@@ -227,9 +227,14 @@ const OWNER_TEXT_MIN = 12
 function shrinkToFit(node: TextNode): TextNode {
   const size = Math.max(0, ...node.content.flatMap(paragraph => paragraph.runs.map(run => run.style.fontSize)))
   const longest = Math.max(0, ...textOf(node).split('\n').map(line => Array.from(line).length))
-  if (longest * size * 0.72 <= node.box.width) return node
+  return longest * size * 0.72 <= node.box.width ? node : shrinking(node)
+}
+
+/** The box with its type free to shrink, down to MIN_TEXT; what still doesn't fit is widened or shortened when drawn (`fitWords`). */
+function shrinking(node: TextNode): TextNode {
+  const size = Math.max(0, ...node.content.flatMap(paragraph => paragraph.runs.map(run => run.style.fontSize)))
   const { enabled, min, max } = node.box.autoFit
-  return { ...node, box: { ...node.box, autoFit: { enabled: true, min: Math.min(min, OWNER_TEXT_MIN), max: enabled ? max : Math.max(size, OWNER_TEXT_MIN) } } }
+  return { ...node, box: { ...node.box, autoFit: { enabled: true, min: enabled ? Math.min(min, MIN_TEXT) : MIN_TEXT, max: enabled ? max : Math.max(size, MIN_TEXT) } } }
 }
 
 /**
@@ -237,7 +242,7 @@ function shrinkToFit(node: TextNode): TextNode {
  * Boxes without an answer keep their designed text, except demo words, which are emptied rather than published.
  */
 export function applyTemplateFill(doc: DesignDoc, plan: TemplateFillPlan, texts: Record<string, string>): DesignDoc {
-  const slotKeys = new Set(plan.slots.map(slot => slot.key))
+  const maxOf = new Map(plan.slots.map(slot => [slot.key, slot.max]))
   const pages = plan.pages.map((pageIndex, index): DesignPage => {
     const slide = index + 1
     const page = structuredClone(doc.pages[pageIndex])
@@ -245,11 +250,12 @@ export function applyTemplateFill(doc: DesignDoc, plan: TemplateFillPlan, texts:
       if (node.type === 'group') return { ...node, children: fill(node.children) }
       if (node.type !== 'text') return node
       const key = `${slide}:${node.id}`
-      if (key in texts) return setText(node, texts[key])
+      // Longer than the box was measured for (the owner's own words, whole): the type gives way, not the words.
+      if (key in texts) return texts[key].includes('\n') || Array.from(texts[key]).length > (maxOf.get(key) ?? Infinity) ? shrinking(setText(node, texts[key])) : setText(node, texts[key])
       if (key in plan.fixed) return shrinkToFit(setText(node, plan.fixed[key]))
-      return slotKeys.has(key) && DEMO_WORDS.test(textOf(node)) ? setText(node, '') : node
+      return maxOf.has(key) && DEMO_WORDS.test(textOf(node)) ? setText(node, '') : node
     })
-    return { ...page, id: crypto.randomUUID(), repeat: null, children: hideEmptyRows(fill(page.children), slide, slotKeys, texts) }
+    return { ...page, id: crypto.randomUUID(), repeat: null, children: hideEmptyRows(fill(page.children), slide, maxOf, texts) }
   })
   return { ...structuredClone(doc), id: crypto.randomUUID(), pages }
 }
@@ -258,7 +264,7 @@ export function applyTemplateFill(doc: DesignDoc, plan: TemplateFillPlan, texts:
  * The page's nodes with every list row (role "baris-<n>") whose AI boxes all came back empty hidden: a row of "–" or
  * an empty card reads as a fault, fewer rows do not.
  */
-function hideEmptyRows(nodes: DesignPage['children'], slide: number, slotKeys: ReadonlySet<string>, texts: Readonly<Record<string, string>>): DesignPage['children'] {
+function hideEmptyRows(nodes: DesignPage['children'], slide: number, asks: ReadonlyMap<string, number>, texts: Readonly<Record<string, string>>): DesignPage['children'] {
   const rowOf = (node: DesignPage['children'][number]) => {
     const role = node.data?.carousely?.role
     return typeof role === 'string' && ROW_ROLE.test(role) ? role : null
@@ -267,7 +273,7 @@ function hideEmptyRows(nodes: DesignPage['children'], slide: number, slotKeys: R
   for (const node of walkNodes(nodes)) {
     const row = rowOf(node)
     const key = `${slide}:${node.id}`
-    if (!row || node.type !== 'text' || !slotKeys.has(key)) continue
+    if (!row || node.type !== 'text' || !asks.has(key)) continue
     asked.set(row, (asked.get(row) ?? false) || Boolean(texts[key]?.trim()))
   }
   const empty = new Set([...asked].filter(([, written]) => !written).map(([row]) => row))
@@ -291,6 +297,99 @@ export function scriptFallback(slot: FillSlot, script: readonly ScriptSlide[]): 
   if (slot.role === 'isi') return slide.body
   if (slot.role === 'subjudul') return slide.body.split('\n')[0] ?? ''
   return ''
+}
+
+/** Fewer characters than this is a number or a mark ("70%"), not a place for a slide's heading or body. */
+const WORDS_MIN = 12
+
+/**
+ * The set's `fit` for a script the owner approved: its heading and body are shown whole, so a page that breaks them up
+ * (a table, a price list, three news items) takes no slide.
+ */
+export function plainPages(doc: DesignDoc, fit: PageFit | undefined): PageFit | undefined {
+  const never = '(?!)'
+  const broken = Object.fromEntries(doc.pages.flatMap((page, index) => {
+    const roles = textNodes(page).map(node => node.data?.carousely?.role)
+    return fit?.[index] || !roles.includes('judul') || roles.some(role => typeof role === 'string' && ROW_ROLE.test(role)) ? [[index, never]] : []
+  }))
+  return Object.keys(broken).length > 0 ? broken : undefined
+}
+
+/** A small label ("Tips seduh", "Langkah 2") is part of the design; anything longer is a claim. */
+const LABEL_MAX = 24
+
+/**
+ * Whether the AI's words for a box the script has no text for may stay beside the owner's own: a short label, whose
+ * numbers come from the script or count its slides. Not a sentence, a figure or a "[harga]" the owner never approved.
+ */
+function isCaptionOf(text: string, script: readonly ScriptSlide[]): boolean {
+  const known = new Set(script.flatMap(slide => `${slide.title} ${slide.body}`.match(/\d+/g) ?? []))
+  return Array.from(text.trim()).length <= LABEL_MAX && !text.includes('[')
+    && (text.match(/\d+/g) ?? []).every(number => known.has(number) || Number(number) <= script.length)
+}
+
+/**
+ * The approved script's own words instead of the AI's shorter ones: each slide's heading in its heading box and its
+ * body in its body box, whole. A closing page without those roles gives its call to action; a body without a box
+ * that holds it at a readable size goes under the heading. The template's other boxes (a pill, a number) keep what the AI wrote.
+ */
+export function approvedText(plan: TemplateFillPlan, texts: Record<string, string>, script: readonly ScriptSlide[]): Record<string, string> {
+  const next = { ...texts }
+  for (const slot of plan.slots) if (!next[slot.key] || !isCaptionOf(next[slot.key], script)) next[slot.key] = ''
+  script.forEach((slide, index) => {
+    const slots = plan.slots.filter(slot => slot.slide === index + 1 && slot.max >= WORDS_MIN)
+    const widest = (role: string) => slots.filter(slot => slot.role === role).sort((a, b) => b.max - a.max)[0]
+    const heading = widest('judul') ?? slots.find(slot => slot.role === 'cta') ?? widest('lainnya')
+    const title = slide.title.trim()
+    const words = slide.body.trim()
+    const place = widest('isi') ?? widest('subjudul') ?? slots.find(slot => slot.role === 'cta' && slot !== heading)
+    const count = (value: string) => Array.from(value).length
+    const body = place && (!heading || count(words) <= place.holds || place.holds >= heading.holds - count(title)) ? place : undefined
+    if (heading && title) next[heading.key] = title
+    // The AI's own version of a body the owner did not write, or that stands under the heading, is not shown.
+    if (place && place.role !== 'cta') next[place.key] = ''
+    if (body && words) next[body.key] = words
+    else if (heading && words) next[heading.key] = [title, words].filter(Boolean).join('\n')
+  })
+  return next
+}
+
+/** The filled pages without the boxes left empty, each with the plate drawn behind it alone (a pill, the "Tips" card). */
+export function dropEmptyBoxes(doc: DesignDoc): DesignDoc {
+  const holds = (outer: DesignNode, inner: DesignNode) => outer.transform.x <= inner.transform.x + 2 && outer.transform.y <= inner.transform.y + 2
+    && outer.transform.x + outer.size.width >= inner.transform.x + inner.size.width - 2
+    && outer.transform.y + outer.size.height >= inner.transform.y + inner.size.height - 2
+  const area = (node: DesignNode) => node.size.width * node.size.height
+  const tidy = (nodes: DesignNode[]): DesignNode[] => {
+    const words = nodes.filter((node): node is TextNode => node.type === 'text')
+    const empty = words.filter(node => !textOf(node).trim())
+    // A photo or a shade behind the box is far larger than it, or holds other words too.
+    // A button or a highlight names the words it hugs, and is narrower than their box.
+    const plates = nodes.filter(node => node.type === 'shape' && (empty.some(box => box.id === node.data?.carousely?.hug?.textId)
+      || (empty.some(box => holds(node, box) && area(node) <= area(box) * 3) && words.every(box => empty.includes(box) || !holds(node, box)))))
+    return nodes.filter(node => !plates.includes(node) && !empty.some(box => box === node))
+      .map(node => (node.type === 'group' ? { ...node, children: tidy(node.children) } : node))
+  }
+  return { ...doc, pages: doc.pages.map(page => ({ ...page, children: tidy(page.children) })) }
+}
+
+/** The sets' own words that stay when no writer fills them, for a post in English. */
+const FIXED_WORDS_EN: Readonly<Record<string, string>> = {
+  'Geser →': 'Swipe →',
+  'Geser untuk detailnya →': 'Swipe for details →',
+  'Geser untuk rencananya  →': 'Swipe for the plan  →',
+  'Geser untuk beritanya': 'Swipe for the story',
+  'Geser untuk datanya': 'Swipe for the numbers',
+  INTINYA: 'THE POINT',
+  'Intinya buat kamu:': 'What it means for you:',
+}
+export function englishFixedWords(doc: DesignDoc): DesignDoc {
+  const swap = (nodes: DesignNode[]): DesignNode[] => nodes.map(node => {
+    if (node.type === 'group') return { ...node, children: swap(node.children) }
+    const words = node.type === 'text' ? FIXED_WORDS_EN[textOf(node).trim()] : undefined
+    return words && node.type === 'text' ? shrinking(setText(node, words)) : node
+  })
+  return { ...doc, pages: doc.pages.map(page => ({ ...page, children: swap(page.children) })) }
 }
 
 /** The owner's handle, brand and website in place of the demo's in every text box: previews, and pages added as they are. */

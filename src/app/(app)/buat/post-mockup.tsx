@@ -28,7 +28,7 @@ import { MediaImage } from '@/components/media-image'
 import { isStorageFull, STORAGE_CLEANUP_HREF } from '@/components/storage-full'
 import { GenerationProgress } from './generation-progress'
 import { SlideEditNote } from './slide-edit-note'
-import type { ImageFormat } from '@/lib/image-options'
+import { PICTURE_REFUSED, type ImageFormat } from '@/lib/image-options'
 import type { PostMedia } from '@/lib/posts'
 import type { SlideEdit, SlideVersions } from '@/lib/slide-edit-options'
 
@@ -59,16 +59,20 @@ interface PostMockupProps {
   onDismissEdit: (id: string) => void
   /** The active image is being split into layers. */
   remaking: boolean
-  /** The failed slide this tab is putting back in the queue right now. */
-  running: string | null
+  /** The failed slides this tab is putting back in the queue right now. */
+  running: string[]
   /** Photos can be moved and removed. */
   editable: boolean
   onRemove: (assetId: string) => void
   onMove: (index: number, offset: -1 | 1) => void
   onRetry: (slideId: string) => void
   onDropSlide: (slideId: string) => void
+  /** The image service made no picture at all: its quota came back (when it cost any), and Template Carousely needs no service. */
+  lost?: { returned: boolean; onUseTemplate: () => void } | null
   onCancelSlide: (slideId: string) => void
   cancelling: boolean
+  /** Below the post: what belongs to this image only. */
+  below?: (media: PostMedia, editing: boolean) => ReactNode
   /** Under the image, as in the feed. */
   caption: ReactNode
   /** Shown in place of the image when the post has none yet and none can be added here. */
@@ -187,6 +191,7 @@ export function PostMockup(props: PostMockupProps) {
           </div>
         </article>
         {tools && <div className="flex justify-end gap-2 md:hidden">{tools}</div>}
+        {current?.kind === 'image' && props.below?.(current.media, edit?.status === 'active')}
         {slots > 1 && <SlideStrip {...props} className="flex gap-2 overflow-x-auto pb-1 md:hidden" />}
       </div>
       {tools && <div className="hidden shrink-0 flex-col gap-2 pt-14 md:flex">{tools}</div>}
@@ -194,7 +199,7 @@ export function PostMockup(props: PostMockupProps) {
   )
 }
 
-function Stage({ item, items, edits, remaking, running, onRetry, onDropSlide, onCancelSlide, cancelling }: PostMockupProps & { item: SlideItem }) {
+function Stage({ item, items, edits, remaking, running, onRetry, onDropSlide, onCancelSlide, cancelling, lost }: PostMockupProps & { item: SlideItem }) {
   const t = useTranslations('editor.postMockup')
   const editText = useTranslations('editor.slideEdits')
 
@@ -218,7 +223,7 @@ function Stage({ item, items, edits, remaking, running, onRetry, onDropSlide, on
   }
 
   const { slide } = item
-  if (slide.status === 'cancelled' && slide.id !== running) {
+  if (slide.status === 'cancelled' && !running.includes(slide.id)) {
     return (
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-zinc-50 p-6 text-center">
         <p role="status" className="text-sm text-ink-muted">{t('message6')}</p>
@@ -229,28 +234,39 @@ function Stage({ item, items, edits, remaking, running, onRetry, onDropSlide, on
       </div>
     )
   }
-  if (slide.status === 'failed' && slide.id !== running) {
+  if (slide.status === 'failed' && !running.includes(slide.id)) {
     return (
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-red-50 p-6 text-center">
         <AlertTriangle size={22} className="text-red-600" aria-hidden="true" />
-        <p className="text-sm text-red-800">{slide.error ?? t('message9')}</p>
+        {isStorageFull(slide.error) ? <p className="text-sm text-red-800">{slide.error}</p> : (
+          <div className="flex flex-col gap-1 text-sm text-pretty text-red-800">
+            <p className="font-semibold">{t('message9')}</p>
+            <p>{t(slide.error === PICTURE_REFUSED ? 'refused' : 'serviceDown')}</p>
+            <p>{t(lost?.returned ? 'failedBack' : 'failedSafe')}</p>
+          </div>
+        )}
         {isStorageFull(slide.error) && (
           <Link href={STORAGE_CLEANUP_HREF} className="text-sm font-medium text-red-800 underline underline-offset-2 hover:text-red-950">
              {t('message10')} </Link>
         )}
-        <div className="flex gap-2">
-          <button type="button" onClick={() => onRetry(slide.id)} className="rounded-lg bg-accent px-3 py-1.5 text-sm font-semibold text-white hover:bg-accent-deep">
-             {t('message11')} </button>
+        <div className="flex flex-wrap justify-center gap-2">
+          <button type="button" onClick={() => onRetry(slide.id)} className="min-h-9 rounded-lg bg-accent px-3 py-1.5 text-sm font-semibold text-white hover:bg-accent-deep">
+             {t(lost?.returned ? 'retry' : 'message11')} </button>
+          {lost && (
+            <button type="button" onClick={lost.onUseTemplate} className="min-h-9 rounded-lg border border-hairline bg-white px-3 py-1.5 text-sm font-semibold text-ink hover:bg-zinc-100">
+              {t('useTemplate')}
+            </button>
+          )}
           <button type="button" onClick={() => onDropSlide(slide.id)} className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-sm text-red-700 hover:bg-red-100">
              {t('message8')} </button>
         </div>
       </div>
     )
   }
-  const making = slide.id === running || slide.status === 'generating'
+  const making = running.includes(slide.id) || slide.status === 'generating'
   // Step 4 once this is the only AI slide left to make; step 3 while others still wait.
   const left = items.filter(
-    (other) => other.kind === 'slide' && (other.slide.id === running || other.slide.status === 'pending' || other.slide.status === 'generating'),
+    (other) => other.kind === 'slide' && (running.includes(other.slide.id) || other.slide.status === 'pending' || other.slide.status === 'generating'),
   ).length
   const done = items.filter((other) => other.kind === 'image').length
   return (
@@ -261,7 +277,7 @@ function Stage({ item, items, edits, remaking, running, onRetry, onDropSlide, on
       roomy={items.length > 1}
       note={making ? null : slide.error ? t('message12') : t('message13')}
       corner={<CancelGenerationButton label={t('message14')} onClick={() => onCancelSlide(slide.id)} pending={cancelling} />}
-      footer={t('message15')}
+      footer={items.length > 1 ? `${t('usualTime')} ${t('message15')}` : t('message15')}
     />
   )
 }
@@ -353,9 +369,9 @@ function SlideStrip({ items, edits, active, onSelect, running, editable, onMove,
             >
               {item.kind === 'image' ? (
                 <MediaImage src={item.media.url} className="size-full object-cover" />
-              ) : item.slide.status === 'cancelled' && item.slide.id !== running ? (
+              ) : item.slide.status === 'cancelled' && !running.includes(item.slide.id) ? (
                 <span className="flex size-full items-center justify-center bg-zinc-100 text-xs text-ink-muted">{t('message17')}</span>
-              ) : item.slide.status === 'failed' && item.slide.id !== running ? (
+              ) : item.slide.status === 'failed' && !running.includes(item.slide.id) ? (
                 <span className="flex size-full items-center justify-center bg-red-50 text-red-600">
                   <AlertTriangle size={16} aria-hidden="true" />
                 </span>

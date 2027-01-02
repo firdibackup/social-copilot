@@ -198,7 +198,7 @@
       "height": 76,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 34
       },
       "verticalAlign": "middle"
@@ -301,7 +301,7 @@
       "height": 76,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 34
       },
       "verticalAlign": "middle"
@@ -477,7 +477,7 @@
       "height": 48,
       "autoFit": {
        "enabled": false,
-       "min": 24,
+       "min": 32,
        "max": 32
       },
       "verticalAlign": "top"
@@ -577,8 +577,8 @@
       "height": 44,
       "autoFit": {
        "enabled": false,
-       "min": 24,
-       "max": 30
+       "min": 32,
+       "max": 32
       },
       "verticalAlign": "top"
      },
@@ -590,7 +590,7 @@
          "style": {
           "fontFamily": "Inter",
           "fontStyle": "Regular",
-          "fontSize": 30,
+          "fontSize": 32,
           "axes": {
            "wght": 600
           },
@@ -647,8 +647,8 @@
       "height": 44,
       "autoFit": {
        "enabled": false,
-       "min": 24,
-       "max": 30
+       "min": 32,
+       "max": 32
       },
       "verticalAlign": "top"
      },
@@ -660,7 +660,7 @@
          "style": {
           "fontFamily": "Inter",
           "fontStyle": "Regular",
-          "fontSize": 30,
+          "fontSize": 32,
           "axes": {
            "wght": 700
           },
@@ -880,7 +880,7 @@
       "height": 70,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 32
       },
       "verticalAlign": "middle"
@@ -1026,7 +1026,7 @@
       "height": 146,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 32
       },
       "verticalAlign": "top"
@@ -1126,8 +1126,8 @@
       "height": 44,
       "autoFit": {
        "enabled": false,
-       "min": 24,
-       "max": 30
+       "min": 32,
+       "max": 32
       },
       "verticalAlign": "top"
      },
@@ -1139,7 +1139,7 @@
          "style": {
           "fontFamily": "Inter",
           "fontStyle": "Regular",
-          "fontSize": 30,
+          "fontSize": 32,
           "axes": {
            "wght": 600
           },
@@ -1331,7 +1331,7 @@
       "height": 70,
       "autoFit": {
        "enabled": false,
-       "min": 24,
+       "min": 32,
        "max": 32
       },
       "verticalAlign": "middle"
@@ -1509,7 +1509,7 @@
       "height": 100,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 34
       },
       "verticalAlign": "top"
@@ -1579,8 +1579,8 @@
       "height": 44,
       "autoFit": {
        "enabled": false,
-       "min": 24,
-       "max": 30
+       "min": 32,
+       "max": 32
       },
       "verticalAlign": "top"
      },
@@ -1592,7 +1592,7 @@
          "style": {
           "fontFamily": "Inter",
           "fontStyle": "Regular",
-          "fontSize": 30,
+          "fontSize": 32,
           "axes": {
            "wght": 600
           },

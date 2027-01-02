@@ -18,6 +18,7 @@
     "mentions": "More than 20 mentions."
   },
   "actions": {
+    "unfinished": "Some slides aren't ready. Retry or remove them, then schedule again.",
     "message1": "Unknown action.",
     "message2": "Couldn't save the post. Try again.",
     "message3": "Invalid date and time.",
@@ -46,11 +47,16 @@
     "message7": "Remove attachment",
     "message8": "Image attached. Tell us how to use it.",
     "message9": "Attach image",
-    "message10": "Attach an image, or paste a screenshot into the text box",
+    "message10": "Attach an image, or copy one and paste it here",
     "message11": "Processing…",
-    "message12": "Send"
+    "message12": "Send",
+    "pasteLink": "The picture itself wasn't copied. Right-click or press and hold it, choose Copy image, then paste again here.",
+    "replaced": "The previous image was replaced.",
+    "undoReplace": "Undo",
+    "askAgain": "Change"
   },
   "contentActions": {
+    "topicMissing": "Write the topic first.",
     "trialSlides": "A free post has at most {count} slides. Use fewer slides, or subscribe for more.",
     "message1": "Invalid request. Reload the editor.",
     "message2": "Slide not found.",
@@ -72,7 +78,7 @@
     "message18": "Cancel content generation before deleting the draft.",
     "message19": "This draft can't be deleted yet. Reload the page.",
     "message20": "Couldn't delete the content. Try again.",
-    "message21": "Couldn't queue the draft. Try again.",
+    "message21": "The draft couldn't be processed. Try again.",
     "message22": "This idea is no longer available. It may have been used or deleted.",
     "message23": "Couldn't save the script. Try again.",
     "message24": "Couldn't delete the idea. Try again.",
@@ -86,7 +92,8 @@
     "message32": "Couldn't save your changes. Try again.",
     "editRunning": "This slide is still being revised. Wait a moment.",
     "editNotQueued": "The revision couldn't start because of a problem on our server. Your quota wasn't used. Try again.",
-    "scriptSize": "The slide count or script text isn't valid. Reload the page and try again."
+    "scriptSize": "The slide count or script text isn't valid. Reload the page and try again.",
+    "scriptsUsed": "Mimo has written {count} scripts for this carousel. Your last script can still be used, edited, or changed with Mimo. Another topic? Choose Straight to done."
   },
   "contentEditor": {
     "message1": "Not enough AI quota. Renew on the Subscription page.",
@@ -99,7 +106,7 @@
     "message8": "The process has finished. Showing the latest results.",
     "message9": "Saving draft…",
     "message10": "Write a topic or content idea…",
-    "message11": "Click Write script to continue.",
+    "message11": "Press Try writing again to continue.",
     "message12": "Creating a caption and visuals from the script…",
     "message13": "Writing a caption and slide plan…",
     "message14": "Describe changes to the caption…",
@@ -117,14 +124,17 @@
     "message26": "Product",
     "message27": "Automatic",
     "message28": "None",
-    "message29": "Text follows the script. This controls content slides when you rewrite the script; the hook and CTA stay short.",
-    "message30": "How much detail to include in content slides or single-image posts. Carousel hooks and CTAs stay short. Set the default in Settings.",
+    "message29": "Text follows the script. This controls content slides when you rewrite the script; the first and last slides stay short.",
+    "message30": "How much detail to include in content slides or single-image posts. The first and last slides stay short. Set the default in Settings.",
     "message31": "Text",
-    "message32": "Rewrite the script?",
-    "message33": "The text in the box, including your edits, will be replaced.",
-    "message34": "Rewrite",
-    "message35": "AI writes a slide-by-slide script from this idea (≈ {v0} quota)",
-    "message36": "Write script",
+    "message32": "Write all slides again?",
+    "message33": "All text and image instructions here, including your changes, will be replaced.",
+    "message34": "Write again",
+    "unmadeOne": "Slide {number} isn't ready yet",
+    "unmadeMany": "{count} slides aren't ready yet",
+    "slidesFailed": "{count, plural, one {One image isn't ready.} other {# images aren't ready.}} Your script is safe, and trying again uses no quota.",
+    "retryAll": "{count, plural, one {Try again} other {Try all again}}",
+    "message36": "Try writing again",
     "message37": "Edit:",
     "message38": "your_account",
     "message39": "Write a caption, or ask AI in the box below…",
@@ -147,12 +157,12 @@
     "message56": "Try again",
     "message57": "This post doesn't have any photos yet.",
     "message58": "Draft saved. Your script is being written in the background. You can leave this page or create other content.",
-    "message59": "Script generation cancelled. Click Write script to continue.",
+    "message59": "Writing was cancelled.",
     "message60": "Edit the script below if needed, then send it: AI creates a caption and {v0} slides using the exact text.",
     "message61": "Write a topic below: AI creates a caption and {v0} slides together.",
     "priceRange": "{min}–{max}",
     "message62": "{v0}{v1} quota",
-    "message63": "Writing a script from your idea…",
+    "message63": "Mimo is writing the slides…",
     "message64": "{v0}: not included in publishing yet",
     "message65": "Saving…",
     "message66": "Not saved yet",
@@ -163,9 +173,13 @@
     "resizeHint": "Pick a slide count; AI fits the script to it",
     "resizeTitle": "Fit this script into {count, plural, one {# slide} other {# slides}}?",
     "resizeText": "AI rewrites the text in the box to {count, plural, one {# slide} other {# slides}} and keeps its main points (≈ {share} quota). You can still edit it afterwards.",
-    "resizeConfirm": "Change slide count"
+    "resizeConfirm": "Change slide count",
+    "slidesLost": "No image is ready because our service is having trouble. Your script is safe and your quota is back."
   },
   "contentList": {
+    "failed": "{count, plural, one {# image failed} other {# images failed}}",
+    "retry": "Try again",
+    "retryFailed": "That didn't go through. Check your internet, then press again.",
     "message1": "{v0}-slide carousel",
     "message2": "publishes {v0} {v1}",
     "message3": "Content list",
@@ -177,7 +191,7 @@
     "message9": "Ideas",
     "generating": "generating",
     "trendIdeas": "Boost FYP: trends & sales moments",
-    "emptyIdeas": "Choose Find ideas: Mimo creates 3 complete ideas with scripts from your Brand.",
+    "emptyIdeas": "Tap Ready-to-use ideas: Mimo prepares 3 complete ideas with scripts, from your brand. Pick one and it becomes a carousel.",
     "openingIdea": "Opening idea…",
     "scriptReady": "Script ready · {count, plural, one {# slide} other {# slides}}"
   },
@@ -202,12 +216,12 @@
     "message6": "This Story can't be retried in its current status.",
     "message7": "Draft saved.",
     "message8": "Post scheduled.",
-    "message9": "Post queued and will be published in the background within 5 seconds.",
+    "message9": "Your post will be published in a few seconds.",
     "message10": "Schedule cancelled.",
     "message11": "Post rescheduled to publish now.",
     "message12": "A copy was created as a draft.",
-    "message13": "Threads version queued and will be published in the background within 5 seconds.",
-    "message14": "Story queued and will be shared in the background within 5 seconds.",
+    "message13": "The Threads version will be published in a few seconds.",
+    "message14": "The Story will be shared in a few seconds.",
     "message15": "Couldn't load content.",
     "message16": "Try again",
     "message17": "Loading content…",
@@ -220,21 +234,23 @@
     "tiktokReconnect": "TikTok isn't connected or needs reconnecting. The TikTok version will fail to publish until you connect TikTok in"
   },
   "generationProgress": {
-    "message1": "Reading your brief and brand context",
-    "message2": "Writing the hook, slides, and caption",
-    "message3": "Preparing carousel visuals",
-    "message4": "Rendering the final preview",
+    "message1": "Reading your topic and brand",
+    "message2": "Writing the slides",
+    "message3": "Making the images",
+    "message4": "Finishing touches",
     "message5": "Generation steps",
     "message6": "Step {v0} of {v1}: {v2}{v3}.",
     "done": " (done)"
   },
   "ideaButtons": {
     "message1": "Couldn't reach the server. Try again.",
-    "message3": "Finding ideas…",
-    "message4": "Find ideas",
+    "message3": "Getting ideas ready…",
+    "message4": "Ready-to-use ideas",
     "message5": "Delete idea",
     "message6": "Couldn't delete idea",
-    "leave": "You can close this page. The ideas show up here when ready, usually in under a minute."
+    "leave": "You can close this page. The ideas show up here when ready, usually in under a minute.",
+    "deleted": "Idea deleted.",
+    "undo": "Undo"
   },
   "layout": {
     "message1": "Loading content…",
@@ -308,6 +324,8 @@
     "tiktokSetUpLabel": "Set up posting to TikTok"
   },
   "postMockup": {
+    "failedSafe": "Your script is safe. Trying again uses no quota.",
+    "refused": "AI can't make this image. Change its image instruction, then try again.",
     "message1": "Post preview",
     "message2": "Previous slide",
     "message3": "Next slide",
@@ -316,17 +334,22 @@
     "message6": "Image generation cancelled.",
     "message7": "Generate again (free)",
     "message8": "Delete slide",
-    "message9": "Couldn't generate this slide.",
+    "message9": "This image isn't ready.",
     "message10": "Free up space in Assets",
     "message11": "Try again (free)",
     "message12": "Temporary issue. Retrying automatically…",
-    "message13": "Waiting in queue…",
+    "message13": "Waiting its turn…",
     "message14": "Cancel this image",
     "message15": "You can close this page or create other content. This will keep running.",
+    "usualTime": "Usually 2 to 5 minutes.",
     "message16": "Add photo",
     "message17": "Cancel",
     "message18": "Move slide earlier",
-    "message19": "Move slide later"
+    "message19": "Move slide later",
+    "serviceDown": "Our image service is having trouble. Your instructions are fine. Try again later.",
+    "failedBack": "Your script is safe and your quota is back. It is only used again once the images are made.",
+    "retry": "Try again",
+    "useTemplate": "Use a Carousely template"
   },
   "acuan": {
     "title": "Design reference",
@@ -447,7 +470,7 @@
     "message5": "Saved"
   },
   "statusNote": {
-    "reel": "This post goes out as a Reel. The picture below is its cover. Change the video and its cover in the video editor.",
+    "reel": "This post goes out as a Reel. The image below is its cover. Change the video and its cover in the video editor.",
     "openVideo": "Open in video editor",
     "seePlans": "See plans",
     "message1": "The last publishing attempt is unconfirmed, so this post is locked to avoid publishing twice. Choose Try again (we'll check Instagram first) or Duplicate to edit a copy.",
@@ -566,12 +589,13 @@
   "scriptOptions": {
     "message1": "Slide {v0} in the script is still empty.",
     "message2": "The label for slide {v0} is too long.",
-    "message3": "The title for slide {v0} can be up to {v1} characters.",
+    "message3": "The title of slide {v0} is too long for the image (up to {v1} characters). Shorten it, or ask Mimo to.",
     "message4": "Single-post text can be up to {v0} characters.",
-    "message5": "Text for slide {v0} can be up to {v1} characters to fit the image.",
+    "message5": "The text of slide {v0} is too long for the image (up to {v1} characters). Shorten it, or ask Mimo to.",
     "message6": "The script is empty.",
     "message7": "Scripts can have up to {v0} slides.",
-    "message8": "Invalid script."
+    "message8": "Invalid script.",
+    "visualLong": "The image instruction for slide {v0} can be up to {v1} characters."
   },
   "templateOptions": {
     "message1": "Unknown style.",
@@ -653,7 +677,7 @@
     "title": "My templates", "back": "Back", "refresh": "Refresh", "loading": "Loading templates…",
     "empty": "No templates yet. Save a design or a whole carousel to reuse it.",
     "loadFailed": "Could not load templates. Try refreshing.", "saveFailed": "Could not save changes. Try again.",
-    "previewFailed": "Could not render the preview. Try opening the template again.",
+    "previewFailed": "The preview couldn't be opened. Try opening the template again.",
     "name": "Template name", "save": "Save", "cancel": "Cancel", "rename": "Rename", "duplicate": "Duplicate", "archive": "Archive",
     "archiveConfirm": "Archive this template?", "count": "{count} slides", "pages": "Template slides",
     "page": "Slide {page} of {total}", "download": "Download slide PNG"
@@ -1122,7 +1146,7 @@
     "split": {
       "button": "Magic split",
       "title": "Magic split · Object",
-      "description": "This slide already has layers. AI separates the main object from the background or the selected picture into its own layer, then fills the spot it left.",
+      "description": "This slide already has layers. AI separates the main object from the background or the selected image into its own layer, then fills the spot it left.",
       "source": "Take the object from",
       "background": "Background",
       "backgroundSaveFirst": "Save first to split the new background again",
@@ -1355,7 +1379,7 @@
     "captionHint": "This is the post's text when a card is published - it is not drawn on the card.",
     "contextMenu": "Element menu",
     "invalid": "That change isn't valid.",
-    "renderFailed": "The page couldn't be rendered.",
+    "renderFailed": "The slide couldn't be shown.",
     "loadFailed": "Couldn't load that template.",
     "desktopOnly": "The editor needs a laptop-sized screen. Open it on a computer to edit.",
     "openEditor": "Open template editor",
@@ -1384,7 +1408,7 @@
     "sizeMismatch": "This slide isn't 4:5 like the templates. Use Add as new slides.",
     "replaceHint": "This slide's design is replaced. Undo brings it back, and nothing is stored until you press Save.",
     "addHint": "New slides are saved to this draft at once, with their sample photos.",
-    "start": "Start from a template",
+    "start": "Fill a template yourself, without AI",
     "pickerTitle": "Start from a template",
     "pickerHint": "Pick a set or a single page. The slides are saved as a draft right away and you can edit them.",
     "close": "Close",
@@ -1393,6 +1417,7 @@
     "topicMissing": "Write a topic or the script first."
   },
   "design": {
+    "createTrialEmpty": "Free carousels used up, see plans",
     "coverLabel": "Sample {name} · {page}/{total}",
     "coverRemove": "Remove the {name} template and let AI pick",
     "coverPrevious": "Previous page",
@@ -1418,21 +1443,147 @@
     "pick": "Pick a template",
     "auto": "Let AI pick",
     "autoNow": "For this content: {name}",
-    "autoLabel": "Automatic",
+    "autoLabel": "Pick a template for me",
     "autoAny": "All types",
     "picked": "Selected",
-    "chip": "Design:",
+    "choose": "Choose a design",
+    "seeAll": "See all",
+    "autoTemplate": "Pick a template for me",
+    "autoHint": "Picked by AI",
+    "back": "All designs",
+    "close": "Close",
+    "use": "Use this design",
     "chipTemplate": "Template · {name}",
     "placeholder": "Write a topic or paste your notes. AI writes the script, then fills the template.",
     "create": "Create carousel · {cost}",
     "createTrial": "Create carousel · free, {left} left",
-    "boostNote": "Press Create: AI reads the whole article, writes 3–6 slides with a hook and the source, then makes a picture for each slide. You may close this page.",
+    "boostNote": "Press Create: AI reads the whole article, writes 3–6 slides with a hook and the source, then makes an image for each slide. You may close this page.",
     "boostStory": "The story for this carousel",
     "boostSource": "Source: {source} · {date}",
     "boostOpinion": "Slide {slide} \"Our take\": This is an AI draft opinion. Read and adjust it before you post.",
     "photoCover": "This image becomes the photo on the cover slide.",
     "photoNoSlot": "This template's cover has no room for a photo, so this image won't be used. Pick another template.",
-    "photoEmpty": "{count, plural, one {# photo slot is} other {# photo slots are}} still empty. In Edit design, select it and choose Add image, or drag a photo into it."
+    "photoEmpty": "{count, plural, one {# slide was} other {# slides were}} laid out without a photo, because there was none yet. Want one? Open the slide, then Edit design.",
+    "next": "More examples",
+    "tabs": {
+      "label": "How to design",
+      "difference": "What's the difference?",
+      "closeDifference": "Got it, close the explanation",
+      "inUse": "in use",
+      "quota": "Quota ≈ {cost}.",
+      "ai": {
+        "name": "AI design",
+        "short": "Made by AI",
+        "explain": "The AI draws every slide from scratch. Pick this to stand out.",
+        "lead": "<b>AI draws every slide, so the look is unique.</b>",
+        "button": "AI design",
+        "cheaper": "A template uses less."
+      },
+      "template": {
+        "name": "Carousely template",
+        "short": "Just fill it in",
+        "explain": "A ready-made design, filled with your text and photos. Pick this for quick and low quota.",
+        "lead": "<b>A ready-made design, filled with your text and photos.</b>",
+        "button": "Template",
+        "quickCheaper": "Quicker and uses less, quota ≈ {cost}.",
+        "quick": "Quicker, quota ≈ {cost}."
+      }
+    },
+    "looks": {
+      "auto": {
+        "name": "Automatic",
+        "hint": "Carousely's signature style"
+      },
+      "minimalis": {
+        "name": "Minimalist",
+        "hint": "Clean and airy"
+      },
+      "bold": {
+        "name": "Bold",
+        "hint": "Strong colours"
+      },
+      "elegan": {
+        "name": "Elegant",
+        "hint": "Luxurious, calm"
+      },
+      "ceria": {
+        "name": "Cheerful",
+        "hint": "Cute and fun"
+      },
+      "editorial": {
+        "name": "Magazine",
+        "hint": "Like a cover"
+      },
+      "profesional": {
+        "name": "Professional",
+        "hint": "Tidy for business"
+      },
+      "natural": {
+        "name": "Natural",
+        "hint": "Warm, natural"
+      },
+      "tech": {
+        "name": "Tech",
+        "hint": "Dark, digital"
+      }
+    },
+    "inUse": "Design for all slides",
+    "change": "Change",
+    "attached": "Following the image you attached",
+    "backTo": "Back to {name}",
+    "ways": {
+      "ig": {
+        "title": "Follow an Instagram design",
+        "hint": "Tap one example. The AI follows its style and layout, not its words or photos.",
+        "loading": "Loading design examples",
+        "mine": "Your Instagram posts",
+        "others": "From other accounts and your uploads",
+        "all": "All posts ({count})",
+        "allTitle": "All design examples",
+        "more": "Get more posts from your Instagram",
+        "other": "Another account",
+        "upload": "Upload a sample",
+        "empty": "No carousels on your Instagram yet. Type another account or upload an example.",
+        "failed": "Posts could not be loaded",
+        "retry": "Try again",
+        "full": "You have saved {max} design examples. Delete one in Brand › References to add a new one.",
+        "off": {
+          "account": "Get from an Instagram account",
+          "accountHint": "Just type the account name, no login.",
+          "upload": "Upload an example image",
+          "uploadHint": "Screenshots work too."
+        },
+        "hintNone": "Add an example first. AI copies its style and layout, not its words or photos."
+      },
+      "gallery": {
+        "title": "Or follow a Carousely example",
+        "all": "Search and see all",
+        "allShort": "All"
+      },
+      "size": "Colors, image size & logo",
+      "close": "Close",
+      "untitled": "Carousel, {count, plural, one {# slide} other {# slides}}",
+      "uploaded": "Uploaded example",
+      "picked": "Your chosen design",
+      "full": {
+        "mine": "Follows your Instagram post: {name}",
+        "other": "Follows a post from {name}",
+        "uploaded": "Follows the example you uploaded",
+        "example": "Carousely example: {name}"
+      },
+      "topics": {
+        "kafe": "Cafe",
+        "roti": "Bakery",
+        "restoran": "Restaurant",
+        "kecantikan": "Beauty",
+        "wisata": "Travel",
+        "kesehatan": "Health"
+      },
+      "names": { "daun": "Minimalist leaf", "hijau": "Minimalist green", "krem": "Minimalist cream" },
+      "none": "You can also skip this. The AI uses Carousely's signature style.",
+      "used": "Used for all slides: <b>{name}</b>",
+      "release": "Remove"
+    }
   },
   "slideEdits": {
     "undo": "Undo AI edit",
@@ -1538,7 +1689,7 @@
     "alreadyOut": "This post was just published. Reload the page, then open Post to TikTok again.",
     "content": {
       "logo": "TikTok doesn't accept images an app has put a logo on. Turn Logo off, then make the slides again.",
-      "brand": "TikTok doesn't accept a brand name, account or website placed on the picture. Remove that text from the slide, then try again.",
+      "brand": "TikTok doesn't accept a brand name, account or website placed on the image. Remove that text from the slide, then try again.",
       "not_original": "TikTok only accepts original content. This video uses a clip from another platform. Replace that clip with footage of your own."
     },
     "options": {
@@ -1557,5 +1708,280 @@
       "tiktok_not_out": "This post isn't published yet, so it can't be sent to TikTok now.",
       "tiktok_no_photo": "There are no finished slides to post yet."
     }
+  },
+  "mimoChat": {
+    "title": "Mimo",
+    "free": "Chatting is free. Quota is used when images are made.",
+    "withPackage": "Editing with Mimo comes with the Lite package. Typing it yourself stays free.",
+    "targetSlide": "Slide {number}",
+    "targetPicture": "Image of slide {number}",
+    "untarget": "Talk about all slides",
+    "open": "Ask Mimo for changes",
+    "close": "See the result",
+    "message": "Message to Mimo",
+    "send": "Send",
+    "ideas": "Suggestions for Mimo",
+    "thinking": "Mimo is working on it…",
+    "undo": "Undo",
+    "redo": "Use it again",
+    "undone": "Change undone",
+    "unsure": "Check this first, it is not in the source: {facts}",
+    "unsurePicture": "Check this against your image first: {facts}",
+    "withPicture": "With the attached image",
+    "slidesChanged": "{count, plural, one {# slide changed} other {# slides changed}}",
+    "captionChanged": "Caption changed",
+    "failed": "Mimo couldn't answer. Your content hasn't changed and your message is still in the box. Send it once more.",
+    "script": {
+      "hello": "What should change? Just write it. I can change the slide text and the image instructions.",
+      "placeholder": "For example: show someone brewing coffee on slide 2"
+    },
+    "post": {
+      "hello": "Anything to fix? I change the caption right away. For a slide, I prepare the change and you press the button.",
+      "placeholder": "For example: change the image on this slide to a coffee cup"
+    },
+    "reel": {
+      "hello": "What should change in the caption? Just write it.",
+      "placeholder": "For example: make the caption shorter"
+    },
+    "wish": "Change slide {number}",
+    "wishCost": "Change slide {number} · ≈ {share}",
+    "wishSent": "Sent",
+    "wishGone": "This slide has changed since",
+    "wishImage": "Attach the image again",
+    "direct": "Send to slide {number} without Mimo · ≈ {share}",
+    "attachNote": "Mimo reads this image. It is also used when you press Change slide.",
+    "pictureUnreadable": "Mimo couldn't read the attached image, so no script was written rather than making things up. Attach a clearer image, or type what it says in the topic box. Your quota is unchanged.",
+    "attachNoteScript": "Mimo reads this image. It is also used when the slides are made.",
+    "errors": {
+      "picture": "Mimo could not read this image. Try uploading it again, or tell Mimo a little about it.",
+      "refused": "Reload this page, then send it again.",
+      "message": "Write your message first.",
+      "daily_limit": "Today's chat is used up. It is back tomorrow, and you can still edit everything yourself.",
+      "script": "Fill in at least one slide first.",
+      "missing": "This content wasn't found. Reload the page.",
+      "locked": "This content is published or being published, so it can't be changed.",
+      "busy": "Mimo is busy right now. Try again in a moment.",
+      "answer": "Mimo didn't find a good result. Try asking in other words."
+    },
+    "topics": {
+      "opening": "Opening",
+      "content": "Content",
+      "tone": "Tone",
+      "closing": "Ending",
+      "picture": "Image"
+    },
+    "options": {
+      "use": "Use number {number}",
+      "more": "3 other options",
+      "moreRequest": "Give me 3 other options, different from these."
+    },
+    "ask": {
+      "threeHooks": { "name": "3 hook options", "request": "Give me 3 hooks for slide 1 and I'll pick one." },
+      "warning": { "name": "Make it a warning", "request": "Turn the title of slide 1 into a warning that speaks to the reader as \"you\". Name a real risk the slides actually cover." },
+      "curious": { "name": "Spark curiosity", "request": "Change the title of slide 1 so people get curious. Use the most unexpected point from the slides, but keep the answer for the next slide." },
+      "hookNumber": { "name": "Use a number", "request": "Change the title of slide 1 to lead with the strongest number already in the slides. Don't add new numbers." },
+      "myth": { "name": "Bust a belief", "request": "Change the title of slide 1 to contradict something people often believe about this topic. The slides must hold the answer." },
+      "shorter": { "name": "Shorter", "request": "Shorten the text on the content slides. Keep the important points." },
+      "example": { "name": "Add examples", "request": "Add one short everyday example to each content slide, so it is easy to picture. Don't add new numbers." },
+      "noRepeat": { "name": "Cut repetition", "request": "Find points that repeat across the content slides and replace them with something important that is still missing." },
+      "keepSwiping": { "name": "Keep swiping", "request": "Improve the order and the links between the content slides, so each one makes people want the next." },
+      "casual": { "name": "More casual", "request": "Make the wording of all slides more casual, like talking to a friend." },
+      "firm": { "name": "More direct", "request": "Make the wording of all slides firmer and straight to the point." },
+      "story": { "name": "Like a story", "request": "Make all slides flow like a story, from the problem to the way out. Don't make up events or people." },
+      "plainWords": { "name": "Plain words", "request": "Replace difficult terms on all slides with everyday words." },
+      "askSave": { "name": "Ask to save", "request": "Turn the last slide into an invitation to save this post, and say when it will be useful." },
+      "askComment": { "name": "Ask for comments", "request": "Turn the last slide into an invitation to comment, with one easy question about this topic." },
+      "askShare": { "name": "Ask to share", "request": "Turn the last slide into an invitation to send this post to a friend, and say what kind of friend needs it." },
+      "askDm": { "name": "Ask for a DM", "request": "Turn the last slide into an invitation to send a DM, and say what people can ask there." },
+      "fillPictures": { "name": "Fill empty ones", "request": "Fill in the image instruction on the slides where it is still empty." },
+      "varied": { "name": "Vary each slide", "request": "Change the image instructions so every slide shows a different situation and angle that still fits its text." },
+      "realScene": { "name": "Real-life scenes", "request": "Change the image instructions of all slides to real everyday scenes that fit the text." },
+      "closeUp": { "name": "Close-up details", "request": "Change the image instructions of all slides to show one important object or detail up close." },
+      "peopleAtWork": { "name": "Show people", "request": "Change the image instructions of all slides to show someone doing what the text is about." },
+      "slideShorter": { "name": "Shorter", "request": "Shorten the text on this slide. Keep the important point." },
+      "slideExample": { "name": "Add an example", "request": "Add one short everyday example to this slide. Don't add new numbers." },
+      "slidePlain": { "name": "Clearer", "request": "Rewrite this slide in everyday words, so it is clear in one read." },
+      "slideCasual": { "name": "More casual", "request": "Make the wording of this slide more casual, like talking to a friend." },
+      "pictureFill": { "name": "Pick one for me", "request": "Write the image instruction that fits this slide's text best." },
+      "pictureReal": { "name": "Real-life scene", "request": "Write the image instruction of this slide as a real everyday scene that fits its text." },
+      "pictureDetail": { "name": "One object", "request": "Write the image instruction of this slide as one object from close by that fits its text." },
+      "picturePeople": { "name": "With people", "request": "Write the image instruction of this slide as someone doing what its text is about." },
+      "pictureBright": { "name": "Brighter", "request": "Make this image brighter and lighter." },
+      "pictureClose": { "name": "Closer", "request": "Show this image from closer, focused on its one main object." },
+      "pictureAngle": { "name": "Another angle", "request": "Change this image to another angle or situation that still fits the slide's text." },
+      "pictureNoPeople": { "name": "No people", "request": "Change this image so there are no people in it." },
+      "captionHook": { "name": "Stronger opening", "request": "Change the first sentence of the caption so people want to read on. Keep it true to this post." },
+      "captionShorter": { "name": "Shorten caption", "request": "Shorten this caption. Keep the important points and the hashtags." },
+      "captionInvite": { "name": "Add an invitation", "request": "Add one call to action that fits this post at the end of the caption, before the hashtags." },
+      "captionTags": { "name": "Fitting hashtags", "request": "Add 3 to 5 hashtags that fit this caption." },
+      "slidePicture": { "name": "New slide image", "request": "Change the image on this slide to another situation that still fits its text." }
+    }
+  },
+  "slideCards": {
+    "title": "Slide title",
+    "body": "Slide text (may stay empty)",
+    "titleLabel": "Title of slide {number}",
+    "bodyLabel": "Text of slide {number}",
+    "picture": "Image instruction",
+    "pictureLabel": "Image instruction of slide {number}",
+    "pictureEmpty": "Empty: AI picks the image",
+    "remove": "Delete slide {number}",
+    "add": "Add a slide",
+    "changed": "Changed by Mimo",
+    "opening": "Opening",
+    "closing": "Call to action",
+    "blank": "An empty slide is left out."
+  },
+  "attach": {
+    "title": "What is this image for?",
+    "show": {
+      "name": "Show this image",
+      "hint": "Example: a photo of your menu."
+    },
+    "design": {
+      "name": "Copy its design",
+      "hint": "Example: a post you like."
+    },
+    "read": {
+      "name": "Just let Mimo read it",
+      "hint": "Example: a photo of your price list."
+    },
+    "back": "Back to {name}",
+    "seen": "Mimo has read this image.",
+    "missed": "Pick one first: what is this image for?",
+    "replaces": "Replaces {name}."
+  },
+  "slidePhotos": {
+    "save": "Save to Assets",
+    "saving": "Saving…",
+    "saved": "Saved to Assets.",
+    "saveHint": "If you don't save it, this image is used in this content only.",
+    "callout": {
+      "photo": "This photo will appear on the slide. Click to view or change it.",
+      "photoTouch": "This photo will appear on the slide. Tap to view or change it.",
+      "ai": "This slide is drawn by AI. Have your own photo? Click + Photo.",
+      "ok": "Got it",
+      "aiTouch": "This slide is drawn by AI. Have your own photo? Tap + Photo."
+    },
+    "help": {
+      "button": "Help with slide photos",
+      "title": "Photos on each slide",
+      "look": "Each slide has one photo row. Click it to view, change, or remove the photo.",
+      "add": "Want to add a photo? Click + Photo, or type @ in the picture note.",
+      "leave": "Just leave it. If one of your photos fits, we use it. If not, AI draws one.",
+      "lookTouch": "Each slide has one photo row. Tap it to view, change, or remove the photo.",
+      "addTouch": "Want to add a photo? Tap + Photo, or type @ in the picture note."
+    },
+    "auto": "auto",
+    "ai": "Drawn by AI",
+    "aiHint": "This slide is drawn by AI, with no photo.",
+    "attachment": "Attachment",
+    "photo": "Photo",
+    "kinds": {
+      "product": "Product",
+      "people": "People/Team",
+      "place": "Place",
+      "logo": "Logo/Graphics",
+      "other": "Other",
+      "ai": "AI results",
+      "all": "All"
+    },
+    "deleted": "Photo deleted. Pick again",
+    "deletedNote": "If you leave it, this slide is drawn by AI.",
+    "noSlot": "No photo. This design has no photo spot.",
+    "noSlotKept": "Your chosen photos are kept.",
+    "noRoom": "doesn't fit",
+    "noRoomHint": "In this design, slide {number} only has room for {count, plural, one {# photo} other {# photos}}. This photo won't appear.",
+    "add": "+ Photo",
+    "addLabel": "Add a photo to slide {number}",
+    "change": "Change",
+    "remove": "Remove this photo",
+    "letAi": "Let AI draw it",
+    "removeNote": "If you do, AI draws this slide. The photo stays in Assets.",
+    "removeOneNote": "If you remove it, the photo stays in Assets.",
+    "removed": "Photo removed. This slide is drawn by AI.",
+    "removedOne": "Photo removed.",
+    "undo": "Undo",
+    "reasonAuto": "Picked for you from the slide text.",
+    "reasonMine": "You picked this photo.",
+    "reasonAttachment": "The image you attached.",
+    "sheetTitle": "Slide {number} photo",
+    "labelAuto": "Slide {number} photo: {name}, picked automatically",
+    "labelMine": "Slide {number} photo: {name}, your choice",
+    "offer": "The slide text changed. Change to {name}?",
+    "offerYes": "Change photo",
+    "offerNew": "There is a photo that fits: {name}.",
+    "offerNewYes": "Use this photo",
+    "loading": "Loading photos…",
+    "close": "Close",
+    "picker": {
+      "title": "Pick a photo for slide {number}",
+      "best": "Best match",
+      "more": "More",
+      "search": "Search photos, for example iced coffee",
+      "none": "No photo with that name. Try another word or upload a new photo.",
+      "empty": "No photos yet. Upload one, or let the AI draw it.",
+      "retry": "Try again",
+      "kind": "Kind of photo",
+      "inUse": "In use",
+      "usedOn": "Slide {number}"
+    },
+    "noRoomRow": "In this design, slide {number} only has room for {count, plural, one {# photo} other {# photos}}. The rest won't appear.",
+    "keep": "Keep it",
+    "swapped": "Photo changed.",
+    "placed": "Photo added.",
+    "at": { "hint": "Type @ to call a photo", "title": "Photos that fit", "best": "Best match", "attachment": "Attachment", "more": "More", "upload": "Upload a new photo", "none": "No photo with that name" },
+    "edit": { "start": "Edit with AI", "other": "Choose another change", "title": "Edit {name} with AI", "hint": "Choose one. You see the result after the carousel is made.", "startHint": "The AI changes the photo, such as its angle or background. You see the result after the carousel is made.", "groups": { "sudut": "Change the angle", "elemen": "Add an element", "latar": "Change the background" }, "own": "Or write your own", "ownPlaceholder": "Example: add steam above the glass", "apply": "Use this change", "cancel": "Cancel", "warn": "The AI redraws your photo. Check the product's shape and text.", "cutNote": "Your product is cut out of the original photo, not redrawn. Check its edges once it is made.", "pending": "Will be changed: {change}", "later": "You see the result after the carousel is made.", "original": "Use original photo", "back": "Back to original photo", "offer": "Want the photo changed too?", "mismatch": "Your text asks for a changed photo, but it is still the original.", "done": "Change noted.", "undone": "The original photo is back.", "changed": "tidied up", "compare": "Original photo and AI result", "before": "Original photo", "after": "Result: {change}", "cost": "Uses {share} of your monthly quota.", "costTrial": "Uses 1 of your free image edits.", "options": { "sudut": { "atas": { "label": "From above", "tag": "from above" }, "samping": { "label": "From the side", "tag": "from the side" }, "dekat": { "label": "Closer", "tag": "closer" } }, "elemen": { "es": { "label": "Ice cubes", "tag": "ice cubes added" }, "biji": { "label": "Coffee beans", "tag": "coffee beans added" } }, "latar": { "kayu": { "label": "Wooden table", "tag": "wooden table" }, "kafe": { "label": "Cafe mood", "tag": "cafe background" }, "polos": { "label": "Plain backdrop", "tag": "plain backdrop" } } }, "kept": "We kept this photo’s background, because changing it could have cut off part of your product. The slide shows your original photo." },
+    "same": "The photo is still the same."
+  },
+  "start": {
+    "connect": "Instagram isn't connected yet. Connect it first so content can be made. Your text stays saved.",
+    "connectButton": "Connect Instagram",
+    "drafts": "Drafts and ideas",
+    "title": "Make one carousel",
+    "placeholder": "Example: a new drink, palm sugar coffee",
+    "write": "Next: check text",
+    "writing": "Writing the slides…",
+    "direct": "Straight to done",
+    "open": "Open as slides",
+    "writeFirst": "Write the slides first",
+    "format": "Image size",
+    "logo": "Add the brand logo",
+    "create": "Create carousel",
+    "steps": {
+      "label": "Steps",
+      "topic": "Topic",
+      "check": "Check text",
+      "done": "Done"
+    },
+    "topic": "Topic",
+    "topicHint": "one topic for one carousel",
+    "topicLabel": "Topic, one topic for one carousel",
+    "attach": "Attach or paste an image",
+    "attachShort": "Image",
+    "noIdea": "No idea yet? Find one in Mimo Chat",
+    "noIdeaShort": "No idea yet? Ask Mimo",
+    "noIdeaReady": "No idea yet? See ready-to-use ideas",
+    "needTopic": "Add a topic first to continue.",
+    "checkFirst": "You check the text before any image is made.",
+    "freeLeft": "free, {left} left",
+    "backToIdeas": "Back to the ideas",
+    "choice": {
+      "title": "Want to look for ideas first?",
+      "explain": "This page turns one topic into one carousel. No quota is used yet.",
+      "explainThreads": "This page turns one topic into one Threads post with its replies. No quota is used yet.",
+      "mimo": "Find ideas in Mimo Chat",
+      "mimoHint": "Get a list of ideas. Your text goes with you.",
+      "ready": "See ready-to-use ideas",
+      "readyHint": "They are in your list. Asking for new ones uses ≈ {cost} of your quota.",
+      "readyHintFree": "Looking is free. Asking for new ones uses 1 of your free writing turns.",
+      "keep": "Still make one carousel",
+      "keepThreads": "Still make the Threads post",
+      "keepHint": "Your text becomes the topic.",
+      "close": "Close",
+      "left": "Free messages left in Mimo Chat: {count}.",
+      "noneLeft": "Your free messages in Mimo Chat are used up."
+    },
+    "ownImages": "Images ready? Create the post"
   }
 }

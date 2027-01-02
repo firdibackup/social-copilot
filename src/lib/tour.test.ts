@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { centredTourSteps, phoneCallout, phoneSheet, remainingTourSteps, scrollIntoBand, tourBeak, tourHole, tourKeys, tourPlacement, visibleShare, visibleTourSteps, waitForTargets, waitsForTarget } from './tour'
+import { centredTourSteps, guidedThisVisit, noteGuide, phoneCallout, phoneSheet, remainingTourSteps, scrollIntoBand, tourBeak, tourHole, tourKeys, tourPlacement, visibleShare, visibleTourSteps, VISIT_MS, waitForTargets, waitsForTarget } from './tour'
 
 const VIEW = { width: 1440, height: 900 }
 const CARD = { width: 460, height: 260 }
@@ -195,5 +195,21 @@ describe('waitForTargets', () => {
   it('waits only briefly for the rest once some showed, so a phone without the side menu is not kept waiting', () => {
     expect(waitForTargets(2, 9, 400, 200, 5000)).toBe(true)
     expect(waitForTargets(2, 9, 900, 700, 5000)).toBe(false)
+  })
+})
+
+describe('guidedThisVisit', () => {
+  const memory = () => {
+    const held = new Map<string, string>()
+    return { getItem: (key: string) => held.get(key) ?? null, setItem: (key: string, value: string) => void held.set(key, value) }
+  }
+
+  it('lets one guide through per visit, and the next one on a later visit', () => {
+    const storage = memory()
+    expect(guidedThisVisit(storage, 'a', 1000)).toBe(false)
+    noteGuide(storage, 'a', 1000)
+    expect(guidedThisVisit(storage, 'a', 1000 + VISIT_MS - 1)).toBe(true)
+    expect(guidedThisVisit(storage, 'a', 1000 + VISIT_MS + 1)).toBe(false)
+    expect(guidedThisVisit(storage, 'b', 1001)).toBe(false)
   })
 })

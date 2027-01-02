@@ -1,13 +1,13 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { refresh } from 'next/cache'
-import { removeAttachment } from '@/lib/attachments'
+import { removeUnusedAttachment } from '@/lib/attachments'
 import { getContentJob, type ContentJob } from '@/lib/content-jobs'
 import { deletePost, getPost, type Post } from '@/lib/posts'
 import { deleteDraftAction } from './content-actions'
 
 vi.mock('next/cache', () => ({ refresh: vi.fn() }))
 vi.mock('@/lib/auth', () => ({ requireAccount: vi.fn(async () => ({ userId: USER, accountId: ACCOUNT })) }))
-vi.mock('@/lib/attachments', () => ({ removeAttachment: vi.fn() }))
+vi.mock('@/lib/attachments', () => ({ removeUnusedAttachment: vi.fn() }))
 vi.mock('@/lib/content-jobs', () => ({ getContentJob: vi.fn() }))
 vi.mock('@/lib/posts', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/lib/posts')>()),
@@ -32,7 +32,7 @@ describe('deleteDraftAction', () => {
     vi.mocked(getPost).mockResolvedValue(post)
     vi.mocked(getContentJob).mockResolvedValue(job)
     vi.mocked(deletePost).mockResolvedValue(true)
-    vi.mocked(removeAttachment).mockResolvedValue()
+    vi.mocked(removeUnusedAttachment).mockResolvedValue()
   })
 
   it('deletes a cancelled draft in the active account, then cleans its attachment', async () => {
@@ -40,8 +40,8 @@ describe('deleteDraftAction', () => {
     expect(getPost).toHaveBeenCalledWith(USER, ID, ACCOUNT)
     expect(getContentJob).toHaveBeenCalledWith(USER, ID)
     expect(deletePost).toHaveBeenCalledWith(USER, ID)
-    expect(removeAttachment).toHaveBeenCalledWith(PATH)
-    expect(vi.mocked(deletePost).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(removeAttachment).mock.invocationCallOrder[0])
+    expect(removeUnusedAttachment).toHaveBeenCalledWith(USER, PATH)
+    expect(vi.mocked(deletePost).mock.invocationCallOrder[0]).toBeLessThan(vi.mocked(removeUnusedAttachment).mock.invocationCallOrder[0])
     expect(refresh).toHaveBeenCalledOnce()
   })
 
@@ -56,14 +56,14 @@ describe('deleteDraftAction', () => {
     expect(await deleteDraftAction(ID)).toBe('Draft tidak ditemukan.')
     expect(getContentJob).not.toHaveBeenCalled()
     expect(deletePost).not.toHaveBeenCalled()
-    expect(removeAttachment).not.toHaveBeenCalled()
+    expect(removeUnusedAttachment).not.toHaveBeenCalled()
   })
 
   it.each(['pending', 'running'] as const)('requires cancellation before deleting a %s job', async (status) => {
     vi.mocked(getContentJob).mockResolvedValue({ ...job, status })
     expect(await deleteDraftAction(ID)).toContain('Batalkan pembuatan')
     expect(deletePost).not.toHaveBeenCalled()
-    expect(removeAttachment).not.toHaveBeenCalled()
+    expect(removeUnusedAttachment).not.toHaveBeenCalled()
     expect(refresh).not.toHaveBeenCalled()
   })
 
@@ -79,7 +79,7 @@ describe('deleteDraftAction', () => {
   it('keeps attachments when the delete loses a race with publishing', async () => {
     vi.mocked(deletePost).mockResolvedValue(false)
     expect(await deleteDraftAction(ID)).toContain('belum bisa dihapus')
-    expect(removeAttachment).not.toHaveBeenCalled()
+    expect(removeUnusedAttachment).not.toHaveBeenCalled()
     expect(refresh).not.toHaveBeenCalled()
   })
 
@@ -87,13 +87,13 @@ describe('deleteDraftAction', () => {
     vi.mocked(getContentJob).mockResolvedValue({ ...job, kind: 'script', status, payload: {} })
     expect(await deleteDraftAction(ID)).toBeNull()
     expect(deletePost).toHaveBeenCalledWith(USER, ID)
-    expect(removeAttachment).not.toHaveBeenCalled()
+    expect(removeUnusedAttachment).not.toHaveBeenCalled()
     expect(refresh).toHaveBeenCalledOnce()
   })
 
   it('still refreshes after deletion if storage cleanup fails', async () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
-    vi.mocked(removeAttachment).mockRejectedValueOnce(new Error('storage unavailable'))
+    vi.mocked(removeUnusedAttachment).mockRejectedValueOnce(new Error('storage unavailable'))
     expect(await deleteDraftAction(ID)).toBeNull()
     expect(log).toHaveBeenCalled()
     expect(refresh).toHaveBeenCalledOnce()
@@ -104,7 +104,7 @@ describe('deleteDraftAction', () => {
     const log = vi.spyOn(console, 'error').mockImplementation(() => {})
     vi.mocked(deletePost).mockRejectedValueOnce(new Error('database unavailable'))
     expect(await deleteDraftAction(ID)).toBe('Konten gagal dihapus. Coba lagi.')
-    expect(removeAttachment).not.toHaveBeenCalled()
+    expect(removeUnusedAttachment).not.toHaveBeenCalled()
     expect(refresh).not.toHaveBeenCalled()
     log.mockRestore()
   })

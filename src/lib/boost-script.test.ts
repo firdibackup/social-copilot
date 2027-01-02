@@ -147,5 +147,10 @@ describe('hook', () => {
     const [, user] = buildBoostScriptMessages(story, null)
     expect(user.content).toContain('5 kandidat di "hook_kandidat"')
     expect(user.content).not.toContain('"gambar"')
+    expect(user.content).not.toContain('"visual"')
+  })
+
+  it('describes each picture when the owner checks the slides first', () => {
+    expect(buildBoostScriptMessages(story, null, 'id', true)[1].content).toContain('"visual": "…"')
   })
 })

@@ -37,7 +37,7 @@ export interface NavItem {
   href: string
   labelKey: 'calendar' | 'mimo' | 'create' | 'ideas' | 'inbox' | 'analytics' | 'assets' | 'brand' | 'settings' | 'video' | 'admin'
   /** Optional compact label for the phone's six-slot bottom bar. */
-  shortLabelKey?: 'mimoShort'
+  shortLabelKey?: 'mimoShort' | 'createShort'
   /** Regular weight, for every page but the current one. */
   icon: NavIcon
   /** Duotone weight, for the current page; MimoIcon colours itself instead. */
@@ -50,7 +50,7 @@ export interface NavItem {
 export const NAV_ITEMS: readonly NavItem[] = [
   { href: '/kalender', labelKey: 'calendar', icon: PiCalendarDots, activeIcon: PiCalendarDotsDuotone },
   { href: '/mimo', labelKey: 'mimo', shortLabelKey: 'mimoShort', icon: MimoIcon },
-  { href: '/buat', labelKey: 'create', icon: PiSlideshow, activeIcon: PiSlideshowDuotone },
+  { href: '/buat', labelKey: 'create', shortLabelKey: 'createShort', icon: PiSlideshow, activeIcon: PiSlideshowDuotone },
   { href: '/boost', labelKey: 'ideas', icon: PiFire, activeIcon: PiFireDuotone, inMore: true },
   { href: '/balasan', labelKey: 'inbox', icon: PiChatsCircle, activeIcon: PiChatsCircleDuotone },
   { href: '/analitik', labelKey: 'analytics', icon: PiChartLineUp, activeIcon: PiChartLineUpDuotone, inMore: true },

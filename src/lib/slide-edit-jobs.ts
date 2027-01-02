@@ -12,12 +12,13 @@ import { GenerationCancelled, queuedEditActive, watchGeneration } from './genera
 import { drawImage, imageLog } from './image-ai'
 import type { ImageFormat } from './image-options'
 import { RouterApiError } from './nine-router'
+import { PHOTO_BACK } from './photo-edit-options'
 import { isEditable } from './post-status'
 import { getPost } from './posts'
 import { editTrail, isEditError, type EditErrorCode, type EditStep, type SlideEdit } from './slide-edit-options'
 import { isTransientSlideError, storeSlideImage } from './slide-generation'
 import { toReferenceDataUrl } from './slide-image'
-import { composeScene } from './slide-photos'
+import { composeScene, shownChanges } from './slide-photos'
 import { findSlideByAsset } from './slides'
 import { StorageFullError } from './storage-quota'
 import { db, unwrap } from './supabase'
@@ -295,12 +296,18 @@ async function makeRevision(job: SlideEditJobRow, watch: Awaited<ReturnType<type
       ])
       if (!bytes) throw new SlideEditError('changed')
       const [seen, image] = await Promise.all([toReferenceDataUrl(bytes), toReferenceDataUrl(bytes, EDIT_WIDTH)])
+      // "Kembali ke foto asli": nothing to reword, only the photo itself goes back in its place.
+      const back = Object.values(PHOTO_BACK).includes(instruction) && source?.photoChanges
+        ? { headline: source.headline, scene: source.scene, change: "The picture in image1 that was drawn from the owner's photo goes: its whole place becomes the PHOTO AREA. Text, colours and layout stay as they are.", changesPhoto: false, productGroupIds: source.productGroupIds, photoIds: source.photoIds }
+        : null
       // A slide we didn't write (a template's, an upload) may hold more text than one of ours.
-      const { change, changesPhoto, productGroupIds, photoIds, ...revised } = await reviseSlide({ headline: source?.headline ?? '', scene: source?.scene ?? '' }, instruction, {
+      const { change, changesPhoto, productGroupIds, photoIds, ...revised } = back ?? await reviseSlide({ headline: source?.headline ?? '', scene: source?.scene ?? '' }, instruction, {
         current: seen, attachment, single: post.media.length === 1 || !source, language,
         products, productGroupIds: source?.productGroupIds ?? [], photoIds: source?.photoIds ?? [], history: editTrail(steps, assetId, TRAIL_LIMIT),
       }, watch.signal)
       await watch.check()
+      // A photo that stays keeps what the AI changed in it, so a later retry does not go back to the original.
+      const photoChanges = back ? {} : Object.fromEntries(Object.entries(source?.photoChanges ?? {}).filter(([id]) => photoIds.includes(id)))
       const drawn = await drawImage(userId, accountId, {
         ...revised,
         format,
@@ -308,6 +315,8 @@ async function makeRevision(job: SlideEditJobRow, watch: Awaited<ReturnType<type
         example: kept.example,
         productGroupIds,
         photoIds,
+        photoChanges,
+        attachedPhoto: source?.attachmentPath,
         includeLogo: kept.includeLogo,
         siblingImage: null,
         edit: { image, instruction, change, changesPhoto },
@@ -320,7 +329,7 @@ async function makeRevision(job: SlideEditJobRow, watch: Awaited<ReturnType<type
       await watch.check()
       newAssetId = await storeSlideImage(userId, accountId, drawn, format, kept.includeLogo)
       answered(await db().rpc('finish_slide_edit', { p_user_id: userId, p_id: job.id, p_replacement: {
-        lease: job.lease, postId, oldAssetId: assetId, newAssetId, ...revised, scene: composeScene(revised.scene, photoIds), ...kept,
+        lease: job.lease, postId, oldAssetId: assetId, newAssetId, ...revised, scene: composeScene(revised.scene, photoIds, shownChanges(photoChanges, drawn.kept)), ...kept,
         productGroupId: productGroupIds[0] ?? null, productGroupIds,
       } }))
       newAssetId = null

@@ -11,7 +11,7 @@ import {
   runLogged,
   snippetOf,
   TRIAL_FULL_MESSAGE,
-  TrialLimitError,
+  ScriptLimitError, TrialLimitError,
 } from './ai'
 import { creditsUsed, getCurrentPeriod } from './billing'
 import { contentCost, trialLimitMessage } from './billing-options'
@@ -301,6 +301,21 @@ describe('with a period', () => {
         expect(database.rpc).toHaveBeenCalledWith('reserve_trial_use', { p_user_id: USER, p_task: 'writing', p_limit: 6 })
         expect(database.rpc).toHaveBeenCalledWith('release_trial_use', { p_user_id: USER, p_task: 'writing' })
       })
+
+      it.each([[0, true, 3, null], [1, true, 6, null], [1, false, 6, ScriptLimitError], [2, false, 0, TrialLimitError]])(
+        'with %i of 2 free carousels made, writes 3 scripts for each one still to make and takes no carousel', async (made, granted, limit, refusal) => {
+          const status = { content_limit: 2, content_used: made, chat_used: 0, revision_used: 0, connected: false }
+          database.rpc.mockResolvedValueOnce({ data: status as unknown as string, error: null })
+            .mockResolvedValueOnce({ data: granted as unknown as string, error: null })
+          const ask = vi.fn(async () => 'ok')
+
+          const asked = runLogged(USER, 'content_script', {}, ask, { counter: 'script' })
+          if (refusal) expect((await failure(asked))?.constructor).toBe(refusal)
+          else await expect(asked).resolves.toBe('ok')
+          expect(database.rpc).toHaveBeenCalledWith('reserve_trial_use', { p_user_id: USER, p_task: 'script', p_limit: limit })
+          expect(database.rpc).not.toHaveBeenCalledWith('reserve_trial_credits', expect.anything())
+          expect(ask).toHaveBeenCalledTimes(refusal ? 0 : 1)
+        })
 
       it('opens the paywall when the counter is used up', async () => {
         database.rpc.mockResolvedValueOnce({ data: false as unknown as string, error: null })

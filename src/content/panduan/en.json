@@ -408,7 +408,7 @@
     "collection": "acuan",
     "order": 3,
     "title": "Choose a reference on the Create page",
-    "summary": "You choose a reference (ideally just one to begin with) and how to use it before making content.",
+    "summary": "You pick one design example to follow, and every slide follows it.",
     "minutes": 4,
     "before": [
       "You know what a reference is (see the previous article)"
@@ -416,43 +416,31 @@
     "steps": [
       {
         "title": "Open the Create page",
-        "body": "Click **Create** in the left menu, then choose **AI design** in the **Design** panel. The **Design reference** panel shows below it. On a small screen, tap the **Design:** chip in the topic box first.",
-        "image": "pilih-acuan-di-buat/1.png",
-        "alt": "Design reference panel on the Create page highlighted"
+        "body": "Click **Create carousel** in the left menu. On the **Choose a design** card, open the **AI design** tab."
       },
       {
-        "title": "See the starting references",
-        "body": "The first time you open it, the panel holds the **Your Instagram** card, showing carousel designs from your connected Instagram account, and the pack you picked at sign-up. If neither exists, a pack matching your brand style is used.",
-        "image": "pilih-acuan-di-buat/2.png",
-        "alt": "List of starting references"
+        "title": "Follow an Instagram design",
+        "body": "Under **Follow an Instagram design**, tap one of your carousel posts. Exactly the post you tap is used, and its name shows below the list. Tap it again to remove it. Every post is in **All posts**."
       },
       {
-        "title": "Pick a reference, ideally just one",
-        "body": "Tap a reference card to **Use** it, and tap again to leave it out. A card you leave out stays on show, so you can use it again any time. We suggest **picking 1** first. Do not have one? Take a pack from the **Carousely template gallery** (step 5). The **selected** label shows how many. Each post still uses **1 whole reference**.",
-        "image": "pilih-acuan-di-buat/3.png",
-        "alt": "Ticked references and the selected count highlighted"
+        "title": "Follow another account or your own picture",
+        "body": "No carousel on Instagram yet? Tap **Another account** and type its name, or **Upload a sample** to use your own picture. A new example is picked right away."
       },
       {
-        "title": "Choose How to use them (if you picked several)",
-        "body": "If you picked more than one reference, set **How to use them**: **Random per post** (each post picks at random from the ticked references), **In turn** (they are used one after another), or **Just one** (only one reference is used).",
-        "image": "pilih-acuan-di-buat/4.png",
-        "alt": "The three How to use them options highlighted"
+        "title": "Or use a Carousely example",
+        "body": "Under **Or follow a Carousely example**, tap one. Click **Search and see all** to search by word, such as coffee, property or promo."
       },
       {
-        "title": "Search Carousely templates",
-        "body": "Click **Carousely template gallery** to open many full packs (cover, body and CTA) in 8 styles. This is the easiest choice for beginners. Type a word in **Search templates**, such as coffee, property, skincare or promo, then pick a pack and click **Use packs**.",
-        "image": "pilih-acuan-di-buat/5.png",
-        "alt": "Template gallery with the search box and style chips"
+        "title": "Or just pick a style",
+        "body": "If you do not want to follow one example, pick a style. **Auto** lets the AI choose."
       },
       {
-        "title": "Add your own reference",
-        "body": "Click **Upload, grid or another account** to upload images, use a grid, or pull from another Instagram account. Designs from your own Instagram are already on the **Your Instagram** card.",
-        "image": "pilih-acuan-di-buat/6.png",
-        "alt": "Add a reference button highlighted"
+        "title": "Set the colors, size and logo",
+        "body": "Click **Colors, image size & logo** below. Once the slides are written, the **Design for all slides** row above Slide 1 always names the design in use. Click **Change** to switch."
       }
     ],
     "tips": [
-      "Your choice is saved per account in this browser.",
+      "Your last choice counts: picking a style replaces the example you picked before, and the other way round.",
       "If a search finds nothing, try **Search all styles**."
     ],
     "related": [
@@ -475,15 +463,15 @@
     "steps": [
       {
         "title": "Open the Create page",
-        "body": "Click **Create** in the left menu. On the left is the **Content list** with drafts, finished content and **Ideas**.",
+        "body": "Click **Create carousel** in the left menu. On the left is the **Content list** with drafts, finished content and **Ideas**.",
         "image": "cari-ide-dan-skrip/1.png",
         "alt": "Create page with the Content list highlighted"
       },
       {
-        "title": "Click Find ideas",
-        "body": "Click **Find ideas**. Mimo writes **3 complete ideas with scripts** from your Brand. Wait until **Script ready** appears.",
+        "title": "Click Ready-to-use ideas",
+        "body": "Click **Ready-to-use ideas**. Mimo writes **3 complete ideas with scripts** from your Brand. Wait until **Script ready** appears.",
         "image": "cari-ide-dan-skrip/2.png",
-        "alt": "Find ideas button and the Ideas list highlighted"
+        "alt": "Ready-to-use ideas button and the Ideas list highlighted"
       },
       {
         "title": "Choose one idea",
@@ -493,29 +481,29 @@
       },
       {
         "title": "Set how much text",
-        "body": "In the **Text** menu, choose how dense the writing on content slides is: **Compact** (title and key points only, quickest to read), **Concise** (a title, one sentence of explanation, a few short points), **Balanced** (1–2 sentences of explanation, points or examples) or **Detailed** (full explanations, examples, tips). Hooks and CTAs stay short. The default is set in **Settings**."
+        "body": "In **Settings**, choose how dense the writing on content slides is: **Compact** (title and key points only, quickest to read), **Concise** (a title, one sentence of explanation, a few short points), **Balanced** (1–2 sentences of explanation, points or examples) or **Detailed** (full explanations, examples, tips). Hooks and CTAs stay short."
       },
       {
         "title": "Read the slide script",
-        "body": "The script has several slides: a **hook** (the opener that grabs attention), the body, and a **CTA** (the call to action). Check the numbers and facts. Fix anything that is not quite right.",
+        "body": "The script has several slides: a **hook** (the opener that grabs attention), the body, and a **CTA** (the call to action). Check the numbers and facts. Under each slide is a **Picture instruction**: write the picture you want, or leave it empty to let AI choose. Type any change yourself, or ask for it in **Chat with Mimo**.",
         "image": "cari-ide-dan-skrip/4.png",
         "alt": "Slide script with Hook, Body and CTA labels highlighted"
       },
       {
         "title": "Pick a design",
-        "body": "In the **Design** panel, choose **Carousely template** (uses less quota, good to start with) or **AI design** (every slide drawn from scratch). You can filter templates by **type**: News, Tips, Promo & product, Numbers & data, Quotes or Stories. Not sure? Leave it on **Let AI pick**; once you pick a type, AI chooses within it. With AI design you can set the reference, see the article *Choose a reference on the Create page*.",
+        "body": "On the **Choose a design** card, tap a **template** (uses less quota, good to start with) or **AI design** (every slide drawn from scratch). On a phone, once the slides are written, it is the **Design** button at the bottom. Click **See all** in the Template tab for the others and their colours. You can filter templates by **type**: News, Tips, Promo & product, Numbers & data, Quotes or Stories. Not sure? Tap **Auto template**; once you pick a type, AI chooses within it. With AI design you can set the reference, see the article *Choose a reference on the Create page*.",
         "image": "cari-ide-dan-skrip/5.png",
         "alt": "Design reference panel highlighted"
       },
       {
         "title": "Make the images",
-        "body": "Click the button that makes the images. While it runs you will see **generating**. You do not have to wait on this page.",
+        "body": "Click **Create carousel**. While it runs you will see **generating**. You do not have to wait on this page.",
         "image": "cari-ide-dan-skrip/6.png",
         "alt": "Make images button and the generating label highlighted"
       },
       {
         "title": "Check the slides and caption",
-        "body": "Each slide appears as an image. Check the text and the look. If needed, change it with **Edit design** or ask the AI for a revision.",
+        "body": "Each slide appears as an image. Check the text and the look. If needed, change it with **Edit design** or ask Mimo.",
         "image": "cari-ide-dan-skrip/7.png",
         "alt": "Finished slides and caption highlighted"
       },
@@ -528,7 +516,7 @@
       "Always re-read the text on AI slides. Check numbers, prices and claims before posting.",
       "If the script is ready but the images are not, you cannot schedule it yet.",
       "Want many posts at once? Ask Mimo for a bulk content plan.",
-      "An existing script does not change when you switch **Text**. Rebuild the script so the new choice is used.",
+      "An existing script does not change when you change the amount of text in **Settings**. Click **Write again** so the new choice is used.",
       "Want every Instagram post to go to Story too? Turn on **Always share to Story** in **Settings**. You can still turn it off per post."
     ],
     "related": [
@@ -666,13 +654,13 @@
     "steps": [
       {
         "title": "Open Mimo Chat",
-        "body": "Click **Mimo Chat** in the left menu. Type your message in the chat box at the bottom.",
+        "body": "Click **Find ideas & ask** in the left menu. Type your message in the chat box at the bottom.",
         "image": "ngobrol-dengan-mimo/1.png",
         "alt": "Mimo Chat menu and chat box highlighted"
       },
       {
         "title": "Start from a shortcut",
-        "body": "The start screen has shortcut cards: **Build content pillars**, **5 ideas for this week**, **Study another account**, **Break down top posts**, **Ideas from top posts** and **Schedule this week**. Click one and Mimo gets to work. **Study another account** is for Pro and Max plans only.",
+        "body": "The start screen has shortcut cards: **Build content pillars**, **5 ideas for this week**, **Study another account**, **Break down top posts**, **Ideas from top posts** and **Schedule this week**. Click one and Mimo gets to work. **Study another account** needs a subscription.",
         "image": "tur-mimo/pintasan.png",
         "alt": "Shortcut cards on the Mimo Chat start screen"
       },
@@ -710,7 +698,7 @@
     "tips": [
       "A ready script does not mean the images exist. Make the images first before scheduling.",
       "Mimo chat messages have a daily limit.",
-      "The Mimo text box has a **Competitor Intel** option, available on Pro and Max plans."
+      "The Mimo text box has a **Competitor Intel** option for subscribers."
     ],
     "related": [
       "cari-ide-dan-skrip",

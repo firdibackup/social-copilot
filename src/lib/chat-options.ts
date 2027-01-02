@@ -11,6 +11,7 @@ import type { ContentStrategy } from './strategy-options'
 import type { ScheduleRef } from './chat-schedule-options'
 import type { AutoDmRuleInput } from './auto-dm-rules'
 import type { ScriptSlide } from './script-check'
+import type { IdeaAttachment } from './attachment-options'
 import { aiTemplateCost, contentCost, TASK_CREDITS } from './billing-options'
 import type { BillingCatalog } from './billing-catalog-options'
 import { AUTO_PRODUCT, AUTO_REFERENCE, BRAND_TEXT_LIMITS, isPackReference, truncate } from './content-basics'
@@ -185,6 +186,8 @@ export interface BulkPlanItem {
   points: string[]
   /** How this post is designed, as the card's Desain panel chose it when approved; absent on older cards (BulkSettings.referenceId). */
   design?: BulkDesign
+  /** The chat's picture this post uses, as on IdeaItem. */
+  picture?: IdeaAttachment
 }
 
 /**
@@ -377,6 +380,8 @@ export interface IdeaItem {
   when: string | null
   /** The fact from the search it stands on, with its page (`sourcedBrief`). Cards from before 31 Dec 2026 have none. */
   sourced?: string
+  /** The chat's picture this idea uses. The file is the chat's: what is made from the idea gets a copy. */
+  picture?: IdeaAttachment
 }
 
 /** A text to copy: a caption, a hook, a bio, hashtags, a reply. */
@@ -394,7 +399,8 @@ type ConfirmChange =
 export type ConfirmKind = ConfirmChange['kind']
 
 export type ChatPart =
-  | { type: 'attachment'; kind: AttachmentKind; name: string; size: number }
+  /** `path` is the stored picture, which Mimo looks at again in the next messages; older messages and PDFs have none. */
+  | { type: 'attachment'; kind: AttachmentKind; name: string; size: number; path?: string }
   | { type: 'sources'; query: string; results: SourceLink[] }
   | { type: 'competitors'; query: string; competitors: CompetitorView[] }
   | { type: 'analysis'; competitors: string[]; hooks: string[]; frequency: string; pillars: string[] }

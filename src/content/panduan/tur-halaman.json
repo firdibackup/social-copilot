@@ -11,62 +11,38 @@
       {
         "target": "tulis-topik",
         "title": "Mulai dari satu topik",
-        "body": "Satu kalimat sudah cukup. Contoh: **3 cara menyeduh kopi di rumah**. AI yang menyusun isi tiap slide."
+        "body": "Satu topik jadi satu carousel. Satu kalimat sudah cukup. Contoh: **3 cara menyeduh kopi di rumah**. Mimo yang menulis isi dan petunjuk gambar tiap slide. Belum punya ide? Cari dulu di **Mimo Chat**."
       },
       {
-        "target": "desain",
-        "title": "Pilih cara desainnya",
-        "body": "**Desain AI** sudah terpilih: tiap slide digambar dari nol. Mau lebih hemat kuota? Pilih **Template Carousely**.",
+        "target": "desain-tab",
+        "title": "Dua cara mendesain",
+        "body": "**Desain AI** digambar dari nol, cocok kalau mau tampil unik. **Template Carousely** tinggal diisi, lebih cepat dan hemat kuota. Ketuk tab untuk pindah.",
         "fallback": ""
-      },
-      {
-        "target": "desain-template",
-        "title": "Bingung pilih template?",
-        "body": "Biarkan di **Biar AI pilih**. AI memilihkan yang cocok dengan topikmu.",
-        "optional": true
       },
       {
         "target": "tombol-buat",
-        "title": "Tekan Buat carousel",
-        "body": "Slide dan caption dibuat sekaligus. Tulisan di tombol menunjukkan kuota yang dipakai, atau sisa konten gratismu.",
+        "title": "Lanjut untuk cek isi",
+        "body": "Kamu cek teks dan petunjuk gambarnya dulu, baru tekan **Buat carousel**. Paket gratis langsung **Buat carousel**. Sekarang giliranmu: tulis satu topik. Tur ini bisa diulang dari ikon kompas di atas.",
         "fallback": "topik"
-      },
-      {
-        "target": "pratinjau",
-        "title": "Hasilnya muncul di sini",
-        "body": "Baca dulu, lalu jadwalkan. Sekarang giliranmu: tulis satu topik. Tur ini bisa diulang dari ikon kompas di atas.",
-        "fallback": ""
       }
     ],
     "en": [
       {
         "target": "tulis-topik",
         "title": "Start with one topic",
-        "body": "One sentence is enough. Example: **3 ways to brew coffee at home**. The AI writes what goes on each slide."
+        "body": "One topic makes one carousel. One sentence is enough. Example: **3 ways to brew coffee at home**. Mimo writes the text and picture instruction of every slide. No idea yet? Look in **Mimo Chat** first."
       },
       {
-        "target": "desain",
-        "title": "Pick how it is designed",
-        "body": "**AI design** is picked already: every slide is drawn from scratch. Want to use less quota? Pick **Carousely template**.",
+        "target": "desain-tab",
+        "title": "Two ways to design",
+        "body": "**AI design** is drawn from scratch, good for a unique look. **Carousely template** is ready to fill in, quicker and uses less quota. Tap a tab to switch.",
         "fallback": ""
-      },
-      {
-        "target": "desain-template",
-        "title": "Not sure which template?",
-        "body": "Leave it on **Let AI pick**. The AI chooses one that fits your topic.",
-        "optional": true
       },
       {
         "target": "tombol-buat",
-        "title": "Press Create carousel",
-        "body": "Slides and caption are made together. The button shows the quota it uses, or how many free posts you have left.",
+        "title": "Next: check the text",
+        "body": "You check the text and picture instructions first, then press **Create carousel**. The free plan goes straight to **Create carousel**. Your turn: write one topic. Replay this tour from the compass icon at the top.",
         "fallback": "topik"
-      },
-      {
-        "target": "pratinjau",
-        "title": "Your result shows up here",
-        "body": "Read it first, then schedule it. Your turn: write one topic. Replay this tour from the compass icon at the top.",
-        "fallback": ""
       }
     ]
   },
@@ -93,8 +69,8 @@
       },
       {
         "target": "topik",
-        "title": "Atau minta AI yang mengubah",
-        "body": "Pilih **Slide** atau **Caption**, tulis maumu, lalu kirim. Contoh: **buat judulnya lebih pendek**. Cara ini memakai kuota.",
+        "title": "Atau minta Mimo mengubahnya",
+        "body": "Tulis maumu, lalu kirim. Contoh: **ganti gambar slide ini jadi cangkir kopi**. Caption langsung berubah. Untuk slide, Mimo menyiapkan tombol **Ubah slide** dengan kuotanya.",
         "fallback": ""
       },
       {
@@ -106,7 +82,7 @@
       {
         "target": "pilih-platform",
         "title": "Pilih tempat terbit",
-        "body": "Nyalakan **Instagram**, **Threads**, atau **Story** di sini. Akunnya harus sudah terhubung di **Pengaturan**.",
+        "body": "Di menu ini, buka **Pilih platform** untuk menyalakan **Instagram**, **Threads**, atau **Story**. Akunnya harus sudah terhubung di **Pengaturan**.",
         "image": "tur-buat-konten/terbit.png",
         "alt": "Jendela Pilih platform dengan Instagram, Story, dan Threads",
         "fallback": "pratinjau"
@@ -133,8 +109,8 @@
       },
       {
         "target": "topik",
-        "title": "Or ask the AI to change it",
-        "body": "Choose **Slide** or **Caption**, write what you want, then send. Example: **make the headline shorter**. This uses quota.",
+        "title": "Or ask Mimo to change it",
+        "body": "Write what you want, then send. Example: **change this slide's picture to a coffee cup**. The caption changes right away. For a slide, Mimo prepares a **Change slide** button that shows its quota.",
         "fallback": ""
       },
       {
@@ -146,7 +122,7 @@
       {
         "target": "pilih-platform",
         "title": "Choose where it goes",
-        "body": "Turn on **Instagram**, **Threads** or **Story** here. The account must already be connected in **Settings**.",
+        "body": "Open **Choose platforms** in this menu to turn on **Instagram**, **Threads** or **Story**. The account must already be connected in **Settings**.",
         "image": "tur-buat-konten/terbit.png",
         "alt": "The Choose platforms window with Instagram, Story and Threads",
         "fallback": "pratinjau"
@@ -167,24 +143,14 @@
     },
     "id": [
       {
-        "target": "kepadatan",
-        "title": "Atur banyaknya teks",
-        "body": "Pilih **Teks** sesuai isi kontenmu, dari **Padat** untuk kalimat pendek sampai **Lengkap** untuk penjelasan panjang."
-      },
-      {
-        "target": "logo",
-        "title": "Pakai logo atau tidak",
-        "body": "Centang **Logo** supaya logo brand ikut di desain. Kosongkan kalau tidak perlu."
-      },
-      {
         "target": "platform",
         "title": "Threads punya editor sendiri",
         "body": "Pindah ke **Threads** untuk menulis utas. Akunnya harus sudah terhubung di **Pengaturan**."
       },
       {
-        "target": "acuan",
+        "target": "acuan-instagram",
         "title": "Tiru gaya desain lain",
-        "body": "Di **Desain AI**, pilih contoh desain yang gayanya mau ditiru. Ambil dari galeri, unggah gambar, atau pakai desain Instagram-mu.",
+        "body": "Di tab **Desain AI**, ketuk satu post Instagram-mu, contoh dari akun lain, atau gambar yang kamu unggah. Semua slide mengikuti contoh itu. Ukuran gambar dan logo ada di **Warna, ukuran gambar & logo**.",
         "fallback": "desain"
       },
       {
@@ -195,24 +161,14 @@
     ],
     "en": [
       {
-        "target": "kepadatan",
-        "title": "Set how much text",
-        "body": "Pick **Text** to fit your content, from **Compact** for short lines to **Detailed** for longer explanations."
-      },
-      {
-        "target": "logo",
-        "title": "Logo or no logo",
-        "body": "Tick **Logo** to put your brand logo on the design. Leave it off if you don't need it."
-      },
-      {
         "target": "platform",
         "title": "Threads has its own editor",
         "body": "Switch to **Threads** to write a thread. The account must already be connected in **Settings**."
       },
       {
-        "target": "acuan",
+        "target": "acuan-instagram",
         "title": "Copy the style of another design",
-        "body": "In **AI design**, choose an example whose style you want. Take one from the gallery, upload a picture, or use your Instagram designs.",
+        "body": "In the **AI design** tab, tap one of your Instagram posts, an example from another account, or a picture you upload. Every slide follows that example. Image size and logo are in **Colors, image size & logo**.",
         "fallback": "desain"
       },
       {
@@ -657,7 +613,7 @@
       {
         "target": "mimo-saran",
         "title": "Mulai dari pintasan",
-        "body": "Klik salah satu kartu: **Susun content pillar**, **5 ide minggu ini**, **Pelajari akun lain**, **Bedah konten terlaris**, **Ide dari konten terlaris**, atau **Jadwalkan minggu ini**. Mimo langsung mengerjakannya. **Pelajari akun lain** khusus paket Pro dan Max.",
+        "body": "Klik salah satu kartu: **Susun content pillar**, **5 ide minggu ini**, **Pelajari akun lain**, **Bedah konten terlaris**, **Ide dari konten terlaris**, atau **Jadwalkan minggu ini**. Mimo langsung mengerjakannya. **Pelajari akun lain** perlu langganan.",
         "image": "tur-mimo/pintasan.png",
         "alt": "Layar awal Mimo dengan enam kartu pintasan, dari Susun content pillar sampai Jadwalkan minggu ini"
       },
@@ -685,7 +641,7 @@
       {
         "target": "mimo-intel",
         "title": "Intel Kompetitor",
-        "body": "Nyalakan **Intel Kompetitor** supaya Mimo meriset akun Instagram lain secara lebih dalam. Tersedia di paket Pro dan Max.",
+        "body": "Nyalakan **Intel Kompetitor** supaya Mimo meriset akun Instagram lain secara lebih dalam. Perlu langganan.",
         "image": "tur-mimo/intel.png",
         "alt": "Sakelar Intel Kompetitor di kotak pesan Mimo"
       },
@@ -708,7 +664,7 @@
       {
         "target": "mimo-saran",
         "title": "Start from a shortcut",
-        "body": "Click a card: **Build content pillars**, **5 ideas for this week**, **Study another account**, **Break down top posts**, **Ideas from top posts**, or **Schedule this week**. Mimo gets to work right away. **Study another account** is for Pro and Max plans only.",
+        "body": "Click a card: **Build content pillars**, **5 ideas for this week**, **Study another account**, **Break down top posts**, **Ideas from top posts**, or **Schedule this week**. Mimo gets to work right away. **Study another account** needs a subscription.",
         "image": "tur-mimo/pintasan.png",
         "alt": "Mimo's start screen with six shortcut cards, from Build content pillars to Schedule this week"
       },
@@ -736,7 +692,7 @@
       {
         "target": "mimo-intel",
         "title": "Competitor Intel",
-        "body": "Turn on **Competitor Intel** so Mimo researches other Instagram accounts in more depth. Available on the Pro and Max plans.",
+        "body": "Turn on **Competitor Intel** so Mimo researches other Instagram accounts in more depth. Needs a subscription.",
         "image": "tur-mimo/intel.png",
         "alt": "Competitor Intel switch in the Mimo message box"
       },

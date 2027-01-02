@@ -6,7 +6,7 @@ import { hasSlidesInProgress } from '@/lib/slides'
 import { trialCredits } from '@/lib/ai'
 import { readPhotoAttachment, removeAttachment, saveAttachment } from '@/lib/attachments'
 import { enqueueContentJob, getContentJob, getContentJobByKey } from '@/lib/content-jobs'
-import { addBriefedIdea } from '@/lib/ideas'
+import { addBriefedIdea, setIdeaAttachment } from '@/lib/ideas'
 import { instagramLoginMessage } from '@/lib/instagram-login'
 import { hasStorageRoom } from '@/lib/storage-quota'
 import { startTemplateAction, templateSlidesAction } from './template-actions'
@@ -19,9 +19,9 @@ vi.mock('@/lib/assets', async original => ({ ...await original<typeof import('@/
 vi.mock('@/lib/posts', async original => ({ ...await original<typeof import('@/lib/posts')>(), getPost: vi.fn(), savePost: vi.fn() }))
 vi.mock('@/lib/slides', () => ({ hasSlidesInProgress: vi.fn() }))
 vi.mock('@/lib/ai', () => ({ trialCredits: vi.fn() }))
-vi.mock('@/lib/content-jobs', () => ({ enqueueContentJob: vi.fn(), getContentJob: vi.fn(), getContentJobByKey: vi.fn() }))
+vi.mock('@/lib/content-jobs', () => ({ enqueueContentJob: vi.fn(), getContentJob: vi.fn(), getContentJobByKey: vi.fn(), releaseFailedScript: vi.fn() }))
 vi.mock('@/lib/attachments', () => ({ readPhotoAttachment: vi.fn(async () => null), saveAttachment: vi.fn(), removeAttachment: vi.fn() }))
-vi.mock('@/lib/ideas', () => ({ addBriefedIdea: vi.fn() }))
+vi.mock('@/lib/ideas', () => ({ addBriefedIdea: vi.fn(), getIdea: vi.fn(async () => null), setIdeaAttachment: vi.fn() }))
 vi.mock('@/lib/storage-quota', async original => ({ ...await original<typeof import('@/lib/storage-quota')>(), hasStorageRoom: vi.fn() }))
 vi.mock('@/lib/slide-layers', async original => ({ ...await original<typeof import('@/lib/slide-layers')>(),
   deleteUnused: vi.fn(), finishAutoLayers: vi.fn(), ownsAssets: vi.fn() }))
@@ -123,7 +123,8 @@ describe('startTemplateAction', () => {
     vi.mocked(saveAttachment).mockResolvedValue('user/lampiran/a.jpg')
     vi.mocked(getContentJob).mockResolvedValue({ payload: { attachmentPath: 'user/lampiran/a.jpg' } } as never)
     await ask({ attachment: 'data:image/jpeg;base64,AA==' })
-    expect(vi.mocked(enqueueContentJob).mock.calls[0][5]).toMatchObject({ attachmentPath: 'user/lampiran/a.jpg' })
+    expect(vi.mocked(enqueueContentJob).mock.calls[0][5]).toMatchObject({ attachmentPath: 'user/lampiran/a.jpg', attachmentRole: null })
+    expect(setIdeaAttachment).toHaveBeenCalledWith('user', expect.any(String), { path: 'user/lampiran/a.jpg', role: null })
     expect(removeAttachment).not.toHaveBeenCalled()
     vi.mocked(getContentJob).mockResolvedValue({ payload: { attachmentPath: 'user/lampiran/lain.jpg' } } as never)
     await ask({ attachment: 'data:image/jpeg;base64,AA==' })

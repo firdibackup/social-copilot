@@ -29,7 +29,8 @@ export function TourMenu({ tours }: { tours: TourMenuItem[] }) {
   }, [open])
 
   return (
-    <div ref={root} className="relative">
+    // On a phone the button sits left of the middle, so the menu hangs from the header (relative) and spans the screen.
+    <div ref={root} className="md:relative">
       <button
         type="button"
         aria-label={t('button')}
@@ -48,7 +49,7 @@ export function TourMenu({ tours }: { tours: TourMenuItem[] }) {
         <section
           role="dialog"
           aria-label={t('title')}
-          className="absolute top-full right-0 z-30 mt-2 w-[min(22rem,calc(100vw-1.5rem))] animate-modal-in overflow-hidden rounded-2xl border border-hairline bg-paper shadow-[0_16px_40px_rgba(23,24,39,0.14)]"
+          className="absolute inset-x-3 top-full z-30 mt-2 md:left-auto md:right-0 md:w-88 animate-modal-in overflow-hidden rounded-2xl border border-hairline bg-paper shadow-[0_16px_40px_rgba(23,24,39,0.14)]"
         >
           <div className="px-4 pt-4 pb-2">
             <h2 className="text-[15px] font-semibold text-ink">{t('title')}</h2>

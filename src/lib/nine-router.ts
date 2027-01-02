@@ -367,8 +367,12 @@ async function askGeminiVps(request: ImageRequest, lastChannel: boolean, signal?
   }
 }
 
+/** What a service in trouble answers with the status of a refusal: an account or model it can't use, or no picture at all. */
+const SERVICE_TROUBLE = /not supported|oauth|authenticat|unauthori[sz]ed|overload|unavailable|time[d ]? ?out|server.?error|internal error|try again/i
+
 /** The model answered and turned this prompt down: asking the same again is no use, while any other error may pass. */
-export const isRefusedPrompt = (error: unknown): boolean => error instanceof RouterApiError && (error.status === 200 || error.status === 400)
+export const isRefusedPrompt = (error: unknown): boolean =>
+  error instanceof RouterApiError && (error.status === 200 || error.status === 400) && !isQuotaError(error) && !SERVICE_TROUBLE.test(error.message)
 
 /** A 9Router channel gives way only when its quota is spent; any other error is the slide queue's to retry. */
 async function askRouter(channel: RouterChannel, model: string, request: ImageRequest, signal?: AbortSignal): Promise<Attempt> {

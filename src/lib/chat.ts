@@ -2,6 +2,7 @@ import 'server-only'
 import type { Locale } from '@/i18n/locale-config'
 import { AiLimitError, TrialLimitError } from './ai'
 import { trialLimits } from './app-settings'
+import { removeAttachment } from './attachments'
 import { getCurrentPeriod } from './billing'
 import {
   DAILY_LIMITS,
@@ -15,6 +16,7 @@ import {
   type LimitedTask,
   type StatusItem,
 } from './chat-options'
+import { describeError } from './errors'
 import { STATUS_LABELS, type PostStatus } from './post-status'
 import { postLabel } from './posts'
 import { db, unwrap } from './supabase'
@@ -117,8 +119,14 @@ export async function createSession(userId: string, accountId: string, title: st
   return { id: row.id, title, summary: '', summarizedCount: 0 }
 }
 
+/** Its messages go with it, and the pictures in them; what was made from a picture has its own copy. */
 export async function deleteSession(userId: string, accountId: string, id: string): Promise<void> {
+  const rows = unwrap(await db().from('chat_messages').select('parts').eq('session_id', id).eq('user_id', userId)
+    .contains('parts', JSON.stringify([{ type: 'attachment', kind: 'image' }]))) as { parts: ChatMessageView['parts'] }[]
   unwrap(await db().from('chat_sessions').delete().eq('id', id).eq('user_id', userId).eq('account_id', accountId))
+  const paths = rows.flatMap(({ parts }) => parts.flatMap((part) => (part.type === 'attachment' && part.path ? [part.path] : [])))
+  await Promise.all(paths.map((path) => removeAttachment(path)
+    .catch((error: unknown) => console.error('[mimo] gambar gagal dihapus:', describeError(error)))))
 }
 
 /** The conversation's newest messages, oldest first, for the page. */

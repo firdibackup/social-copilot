@@ -33,6 +33,8 @@ export interface Asset {
   isActive: boolean
   /** Keyword tags from AI or the owner: they say which slide of a post shows this photo (slide-photos.ts). */
   tags: string[]
+  /** What it is called where it is picked for a slide: its group's (only from /api/content/assets). */
+  group?: { title: string; category: AssetCategory }
 }
 
 export interface AssetGroup {
@@ -77,6 +79,10 @@ export interface SlidePhoto extends GroupPhoto {
   bytes: Uint8Array
   width: number
   height: number
+  /** Set when the owner lets the AI redraw it, with what to change ('' leaves that to the AI); otherwise it is shown as it is. */
+  change?: string
+  /** The background the owner asked for was not put behind it: this is still the original. */
+  kept?: true
 }
 
 export interface WebsiteAssetMatch {
@@ -204,6 +210,15 @@ export async function loadAssetsByIds(userId: string, ids: string[]): Promise<As
   const ordered = ids.flatMap((id) => byId.get(id) ?? [])
   const urls = await signMediaUrls(ordered.map((row) => row.storage_path))
   return ordered.map((row, index) => toAsset(row, urls[index]))
+}
+
+/** The photos with the name and kind of the group they are in. */
+export async function withGroupNames(userId: string, assets: Asset[]): Promise<Asset[]> {
+  const ids = [...new Set(assets.flatMap((asset) => asset.groupId ?? []))]
+  if (ids.length === 0) return assets
+  const rows: { id: string; title: string; category: AssetCategory }[] = unwrap(await db().from('asset_groups').select('id, title, category').in('id', ids).eq('user_id', userId))
+  const byId = new Map(rows.map(({ id, ...group }) => [id, group]))
+  return assets.map((asset) => ({ ...asset, group: byId.get(asset.groupId ?? '') }))
 }
 
 /** What Aset shows. Own photos and AI results are read apart, so a pile of slides can't push the owner's photos out. */
@@ -433,15 +448,17 @@ export async function listProductGroups(userId: string, accountId: string): Prom
 
 /**
  * The real photos a slide shows: the writer's own picks (`photoIds`) while they still exist and are not paused, else
- * from each group the one whose tags fit the slide's text best (photoForScene).
+ * from each group the one whose tags fit the slide's text best (photoForScene). A picked photo needs no group: the
+ * owner may choose one that was never filed under a product.
  */
 export async function loadSlidePhotos(
   userId: string,
   accountId: string,
   { groupIds, photoIds = [], scene, turn = 0 }: { groupIds: string[]; photoIds?: string[]; scene: string; turn?: number },
 ): Promise<SlidePhoto[]> {
-  if (groupIds.length === 0) return []
-  const groups = unwrap(
+  if (groupIds.length === 0 && photoIds.length === 0) return []
+  interface StoredPhoto { id: string; storage_path: string; width: number; height: number; is_active: boolean; origin: AssetOrigin; group_position: number | null; tags: string[] }
+  const groups: { id: string; title: string; assets: StoredPhoto[] }[] = groupIds.length === 0 ? [] : unwrap(
     await db()
       .from('asset_groups')
       .select('id, title, assets(id, storage_path, width, height, is_active, origin, group_position, tags)')
@@ -449,14 +466,20 @@ export async function loadSlidePhotos(
       .eq('user_id', userId)
       .eq('account_id', accountId)
       .neq('category', 'logo'),
-  ) as {
-    id: string
-    title: string
-    assets: { id: string; storage_path: string; width: number; height: number; is_active: boolean; origin: AssetOrigin; group_position: number | null; tags: string[] }[]
-  }[]
+  )
   const perGroup = groupIds.flatMap((id) => groups.filter((group) => group.id === id))
     .map((group) => group.assets.filter(isProductPhoto).sort(inGroupOrder).map((photo) => ({ ...photo, title: group.title })))
-  const all = perGroup.flat()
+  const grouped = perGroup.flat()
+  const others = photoIds.filter((id) => !grouped.some((photo) => photo.id === id))
+  const loose: StoredPhoto[] = others.length === 0 ? [] : unwrap(
+    await db()
+      .from('assets')
+      .select('id, storage_path, width, height, is_active, origin, group_position, tags')
+      .in('id', others)
+      .eq('user_id', userId)
+      .eq('account_id', accountId),
+  )
+  const all = [...grouped, ...loose.filter(isProductPhoto).map((photo) => ({ ...photo, title: photo.tags.slice(0, 3).join(', ') }))]
   const picked = photoIds.flatMap((id) => all.filter((photo) => photo.id === id)).slice(0, MAX_SLIDE_PHOTOS)
   const chosen = picked.length > 0 ? picked : perGroup.flatMap((photos) => photoForScene(photos, scene, turn) ?? [])
   return Promise.all(

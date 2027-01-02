@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AiOutputError } from './ai'
+import { AiOutputError, PictureUnreadable } from './ai'
 import { creditsUsed, getCurrentPeriod } from './billing'
 import { getBrandContext } from './brand'
 import type { BrandContext } from './brand-options'
@@ -25,10 +25,13 @@ import {
   buildIdeasReviewMessages,
   reviewIdeas,
   writerCompletion,
+  withAskedPictures,
+  type ContentPlan,
 } from './content-ai'
 import type { ContentRequest } from './content-options'
 import { gatherIdeaMaterial } from './idea-material'
 import { chatCompletion, RouterApiError } from './nine-router'
+import { plainText } from './pola-gpt'
 import { scriptHeadline, type ScriptSlide } from './script-options'
 
 const database = vi.hoisted(() => ({ inserted: [] as { table: string; row: unknown }[] }))
@@ -752,6 +755,14 @@ describe('requests', () => {
       expect(JSON.stringify(rows())).not.toContain('AQI=')
     })
 
+    it.each([false, true])('says the attached picture cannot be read instead of saving a made-up carousel (pola: %s)', async (pola) => {
+      vi.mocked(chatCompletion).mockResolvedValue('{"lampiran_terbaca": false, "slides": []}')
+      const save = vi.fn(async () => 'post-1')
+      await expect(planContent(USER, REQUEST, save, [], 'data:image/jpeg;base64,AQI=', null, undefined, undefined, 'id', pola, null, 'read')).rejects.toBeInstanceOf(PictureUnreadable)
+      expect(JSON.stringify(vi.mocked(chatCompletion).mock.calls[0][0])).toContain('lampiran_terbaca')
+      expect(save).not.toHaveBeenCalled()
+    })
+
     it('charges the post and every slide once, saves the plan and logs it', async () => {
       vi.mocked(chatCompletion).mockResolvedValue(PLAN_ANSWER)
       const save = vi.fn(async () => 'post-1')
@@ -853,6 +864,17 @@ describe('requests', () => {
       expect(followUp).toContain('Slide 3: tombol "Pesan sekarang juga lewat WhatsApp kami" terlalu panjang')
       expect(plan.slides[2].headline).toMatch(/\n-> Pesan sekarang juga$/)
     })
+
+    // Owner, 2027-01-01: the image says what the approved card says.
+    it('puts an approved script on the slides word for word and asks the AI only for the pictures', async () => {
+      const script = [{ label: 'Hook', title: 'Air yang baru mendidih bisa membuat kopimu lebih pahit', body: '' }, { label: 'CTA', title: 'Coba besok pagi', body: 'Simpan dulu, lalu bandingkan rasanya.' }]
+      vi.mocked(chatCompletion).mockResolvedValue(answer([{ judul: ['Awas air mendidih'], ilustrasi: 'A 3D kettle' }, { judul: ['Yuk'], ilustrasi: 'A 3D cup' }]))
+
+      const { plan } = await planContent(USER, { ...REQUEST, slides: 2 }, async () => 'post-1', [], null, script, undefined, undefined, 'id', true)
+
+      expect(plan.slides.map(({ headline }) => plainText(headline).replace(/\n/g, ' '))).toEqual(script.map(({ title, body }) => `${title} ${body}`.trim()))
+      expect(plan.slides.map(({ scene }) => scene)).toEqual(['A 3D kettle', 'A 3D cup'])
+    })
   })
 
   describe('planContent with a script', () => {
@@ -937,7 +959,7 @@ describe('requests', () => {
       expect(messages.every((message) => typeof message.content === 'string')).toBe(true)
       const script = [{ label: 'Hook', title: 'Gerak bersama', body: '', visual: 'Foto Outdoor Gym', layout: 'Foto penuh; judul di atas' }]
       const ideas = parseIdeas(JSON.stringify({ ideas: Array.from({ length: 3 }, (_, i) => ({ title: `Ide ${i}`, script })) }))
-      expect(ideas[0].script).toEqual([{ label: 'Hook', title: 'Gerak bersama', body: '' }])
+      expect(ideas[0].script).toEqual([{ label: 'Hook', title: 'Gerak bersama', body: '', visual: 'Foto Outdoor Gym' }])
     })
 
     it('tells the idea writer today\'s date, so a dated fact can be recognised as past', () => {
@@ -1143,5 +1165,17 @@ describe('readParts', () => {
   it('drops the numbers the writer put in front of its steps', () => {
     const parts = readParts({ judul: ['Air jangan', 'mendidih'], langkah: ['1. Didihkan air.', '2) Tunggu.', 'Tuang.', '3. '] })
     expect(parts.langkah).toEqual(['Didihkan air.', 'Tunggu.', 'Tuang.'])
+  })
+})
+
+describe('withAskedPictures', () => {
+  const slide = { headline: 'Seduh 3 menit', scene: 'A kettle on a stove', productGroupIds: [] } as unknown as ContentPlan['slides'][number]
+  const plan: ContentPlan = { title: '', caption: '', slides: [slide, slide] }
+
+  it("puts the owner's picture in front of the planner's scene, and leaves the other slides alone", () => {
+    const { slides } = withAskedPictures(plan, [{ label: '', title: 'Seduh', body: '', visual: 'Kucing oranye di dapur' }, { label: '', title: 'Saring', body: '' }])
+    expect(slides[0].scene).toMatch(/Kucing oranye di dapur.*A kettle on a stove/)
+    expect(slides[1]).toBe(slide)
+    expect(withAskedPictures(plan, null).slides).toEqual(plan.slides)
   })
 })

@@ -5,7 +5,8 @@ import { useTranslations, useLocale } from 'next-intl'
 import { Check, History, LoaderCircle } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useAboveKeyboard } from '@/components/growing-textarea'
 import { Notice } from '@/components/notice'
 import { isTrialLimit, showUpgradeDialog } from '@/components/upgrade-dialog'
 import { MimoMascot } from '@/components/mimo-mascot'
@@ -22,6 +23,8 @@ import {
   type ChatStep,
   type MimoShortcut,
 } from '@/lib/chat-options'
+import { ideaRequest } from '@/lib/idea-request'
+import { takeForMimo } from '@/lib/mimo-carry'
 import type { CardContext } from './card-frame'
 import { AttachmentBubble, PartView } from './cards'
 import { ChatComposer, type Draft } from './composer'
@@ -29,7 +32,7 @@ import { ConversationLink as Link } from './conversation-link'
 import { useMimoScope } from './mimo-provider'
 import { NEW_CHAT_HREF, receiveAnswer, mimoKeys } from './mimo-query'
 import { RichText } from './rich-text'
-import { MimoShortcuts } from './shortcuts'
+import { MimoShortcuts, StraightToCreate } from './shortcuts'
 
 
 interface MimoChatProps {
@@ -101,7 +104,11 @@ export function MimoChat({ sessionId, messages, activeJob, products, defaultDens
   const [draft, setDraft] = useState<Draft | null>(null)
   const [deepSearch, setDeepSearch] = useState(false)
   const [openId, setOpenId] = useState(sessionId)
+  /** The conversation a first message just opened: its cards work before the page has loaded it. */
+  const [startedId, setStartedId] = useState<string | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
+  const writing = useRef<HTMLDivElement>(null)
+  useAboveKeyboard(writing)
   const atBottom = useRef(true)
   /** Makes a repeated shortcut draft count again (Draft.at). */
   const shortcutDrafts = useRef(0)
@@ -119,6 +126,7 @@ export function MimoChat({ sessionId, messages, activeJob, products, defaultDens
   }, [sessionId])
   if (openId !== sessionId) {
     setOpenId(sessionId)
+    setStartedId(null)
     setReceived([])
     setPending(null)
     // The error stays when the first message just opened its conversation (its answer failed to save).
@@ -138,12 +146,13 @@ export function MimoChat({ sessionId, messages, activeJob, products, defaultDens
 
   useEffect(() => {
     const element = scroller.current
-    if (element) element.scrollTop = element.scrollHeight
+    // An empty chat starts at its greeting, not at the last shortcut.
+    if (element && (count > 0 || waiting)) element.scrollTop = element.scrollHeight
   }, [count, waiting])
 
   useEffect(() => {
     const element = scroller.current
-    if (element && atBottom.current) element.scrollTop = element.scrollHeight
+    if (element && progress && atBottom.current) element.scrollTop = element.scrollHeight
   }, [progress])
 
   /**
@@ -184,6 +193,7 @@ export function MimoChat({ sessionId, messages, activeJob, products, defaultDens
         } else if (event.type === 'done') {
           setReceived((current) => [...current, event.user, event.assistant])
           setPending(null)
+          if (event.created) setStartedId(event.sessionId)
           if (event.created) window.history.replaceState(null, '', `/mimo?sesi=${event.sessionId}`)
           router.refresh()
         } else {
@@ -222,6 +232,20 @@ export function MimoChat({ sessionId, messages, activeJob, products, defaultDens
     // Once per job: `follow` reads the newest state through refs and setters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeJobId, sessionId])
+
+  const showCarried = useEffectEvent((text: string) => {
+    if (researchDaily > 0 && ideaRequest(text) === 'competitors') setDeepSearch(true)
+    setDraft({ text, at: ++shortcutDrafts.current, join: true })
+  })
+  // Text brought from Buat waits in the box of the new chat; only the owner sends it.
+  useEffect(() => {
+    if (sessionId) return
+    const timer = setTimeout(() => {
+      const carried = takeForMimo(scope)
+      if (carried) showCarried(carried)
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [sessionId, scope])
 
   /** A shortcut card: an @username goes to the box with Intel Kompetitor on; the rest go to Mimo at once. */
   function pickShortcut(shortcut: MimoShortcut) {
@@ -306,8 +330,8 @@ export function MimoChat({ sessionId, messages, activeJob, products, defaultDens
   useLayoutEffect(() => { latestSend.current = send })
   const ask = useCallback((text: string) => void latestSend.current(text, []), [])
   const shared = useMemo(
-    () => ({ sessionId, ask: waiting ? null : ask, products, defaultDensity, references, brand }),
-    [sessionId, waiting, ask, products, defaultDensity, references, brand],
+    () => ({ sessionId: sessionId ?? startedId, ask: waiting ? null : ask, products, defaultDensity, references, brand }),
+    [sessionId, startedId, waiting, ask, products, defaultDensity, references, brand],
   )
 
   return (
@@ -330,7 +354,7 @@ export function MimoChat({ sessionId, messages, activeJob, products, defaultDens
         className="min-h-0 flex-1 overflow-y-auto"
       >
         <div className="mx-auto w-full max-w-3xl space-y-5 px-4 py-6">
-          {shown.length === 0 && !pending && !resumed && <EmptyState onPick={pickShortcut} />}
+          {shown.length === 0 && !pending && !resumed && <EmptyState research={researchDaily > 0} onPick={pickShortcut} />}
           {shown.map((message) =>
             message.role === 'user' ? (
               <UserMessage key={message.id} content={message.content} parts={message.parts} />
@@ -348,7 +372,7 @@ export function MimoChat({ sessionId, messages, activeJob, products, defaultDens
         </div>
       </div>
 
-      <div className="shrink-0 border-t border-hairline bg-paper">
+      <div ref={writing} className="shrink-0 border-t border-hairline bg-paper">
         <div className="mx-auto w-full max-w-3xl space-y-2 px-4 pt-3 pb-4">
           {context && context !== 'empty' && (
             <SuggestedPrompts
@@ -371,18 +395,21 @@ export function MimoChat({ sessionId, messages, activeJob, products, defaultDens
   )
 }
 
-function EmptyState({ onPick }: { onPick: (shortcut: MimoShortcut) => void }) {
+/** What this page is for, said before anything else: answers and lists of ideas, not a finished post. */
+function EmptyState({ research, onPick }: { research: boolean; onPick: (shortcut: MimoShortcut) => void }) {
   const t = useTranslations('mimo.chat')
   return (
-    <div className="flex flex-col items-center py-8 text-center">
-      <MimoMascot size={104} composer />
-      <h1 className="mt-2 text-xl font-semibold tracking-tight text-ink">{t('hello')}</h1>
-      <p className="mt-1 max-w-md text-sm text-ink-muted">
-        {t('intro')}
-      </p>
-      <div className="mt-6 w-full">
-        <MimoShortcuts onPick={onPick} />
+    <div className="space-y-5 sm:pt-4">
+      <div className="flex items-start gap-3 sm:items-center sm:gap-4">
+        <MimoMascot size={64} composer className="shrink-0" />
+        <div className="min-w-0 rounded-2xl rounded-tl-md border border-hairline bg-white px-4 py-3 sm:px-5 sm:py-4">
+          <h1 className="text-base font-semibold text-ink sm:text-lg">{t('startTitle')}</h1>
+          <p className="mt-1 text-sm text-pretty text-ink-muted">{t('startText')}</p>
+        </div>
       </div>
+      <StraightToCreate className="sm:hidden" />
+      <MimoShortcuts research={research} onPick={onPick} />
+      <StraightToCreate className="max-sm:hidden" />
     </div>
   )
 }

@@ -58,16 +58,16 @@ describe("Ganti template keeps the slide's words", () => {
 
 describe('creditSource', () => {
   const plan = { pages: [0, 1, 2], fixed: {}, slots: [
-    { key: '1:j', slide: 1, role: 'judul', prompt: '', max: 40 },
-    { key: '3:j', slide: 3, role: 'judul', prompt: '', max: 40 },
-    { key: '3:i', slide: 3, role: 'isi', prompt: '', max: 120 },
+    { key: '1:j', slide: 1, role: 'judul', prompt: '', max: 40, holds: 40 },
+    { key: '3:j', slide: 3, role: 'judul', prompt: '', max: 40, holds: 40 },
+    { key: '3:i', slide: 3, role: 'isi', prompt: '', max: 120, holds: 120 },
   ] }
   it("adds the outlet under the last slide's body, once", () => {
     expect(creditSource(plan, { '3:i': 'Simpan untuk nanti.' }, 'SINDOnews')['3:i']).toBe('Simpan untuk nanti.\nSumber: SINDOnews')
     const already = { '3:i': 'Sumber: SINDOnews' }
     expect(creditSource(plan, already, 'SINDOnews')).toBe(already)
     // A closing slide with only a short label: the credit goes on the last slide with a body.
-    const closing = { ...plan, pages: [0, 1, 2, 3], slots: [...plan.slots, { key: '4:l', slide: 4, role: 'lainnya', prompt: '', max: 20 }] }
+    const closing = { ...plan, pages: [0, 1, 2, 3], slots: [...plan.slots, { key: '4:l', slide: 4, role: 'lainnya', prompt: '', max: 20, holds: 20 }] }
     expect(creditSource(closing, { '3:i': 'Isi', '4:l': 'Ikuti' }, 'SINDOnews')).toEqual({ '3:i': 'Isi\nSumber: SINDOnews', '4:l': 'Ikuti' })
     expect(creditSource({ ...plan, slots: plan.slots.slice(0, 2) }, {}, 'Liputan6', 'Source')['3:j']).toBe('Source: Liputan6')
   })

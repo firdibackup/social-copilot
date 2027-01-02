@@ -3,7 +3,8 @@ import { slidePhotos, TEMPLATE_SETS, templateSet } from '@/content/templates'
 import { textPieces } from './design-canvas'
 import type { DesignDoc, TextNode } from './design-doc'
 import { walkNodes } from './design-doc'
-import { applyTemplateFill, ownerText, ownHandles, planPages, planTemplateFill, scriptFallback } from './template-fill'
+import { fitWords } from './template-fit'
+import { applyTemplateFill, approvedText, dropEmptyBoxes, englishFixedWords, ownerText, ownHandles, plainPages, planPages, planTemplateFill, scriptFallback, setText } from './template-fill'
 
 const texts = (doc: DesignDoc) => doc.pages.flatMap(page => walkNodes(page.children))
   .filter((node): node is TextNode => node.type === 'text')
@@ -184,13 +185,106 @@ describe('ownHandles', () => {
 describe('scriptFallback', () => {
   const script = [{ label: 'Hook', title: 'Judul', body: 'Baris 1\nBaris 2' }]
   it("takes the script's heading, body or first line by role, nothing else", () => {
-    const slot = (role: string, slide = 1) => ({ key: `${slide}:n`, slide, role, prompt: '', max: 50 })
+    const slot = (role: string, slide = 1) => ({ key: `${slide}:n`, slide, role, prompt: '', max: 50, holds: 50 })
     expect(scriptFallback(slot('judul'), script)).toBe('Judul')
     expect(scriptFallback(slot('isi'), script)).toBe('Baris 1\nBaris 2')
     expect(scriptFallback(slot('subjudul'), script)).toBe('Baris 1')
     expect(scriptFallback(slot('cta'), script)).toBe('')
     expect(scriptFallback(slot('judul', 2), script)).toBe('')
   })
+})
+
+describe('approvedText', () => {
+  const ctx = { font: '', letterSpacing: '', measureText(this: { font: string }, value: string) {
+    const size = Number(/([\d.]+)px/.exec(this.font)![1])
+    return { width: Array.from(value).length * size * 0.62, fontBoundingBoxAscent: size * 0.8, fontBoundingBoxDescent: size * 0.2 }
+  } } as unknown as CanvasRenderingContext2D
+  const long = 'Air yang baru mendidih bisa membuat kopimu jadi jauh lebih pahit dari yang seharusnya kamu rasakan pagi ini'
+  const body = 'Tunggu tiga puluh detik setelah mendidih\nTuang pelan dari tengah ke tepi\nAduk sekali saja lalu diamkan'
+  const script = Array.from({ length: 5 }, (_, index) => ({ label: 'IN', title: `${long} ${index}`, body: `${body} ${index}` }))
+
+  it.each(TEMPLATE_SETS.map(set => [set.slug, set] as const))('%s shows every approved heading, and its body up to the last sentence that fits, readable on a phone', (_slug, set) => {
+    const plan = planTemplateFill(set.doc, 5, { handle: 'tokorina', brand: 'Toko Rina' }, script, plainPages(set.doc, set.fit))
+    const ai = Object.fromEntries(plan.slots.map(slot => [slot.key, 'AI']))
+    const filled = applyTemplateFill(set.doc, plan, approvedText(plan, ai, script))
+    filled.pages.map(page => fitWords(ctx, page, name => name)).forEach((page, index) => {
+      const nodes = walkNodes(page.children).filter((node): node is TextNode => node.type === 'text')
+      const all = nodes.map(node => node.content.map(line => line.runs[0].text).join(' ')).join(' | ')
+      expect(all).toContain(script[index].title)
+      // A last page with room for a heading only keeps the heading whole; this one is far longer than a real one.
+      const room = plan.slots.filter(slot => slot.slide === index + 1 && ['judul', 'isi'].includes(slot.role)).length
+      if (room > 1) expect(all).toContain(script[index].body.split('\n')[0])
+      for (const node of nodes.filter(item => /mendidih/.test(item.content.map(line => line.runs[0].text).join(' ')))) {
+        const pieces = textPieces(ctx, node, name => name)
+        expect(Math.max(...pieces.map(piece => piece.y + piece.h))).toBeLessThanOrEqual(node.box.height + 1)
+        expect(pieces[0].style.fontSize).toBeGreaterThanOrEqual(32)
+      }
+    })
+  })
+
+  it('drops a tip, a figure or a placeholder the owner never approved, with the card behind it, and keeps short labels', () => {
+    const words = [{ label: '', title: 'Seduh 92 derajat', body: 'Pelan' }, { label: '', title: 'Dua', body: 'Aduk' }, { label: '', title: 'Tiga', body: 'Saji' }]
+    const { doc } = templateSet('daftar-rapi')!
+    const plan = planTemplateFill(doc, 3, { handle: 'tokorina', brand: 'Toko Rina' })
+    const tip = plan.slots.find(slot => slot.prompt.includes('Tips:'))!
+    const number = plan.slots.find(slot => slot.prompt.includes('misalnya 01'))!
+    const filled = dropEmptyBoxes(applyTemplateFill(doc, plan, approvedText(plan, { [tip.key]: 'Tips: pakai termometer dapur', [number.key]: '01' }, words)))
+    const names = filled.pages[tip.slide - 1].children.map(node => node.name)
+    expect(texts(filled).join('\n')).not.toContain('Tips:')
+    expect(texts(filled)).toContain('01')
+    expect(names).not.toContain('Kotak tips')
+    expect(names.length).toBe(doc.pages[plan.pages[tip.slide - 1]].children.length - 2)
+    const left = (text: string) => approvedText(plan, { [number.key]: text }, words)[number.key]
+    expect(['92%', '68%', '[harga]', 'Cara 3'].map(left)).toEqual(['92%', '', '', 'Cara 3'])
+  })
+
+  it('takes the button away with its words', () => {
+    for (const slug of ['garis-jingga', 'kotak-kuning', 'pita-hijau']) {
+      const doc = templateSet(slug)!.doc
+      const plan = planTemplateFill(doc, 2, { handle: 'tokorina', brand: '' })
+      const without = (word: string) => dropEmptyBoxes(applyTemplateFill(doc, plan, Object.fromEntries(plan.slots.map(slot => [slot.key, slot.role === 'cta' ? word : 'Kata'])))).pages[1].children.map(node => node.name)
+      expect(without('Tulis')).toContain('Tombol')
+      expect(without('')).not.toContain('Tombol')
+    }
+  })
+
+  it('leaves the body box empty rather than show a body the owner did not write', () => {
+    const plan = planTemplateFill(templateSet('kabar-terkini')!.doc, 3, { handle: 'tokorina', brand: '' })
+    const ai = Object.fromEntries(plan.slots.map(slot => [slot.key, 'AI']))
+    const filled = approvedText(plan, ai, [{ label: '', title: 'Satu', body: '' }, { label: '', title: 'Dua', body: '' }])
+    const at = (slide: number, role: string) => filled[plan.slots.find(slot => slot.slide === slide && slot.role === role)!.key]
+    expect([at(2, 'judul'), at(2, 'isi'), at(2, 'lainnya')]).toEqual(['Dua', '', 'AI'])
+  })
+})
+
+describe('fitWords', () => {
+  const ctx = { font: '', letterSpacing: '', measureText(this: { font: string }, value: string) {
+    const size = Number(/([\d.]+)px/.exec(this.font)![1])
+    return { width: Array.from(value).length * size * 0.5, fontBoundingBoxAscent: size * 0.8, fontBoundingBoxDescent: size * 0.2 }
+  } } as unknown as CanvasRenderingContext2D
+  const { doc } = templateSet('kartu-kaca')!
+  const page = doc.pages[1]
+  const fitted = (text: string, width: number, height: number) => {
+    const from = page.children.find((node): node is TextNode => node.type === 'text')!
+    const base = { ...from, content: from.content.map(line => ({ ...line, style: { ...line.style, align: 'left' as const } })) }
+    const node = setText({ ...base, transform: { ...from.transform, x: 96, y: 600 }, size: { width, height }, box: { ...from.box, width, height, autoFit: { enabled: true, min: 32, max: 32 } } }, text)
+    return fitWords(ctx, { ...page, children: [node] }, name => name).children[0] as TextNode
+  }
+  const said = (node: TextNode) => node.content.map(line => line.runs[0].text).join('\n')
+
+  it('ends a text that is too long at a sentence, never with smaller type', () => {
+    const short = fitted('Seduh pelan saja. Airnya jangan mendidih supaya rasanya tidak pahit.', 300, 90)
+    expect(said(short)).toBe('Seduh pelan saja.')
+    expect(short.box.width).toBe(300)
+  })
+
+  it('gives one long name a wider box instead of cutting it', () => {
+    const wide = fitted('@sangat_panjang_sekali.namanya1', 300, 44)
+    expect(said(wide)).toBe('@sangat_panjang_sekali.namanya1')
+    expect(wide.box.width).toBeGreaterThanOrEqual(31 * 16)
+  })
+
+  it('leaves a text that fits alone', () => expect(fitted('Pas', 300, 44).box.width).toBe(300))
 })
 
 describe("Instagram's longest usernames", () => {
@@ -203,15 +297,15 @@ describe("Instagram's longest usernames", () => {
   const handleBoxes = (doc: DesignDoc) => doc.pages.flatMap(page => walkNodes(page.children))
     .filter((node): node is TextNode => node.type === 'text' && node.content.some(line => line.runs.some(run => run.text.includes(handle))))
 
-  it.each(TEMPLATE_SETS.map(set => [set.slug, set] as const))('%s keeps them on one line, in the carousel and its preview', (_slug, set) => {
+  it.each(TEMPLATE_SETS.map(set => [set.slug, set] as const))('%s keeps them whole and readable inside their box, in the carousel and its preview', (_slug, set) => {
     const plan = planTemplateFill(set.doc, set.doc.pages.length, owner)
-    for (const node of handleBoxes(applyTemplateFill(set.doc, plan, {}))) {
-      const [piece] = textPieces(ctx, node, name => name)
-      expect(piece.h).toBeCloseTo(piece.style.fontSize * piece.lineHeight)
-    }
-    for (const node of handleBoxes(ownerText(set.doc, owner))) {
-      const word = textPieces(ctx, node, name => name)[0]
-      expect((handle.length + 1) * word.style.fontSize * 0.62).toBeLessThanOrEqual(node.box.width)
+    for (const doc of [applyTemplateFill(set.doc, plan, {}), ownerText(set.doc, owner)]) {
+      for (const node of handleBoxes({ ...doc, pages: doc.pages.map(page => fitWords(ctx, page, name => name)) })) {
+        const pieces = textPieces(ctx, node, name => name)
+        expect(Math.min(...pieces.map(piece => piece.style.fontSize))).toBeGreaterThanOrEqual(32)
+        expect(pieces.reduce((sum, piece) => sum + piece.h, 0)).toBeLessThanOrEqual(Math.max(node.box.height + 1, pieces[0].style.fontSize * pieces[0].lineHeight))
+        expect(node.transform.x + node.box.width).toBeLessThanOrEqual(1080)
+      }
     }
   })
 
@@ -220,7 +314,7 @@ describe("Instagram's longest usernames", () => {
     const boxes = applyTemplateFill(set.doc, planTemplateFill(set.doc, 3, { handle: 'tokorina', brand: '' }), {})
     const sizes = boxes.pages.flatMap(page => walkNodes(page.children)).filter((node): node is TextNode => node.type === 'text' && node.content[0].runs[0].text === '@tokorina')
       .map(node => textPieces(ctx, node, name => name)[0].style.fontSize)
-    expect(sizes).toEqual([30, 30, 30])
+    expect(sizes).toEqual([32, 32, 32])
   })
 })
 
@@ -239,5 +333,15 @@ describe('slidePhotos', () => {
       .toEqual([['berita-bola-stadion'], ['berita-bola-latihan-band'], ['berita-bola-bola-band'], []])
     // The set's own spares come first.
     expect(Object.values(slidePhotos(templateSet('berita-bola')!, [0, 1, 1, 2])[2])).toEqual(['berita-bola-tribun'])
+  })
+})
+
+describe('englishFixedWords', () => {
+  it('leaves no Indonesian fixed words in the sets that have them', () => {
+    for (const set of TEMPLATE_SETS) {
+      const plan = planTemplateFill(set.doc, set.doc.pages.length, { handle: 'kopi.uji', brand: 'Kopi Uji', website: null })
+      const fixed = JSON.stringify(englishFixedWords(applyTemplateFill(set.doc, plan, {})))
+      expect(fixed, set.slug).not.toMatch(/"text":"(Geser|INTINYA|Intinya)/)
+    }
   })
 })

@@ -48,7 +48,7 @@ describe('textCardPage', () => {
 })
 
 describe('badges', () => {
-  it('puts a label in the top-left corner the page shows, in 24 px on one line', () => {
+  it('puts a label in the top-left corner the page shows, in 32 px on one line', () => {
     const spot = badgeSpot(set.doc.pages[0], slotOf(0))
     expect(spot).toEqual({ x: 24, y: 24 })
     expect(badgeSpot(set.doc.pages[1], slotOf(1))).toEqual({ x: 24, y: 24 })
@@ -56,8 +56,8 @@ describe('badges', () => {
     const text = page.children.at(-1)!
     expect(text.type).toBe('text')
     if (text.type === 'text') {
-      expect(text.content[0].runs[0]).toMatchObject({ text: 'Foto: Tias Budiarto/CNBC Indonesia', style: { fontSize: 24 } })
-      expect(text.box.width).toBeGreaterThan(34 * 24 * 0.6)
+      expect(text.content[0].runs[0]).toMatchObject({ text: 'Foto: Tias Budiarto/CNBC Indonesia', style: { fontSize: 32 } })
+      expect(text.box.width).toBeGreaterThan(34 * 32 * 0.6)
     }
     expect(page.children.at(-2)!.type).toBe('shape')
   })
@@ -73,7 +73,7 @@ describe('addSourceLine', () => {
     const page = addSourceLine(set.doc.pages[2], 'Sumber: detikNews · 15 Desember 2026')
     const line = page.children.at(-1)!
     // The "Ikuti" pill starts at y 1196; the words start at x 72.
-    expect(line.transform).toMatchObject({ x: 72, y: 1196 - 40 - 24 })
+    expect(line.transform).toMatchObject({ x: 72, y: 1196 - 52 - 24 })
   })
 
   it('centres it on a closing slide whose words are all centred', () => {

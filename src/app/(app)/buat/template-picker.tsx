@@ -97,7 +97,7 @@ const ROUND_BUTTON =
 
 /** "Sepak bola · Berita": the business a set is drawn for, when it names one in place of its field kind, and what it is for. */
 export const kindNames = (set: TemplateSet, t: (kind: TemplateKind) => string, locale: 'id' | 'en') =>
-  [...(set.field ? [set.field[locale]] : []), ...set.kinds.filter(kind => !set.field || !isTemplateField(kind)).map(kind => t(kind))].join(' · ')
+  [...new Set([...(set.field ? [set.field[locale]] : []), ...set.kinds.filter(kind => !set.field || !isTemplateField(kind)).map(kind => t(kind))])].join(' · ')
 
 /** The kinds of template as chips, Semua first. */
 export function KindFilter({ value, onChange, disabled }: { value: TemplateKind | null; onChange: (kind: TemplateKind | null) => void; disabled: boolean }) {

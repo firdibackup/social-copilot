@@ -77,6 +77,11 @@ describe('formatCreditShare', () => {
   it('leaves out a zero decimal', () => {
     expect(formatCreditShare(200, 10_000)).toBe('2%')
   })
+
+  it('never shows a real cost as 0%', () => {
+    expect(formatCreditShare(2, 10_000)).toBe('0,1%')
+    expect(formatCreditShare(0, 10_000)).toBe('0%')
+  })
 })
 
 describe('formatRupiah', () => {

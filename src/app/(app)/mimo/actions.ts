@@ -9,6 +9,8 @@ import { getBillingCatalog } from '@/lib/billing-catalog'
 import { listProductGroups } from '@/lib/assets'
 import { listReferenceOptions } from '@/lib/brand'
 import { parseRuleInput } from '@/lib/auto-dm-rules'
+import { copyAttachment } from '@/lib/attachments'
+import type { IdeaAttachment } from '@/lib/attachment-options'
 import { requireAccount } from '@/lib/auth'
 import { formatCreditShare, trialLimitMessage } from '@/lib/billing-options'
 import { bulkContentRequest } from '@/lib/bulk-content'
@@ -32,7 +34,7 @@ import { isPackReference } from '@/lib/template-options'
 import { parseTemplateRequest } from '@/lib/template-job-options'
 import { getDensityDefault } from '@/lib/density'
 import { describeError } from '@/lib/errors'
-import { deleteAccountIdea, ensureIdea, getAccountIdea } from '@/lib/ideas'
+import { deleteAccountIdea, ensureIdea, getAccountIdea, setIdeaAttachment, type Idea } from '@/lib/ideas'
 import { instagramLoginMessage } from '@/lib/instagram-login'
 import { isUuid } from '@/lib/params'
 import { ContentError } from '@/lib/posts'
@@ -121,13 +123,28 @@ export async function saveIdeasAction(sessionId: string, messageId: string, keys
     const message = await loadMessage(userId, accountId, sessionId, messageId)
     const picked = message?.parts.flatMap((part) => (part.type === 'ideas' ? part.items : [])).filter((item) => Array.isArray(keys) && keys.includes(item.key)) ?? []
     if (picked.length === 0) return t('notFound')
-    await Promise.all(picked.map((item) =>
-      ensureIdea(userId, accountId, item.key, { title: item.title, pillarId: item.pillarId }, [item.angle && `Sudut konten: ${item.angle}`, item.sourced].filter(Boolean).join('\n'))))
+    await Promise.all(picked.map(async (item) =>
+      ensureIdea(userId, accountId, item.key, { title: item.title, pillarId: item.pillarId }, [item.angle && `Sudut konten: ${item.angle}`, item.sourced].filter(Boolean).join('\n'), 
+        item.picture && !(await getAccountIdea(userId, accountId, item.key)) ? await ownPicture(userId, item.picture) : null)))
   } catch (error) {
     console.error('[mimo] ide gagal disimpan:', describeError(error))
     return t('failed')
   }
   return null
+}
+
+/** The chat's picture as a file of its own, for what is made from a card. One that is gone fails the item, so nothing is made without it unnoticed. */
+async function ownPicture(userId: string, picture: IdeaAttachment): Promise<IdeaAttachment> {
+  const path = await copyAttachment(userId, picture.path)
+  if (!path) throw new Error('lampiran chat tidak ada')
+  return { path, role: picture.role }
+}
+
+/** The picture a planned post is made with: the plan's, put on its idea, else the one a saved idea has. */
+async function planPicture(userId: string, item: BulkPlanItem, ideaId: string, idea: Idea | null) {
+  const picture = item.picture ? await ownPicture(userId, item.picture) : idea?.attachment ?? null
+  if (item.picture) await setIdeaAttachment(userId, ideaId, picture)
+  return { attachmentPath: picture?.path ?? null, attachmentRole: picture?.role ?? null }
 }
 
 type BulkCard = Extract<ChatPart, { type: 'bulk' }>
@@ -167,6 +184,7 @@ async function queueBulkItem(userId: string, accountId: string, item: BulkPlanIt
       const postId = await enqueueContentJob(userId, accountId, item.key, ideaId, 'content', {
         template,
         density,
+        ...await planPicture(userId, item, ideaId, idea),
         ...(item.scripted && idea?.script ? { script: idea.script } : { brief: bulkBrief({ ...item, slides: templateSlides(item) }) }),
       }, locale)
       return { postId, ideaId, title: idea?.title ?? item.title }
@@ -181,13 +199,15 @@ async function queueBulkItem(userId: string, accountId: string, item: BulkPlanIt
     if (!idea) throw new ContentError(t('ideaMissing'))
     if (!idea.script) throw new ContentError(t('invalidScript'))
     const request = { ...bulkContentRequest(item, idea.id, density, productGroupId, referenceId, colors), slides: idea.script.length }
-    const postId = await enqueueContentJob(userId, accountId, item.key, idea.id, 'content', { request, script: idea.script, attachmentPath: null }, locale)
+    const postId = await enqueueContentJob(userId, accountId, item.key, idea.id, 'content', { request, script: idea.script, ...await planPicture(userId, item, idea.id, idea) }, locale)
     return { postId, ideaId: idea.id, title: idea.title }
   }
 
   const ideaId = item.ideaId ?? item.key
   if (!item.ideaId) await ensureIdea(userId, accountId, ideaId, { title: item.title, pillarId: item.pillarId })
   try {
+    // The script's writer reads it on the idea, and the carousel takes it from there (finish_script_job).
+    await planPicture(userId, item, ideaId, null)
     const postId = await enqueueContentJob(userId, accountId, item.key, ideaId, 'script', {
       density,
       brief: bulkBrief(item),

@@ -10,14 +10,14 @@ import { Ellipsis } from 'lucide-react'
 import { alertDialog, confirmDialog } from '@/components/confirm-dialog'
 import { PendingSubmit } from '@/components/pending-submit'
 import { confirmSubmit } from '@/lib/confirm-submit'
-import { useState, useTransition, type FormEvent } from 'react'
+import { useState, useTransition, type FormEvent, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import type { Post } from '@/lib/posts'
 import { cancelPostAction, deletePostNowAction, duplicatePostAction, publishThreadsNowAction, retryPostAction } from './actions'
 import { useEditorScope } from './editor-provider'
 import { removePostOptimistically } from './optimistic-events'
 
-const ITEM = 'block w-full rounded-lg px-3 py-2 text-left text-sm transition-colors'
+export const ITEM = 'block w-full rounded-lg px-3 py-2 text-left text-sm transition-colors'
 
 interface MenuFormProps {
   action: (formData: FormData) => Promise<void>
@@ -85,40 +85,21 @@ interface MoreMenuProps {
   onPlatforms?: () => void
 }
 
-/** The ⋯ button: where the post goes, its status changes, a copy, and deleting it. */
-export function MoreMenu({ post, onPlatforms }: MoreMenuProps) {
+interface MenuPopoverProps {
+  tour?: string
+  /** The side of the button the menu lines up with. */
+  align?: 'left' | 'right'
+  children: (close: () => void) => ReactNode
+}
+
+/** A ⋯ button and its menu. */
+export function MenuPopover({ tour, align = 'left', children }: MenuPopoverProps) {
   const t = useTranslations('editor.moreMenu')
-  const locale = useLocale()
-
   const [open, setOpen] = useState(false)
-  const [deleting, startDelete] = useTransition()
-  const client = useQueryClient()
-  const scope = useEditorScope()
-  const canRetry = post.status === 'failed' || (post.status === 'cancelled' && post.isLocked)
-
-  async function remove() {
-    if (deleting || !(await confirmDialog({
-      title: outOn ? t('message3') : t('message4'),
-      description: outOn ? t('message5', { v0: outOn }) : t('message6'),
-      confirmLabel: t('message7'),
-      tone: 'danger',
-    }))) return
-    setOpen(false)
-    startDelete(async () => {
-      const restore = await removePostOptimistically(client, scope, post.id)
-      // revalidatePath in the action re-renders the list; no second refresh round trip.
-      const error = await deletePostNowAction(post.id).catch(() => t('message8'))
-      if (error) {
-        restore()
-        await alertDialog({ title: t('message9'), description: error, tone: 'danger' })
-      }
-    })
-  }
-  const outOn = publishedOn(post, locale)
-
   return (
     <div className="relative">
       <button
+        data-tour={tour}
         type="button"
         aria-label={t('message10')}
         aria-haspopup="menu"
@@ -134,51 +115,92 @@ export function MoreMenu({ post, onPlatforms }: MoreMenuProps) {
           <button type="button" aria-label={t('message11')} tabIndex={-1} onClick={() => setOpen(false)} className="fixed inset-0 z-30 cursor-default" />
           <div
             role="menu"
-            className="absolute top-12 left-0 z-40 w-60 animate-fade-in rounded-xl border border-hairline bg-white p-1 shadow-[0_8px_24px_-8px_rgba(0,0,0,0.25)]"
+            className={`absolute top-12 z-40 w-60 animate-fade-in rounded-xl border border-hairline bg-white p-1 shadow-[0_8px_24px_-8px_rgba(0,0,0,0.25)] ${align === 'left' ? 'left-0' : 'right-0'}`}
           >
-            {onPlatforms && (
-              <button
-                type="button"
-                role="menuitem"
-                onClick={() => {
-                  setOpen(false)
-                  onPlatforms()
-                }}
-                className={`${ITEM} text-ink hover:bg-zinc-100`}
-              >
-                 {t('message12')} </button>
-            )}
-            {post.status === 'scheduled' && (
-              <MenuForm action={cancelPostAction} id={post.id} label={t('message13')} confirmMessage={t('message14')} />
-            )}
-            {canRetry && (
-              <MenuForm
-                action={retryPostAction}
-                id={post.id}
-                label={t('message15')}
-                confirmMessage={t('message16', { v0: post.instagramEnabled ? 'Instagram' : 'Threads' })}
-              />
-            )}
-            {canPublishThreads(post) && (
-              <MenuForm
-                action={publishThreadsNowAction}
-                id={post.id}
-                label={post.threads?.status === 'failed' ? t('message17') : t('message18')}
-                confirmMessage={t('message19')}
-              />
-            )}
-            <MenuForm action={duplicatePostAction} id={post.id} label={t('message20')} />
-            {post.permalink && <MenuLink href={post.permalink} label={t('message21')} />}
-            {post.threads?.permalink && <MenuLink href={post.threads.permalink} label={t('message22')} />}
-            {post.status !== 'publishing' && post.threads?.status !== 'publishing' && (
-              <button type="button" role="menuitem" disabled={deleting} onClick={remove}
-                className={`${ITEM} text-red-600 hover:bg-red-50 disabled:opacity-50`}>
-                {deleting ? t('message23') : t('message24')}
-              </button>
-            )}
+            {children(() => setOpen(false))}
           </div>
         </>
       )}
     </div>
+  )
+}
+
+/** The ⋯ button: where the post goes, its status changes, a copy, and deleting it. */
+export function MoreMenu({ post, onPlatforms }: MoreMenuProps) {
+  const t = useTranslations('editor.moreMenu')
+  const locale = useLocale()
+
+  const [deleting, startDelete] = useTransition()
+  const client = useQueryClient()
+  const scope = useEditorScope()
+  const canRetry = post.status === 'failed' || (post.status === 'cancelled' && post.isLocked)
+
+  async function remove(close: () => void) {
+    if (deleting || !(await confirmDialog({
+      title: outOn ? t('message3') : t('message4'),
+      description: outOn ? t('message5', { v0: outOn }) : t('message6'),
+      confirmLabel: t('message7'),
+      tone: 'danger',
+    }))) return
+    close()
+    startDelete(async () => {
+      const restore = await removePostOptimistically(client, scope, post.id)
+      // revalidatePath in the action re-renders the list; no second refresh round trip.
+      const error = await deletePostNowAction(post.id).catch(() => t('message8'))
+      if (error) {
+        restore()
+        await alertDialog({ title: t('message9'), description: error, tone: 'danger' })
+      }
+    })
+  }
+  const outOn = publishedOn(post, locale)
+
+  return (
+    <MenuPopover tour="pilih-platform">
+      {(close) => (
+        <>
+          {onPlatforms && (
+            <button
+              type="button"
+              role="menuitem"
+              onClick={() => {
+                close()
+                onPlatforms()
+              }}
+              className={`${ITEM} text-ink hover:bg-zinc-100`}
+            >
+               {t('message12')} </button>
+          )}
+          {post.status === 'scheduled' && (
+            <MenuForm action={cancelPostAction} id={post.id} label={t('message13')} confirmMessage={t('message14')} />
+          )}
+          {canRetry && (
+            <MenuForm
+              action={retryPostAction}
+              id={post.id}
+              label={t('message15')}
+              confirmMessage={t('message16', { v0: post.instagramEnabled ? 'Instagram' : 'Threads' })}
+            />
+          )}
+          {canPublishThreads(post) && (
+            <MenuForm
+              action={publishThreadsNowAction}
+              id={post.id}
+              label={post.threads?.status === 'failed' ? t('message17') : t('message18')}
+              confirmMessage={t('message19')}
+            />
+          )}
+          <MenuForm action={duplicatePostAction} id={post.id} label={t('message20')} />
+          {post.permalink && <MenuLink href={post.permalink} label={t('message21')} />}
+          {post.threads?.permalink && <MenuLink href={post.threads.permalink} label={t('message22')} />}
+          {post.status !== 'publishing' && post.threads?.status !== 'publishing' && (
+            <button type="button" role="menuitem" disabled={deleting} onClick={() => void remove(close)}
+              className={`${ITEM} text-red-600 hover:bg-red-50 disabled:opacity-50`}>
+              {deleting ? t('message23') : t('message24')}
+            </button>
+          )}
+        </>
+      )}
+    </MenuPopover>
   )
 }

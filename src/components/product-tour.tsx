@@ -6,9 +6,10 @@ import { usePathname, useRouter, useSearchParams } from 'next/navigation'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import { createPortal } from 'react-dom'
 import { resolveLocale } from '@/i18n/locale-config'
-import { centredTourSteps, phoneCallout, phoneSheet, remainingTourSteps, scrollIntoBand, tourBeak, tourHole, tourKeys, tourPlacement, visibleShare, visibleTourSteps, waitForTargets, waitsForTarget, type TourRect } from '@/lib/tour'
+import { centredTourSteps, guidedThisVisit, noteGuide, phoneCallout, phoneSheet, remainingTourSteps, scrollIntoBand, tourBeak, tourHole, tourKeys, tourPlacement, visibleShare, visibleTourSteps, waitForTargets, waitsForTarget, type TourRect } from '@/lib/tour'
 import { guideImage, tourVideo } from '@/lib/panduan-images'
-import { APP_TOUR, APP_TOUR_NEXT, awaited, findTour, inlineParts, pendingTours, skippedWith, TOUR_EVENT, tourForNow, tourHref, tourPageKey, type TourPage, type TourStep } from '@/lib/tours'
+import { APP_TOUR, awaited, findTour, inlineParts, pendingTours, skippedWith, TOUR_EVENT, tourForNow, type TourPage, type TourStep } from '@/lib/tours'
+import { tellTourStep } from '@/lib/tour-events'
 import { findTourTarget } from '@/lib/tour-target'
 import { MimoMascot } from './mimo-mascot'
 
@@ -46,7 +47,7 @@ const PHONE_INSET = 8
  * page tours (AUTO_TOURS) start once by themselves. A step whose element isn't on screen is left out of the count,
  * unless it has a picture or a fallback (Analitik and the Instagram status on a phone, which has no sidebar).
  */
-export function ProductTour({ userId, instagramConnected }: { userId: string; instagramConnected: boolean }) {
+export function ProductTour({ userId }: { userId: string }) {
   const locale = resolveLocale(useLocale())
   const t = useTranslations('guide.tour')
   const router = useRouter()
@@ -83,8 +84,6 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
   const closed = useRef(new Set<string>())
   /** The awaited elements (a carousel being made) that were on screen since the app was opened. */
   const witnessed = useRef(new Set<string>())
-  /** The page the app tour ended on (tourPageKey): its own tours wait until another page was opened. */
-  const held = useRef<string | null>(null)
   /** Whether a tour may no longer start by itself; true for all without storage (don't nag). */
   const isSeen = useCallback((slug: string) => {
     const keys = storageKeys()
@@ -130,11 +129,14 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
       waiting.current = 0
       focused.current = null
       setIndex(0)
+      try {
+        noteGuide(window.localStorage, userId, now)
+      } catch { /* no storage */ }
       // None of the page's elements is there (an empty state): the cards still explain, in the middle of the screen.
       setSteps(pointed === 0 && wanted > 0 ? centredTourSteps(tour.steps, onScreen) : found)
     }
     attempt()
-  }, [locale, router])
+  }, [locale, router, userId])
 
   /** A tour still waiting for its elements is dropped: its page was left, or this component goes. */
   const dropWaiting = useCallback(() => {
@@ -154,7 +156,6 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
       }
     } catch { /* private mode: it may show again */ }
     if (running.current) closed.current.add(running.current)
-    if (running.current === APP_TOUR) held.current = openPage()
     running.current = null
     setSteps(null)
     setRect(null)
@@ -169,16 +170,6 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
     finish()
   }, [finish, storageKeys])
 
-  // The app tour done to its end: without Instagram connected, on to connecting it (Pengaturan's Hubungkan button).
-  // No page tour follows at once (held): two in a row is too much to take in.
-  const complete = useCallback(() => {
-    const ended = running.current
-    finish()
-    if (ended !== APP_TOUR) return
-    const connect = instagramConnected ? null : tourHref(APP_TOUR_NEXT)
-    if (connect) router.push(connect, { scroll: false })
-  }, [finish, instagramConnected, router])
-
   // ?tur=<slug>: start it and drop the parameter, so a reload doesn't start it again.
   useEffect(() => {
     if (!requested) return
@@ -189,30 +180,35 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
     start(requested)
   }, [requested, pathname, router, start])
 
-  // By themselves, each once: the app tour on a first visit, then each page's own tours when their moment is there.
+  // By themselves, each once and one guide a visit: Buat's own tours, the app tour, then each page's own when their moment is there.
   useEffect(() => {
     let timer = 0
-    const release = () => { if (held.current !== openPage()) held.current = null }
+    const guided = () => {
+      try {
+        return guidedThisVisit(window.localStorage, userId, Date.now())
+      } catch {
+        return true
+      }
+    }
     const look = () => {
-      release()
       // The video editor has no menu to point at: the app tour waits for the next page.
       const app = !isSeen(APP_TOUR) && !/^\/video\/./.test(pathname)
       const pending = pendingTours(pathname, isSeen)
       if (!app && pending.length === 0) return
       for (const target of awaited(pending)) if (onScreen(target)) witnessed.current.add(target)
       if (running.current === null && !occupied() && !new URLSearchParams(window.location.search).has('tur')) {
-        const next = app ? APP_TOUR : held.current === null ? tourForNow(pending, pageNow(witnessed.current)) : null
-        if (next) start(next, true)
+        const own = !app || pathname === '/buat' ? tourForNow(pending, pageNow(witnessed.current)) : null
+        const next = own ?? (app ? APP_TOUR : null)
+        if (next && !guided()) start(next, true)
       }
       timer = window.setTimeout(look, AUTO_POLL_MS)
     }
-    release()
     timer = window.setTimeout(look, AUTO_FIRST_MS)
     return () => {
       window.clearTimeout(timer)
       dropWaiting()
     }
-  }, [pathname, start, dropWaiting, isSeen])
+  }, [pathname, start, dropWaiting, isSeen, userId])
 
   useEffect(() => {
     const onStart = (event: Event) => start((event as CustomEvent<string | undefined>).detail ?? APP_TOUR)
@@ -357,6 +353,11 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
     return () => cancelAnimationFrame(frame)
   }, [step, cardSize, viewport])
 
+  // The page under the tour steps aside for it: its own callout stays closed (tour-events.ts).
+  const showing = step ? step.target ?? '' : null
+  useEffect(() => tellTourStep(showing), [showing])
+  useEffect(() => () => tellTourStep(null), [])
+
   if (!steps || !step) return null
   const sheet = viewport.width > 0 && viewport.width < SHEET_WIDTH
   const { title, body } = (missing && step.otherwise) || step
@@ -367,7 +368,7 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
   const pictureClass = `block w-full rounded-xl border border-hairline bg-zinc-50 object-contain ${sheet ? 'mt-2 max-h-[22dvh]' : 'mt-3 max-h-[min(240px,32dvh)]'}`
   const last = index === steps.length - 1
   const single = steps.length === 1
-  const next = () => (last ? complete() : setIndex(index + 1))
+  const next = () => (last ? finish() : setIndex(index + 1))
   const back = () => setIndex(Math.max(0, index - 1))
   const hole = rect && tourHole(rect, GAP, viewport.width)
   const place = !sheet ? tourPlacement(hole, cardSize, viewport) : null
@@ -460,6 +461,9 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
             {last ? <>{t(single ? 'gotIt' : 'done')} <Check size={16} aria-hidden="true" /></> : <>{t('next')} <ArrowRight size={16} aria-hidden="true" /></>}
           </button>
         </div>
+        {sheet && !last && (
+          <button type="button" onClick={skip} className="mx-auto -mb-2 flex min-h-11 items-center px-3 text-sm text-ink-muted underline underline-offset-4 hover:text-ink">{t('skip')}</button>
+        )}
       </div>
     </div>,
     document.body,
@@ -497,7 +501,6 @@ const onScreen = (target: string) => findTourTarget(target) !== null
 const filled = (target: string) => Boolean(findTourTarget(target)?.querySelector<HTMLInputElement | HTMLTextAreaElement>('textarea, input')?.value.trim())
 
 const pageNow = (shown: ReadonlySet<string>): TourPage => ({ search: window.location.search, onScreen, shown, filled })
-const openPage = () => tourPageKey(window.location.pathname, window.location.search)
 
 /** The owner is in the middle of something: typing, or in a window over the page. No tour starts over that. */
 function occupied(): boolean {

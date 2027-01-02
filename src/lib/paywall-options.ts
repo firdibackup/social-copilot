@@ -16,11 +16,10 @@ export interface PaywallDuration {
   total: number
 }
 
-/** The plan the paywall sells, and the waitlist-only plans it mentions. */
+/** The plan the paywall sells. */
 export interface PaywallOffer {
   plan: { id: string; name: string; posts: number }
   durations: PaywallDuration[]
-  waitlist: string[]
 }
 
 /** The cheapest plan on sale at every duration; null when nothing is on sale. */
@@ -33,7 +32,6 @@ export function paywallOffer(catalog: BillingCatalog): PaywallOffer | null {
       const total = Math.round(plan.priceIdr * months * (100 - discount) / 100)
       return { months, discount, monthly: Math.round(total / months), total }
     }),
-    waitlist: catalog.plans.filter((plan) => !plan.active && plan.waitlist).map((plan) => plan.name),
   }
 }
 
