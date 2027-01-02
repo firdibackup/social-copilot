@@ -8,6 +8,7 @@ import type { TextDensity } from '@/lib/density-options'
 import type { Idea } from '@/lib/ideas'
 import type { ContentJob } from '@/lib/content-jobs'
 import { BULLET, parseScript, readScriptText, scriptHeadline, scriptLines, scriptToText, slideProblem, splitScriptText, type ScriptSlide } from '@/lib/script-options'
+import { takeLeftTopic } from '@/lib/mimo-carry'
 import { generateScriptAction, saveScriptAction } from './content-actions'
 import { useSaveBeforeNavigation } from './use-save-before-navigation'
 import { useQueryClient } from '@tanstack/react-query'
@@ -62,6 +63,17 @@ export function useScriptText(
   const client = useQueryClient()
   const scope = useEditorScope()
   const [topic, setTopic] = useState(idea?.title ?? '')
+  const restoreTopic = useEffectEvent((left: string) => {
+    if (!idea && !topic.trim()) setTopic(left)
+  })
+  // Back from Mimo Chat: the topic that was typed here is still here, also when this page had to start over.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      const left = takeLeftTopic(scope)
+      if (left) restoreTopic(left)
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [scope])
   const [slides, setSlides] = useState<ScriptSlide[] | null>(idea?.script ?? null)
   const [version, setVersion] = useState(0)
   const [savedVersion, setSavedVersion] = useState(0)

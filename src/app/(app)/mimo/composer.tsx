@@ -13,6 +13,7 @@ import {
 } from '@/lib/chat-options'
 import { toReferenceJpeg } from '@/lib/image'
 import { MIMO_SENT_EVENT } from '@/lib/mascot-expression'
+import { joinCarried } from '@/lib/mimo-carry'
 import { MimoMascot } from '@/components/mimo-mascot'
 import { formatBytes } from './cards'
 
@@ -23,6 +24,8 @@ const ICON_BUTTON =
 export interface Draft {
   text: string
   at: number
+  /** Carried from Buat: it joins what already waits in the box instead of replacing it. */
+  join?: boolean
 }
 
 interface Attachment {
@@ -62,7 +65,7 @@ export function ChatComposer({ busy, deepSearch, researchDaily, onToggleDeepSear
 
   if (draft && draft !== seenDraft) {
     setSeenDraft(draft)
-    setText(draft.text)
+    setText(draft.join ? joinCarried(text, draft.text) : draft.text)
   }
 
   useEffect(() => {

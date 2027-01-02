@@ -5,7 +5,7 @@ import { useTranslations, useLocale } from 'next-intl'
 import { Check, History, LoaderCircle } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { memo, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { Notice } from '@/components/notice'
 import { isTrialLimit, showUpgradeDialog } from '@/components/upgrade-dialog'
 import { MimoMascot } from '@/components/mimo-mascot'
@@ -22,6 +22,8 @@ import {
   type ChatStep,
   type MimoShortcut,
 } from '@/lib/chat-options'
+import { ideaRequest } from '@/lib/idea-request'
+import { takeForMimo } from '@/lib/mimo-carry'
 import type { CardContext } from './card-frame'
 import { AttachmentBubble, PartView } from './cards'
 import { ChatComposer, type Draft } from './composer'
@@ -222,6 +224,20 @@ export function MimoChat({ sessionId, messages, activeJob, products, defaultDens
     // Once per job: `follow` reads the newest state through refs and setters.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [activeJobId, sessionId])
+
+  const showCarried = useEffectEvent((text: string) => {
+    if (researchDaily > 0 && ideaRequest(text) === 'competitors') setDeepSearch(true)
+    setDraft({ text, at: ++shortcutDrafts.current, join: true })
+  })
+  // Text brought from Buat waits in the box of the new chat; only the owner sends it.
+  useEffect(() => {
+    if (sessionId) return
+    const timer = setTimeout(() => {
+      const carried = takeForMimo(scope)
+      if (carried) showCarried(carried)
+    }, 0)
+    return () => clearTimeout(timer)
+  }, [sessionId, scope])
 
   /** A shortcut card: an @username goes to the box with Intel Kompetitor on; the rest go to Mimo at once. */
   function pickShortcut(shortcut: MimoShortcut) {
