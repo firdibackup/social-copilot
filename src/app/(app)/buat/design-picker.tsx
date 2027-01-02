@@ -303,11 +303,11 @@ export function DesignDialog({ view, onView, onChange, disabled, tabs, costs, ti
   }, [open])
   const { choice, examples, ready } = source
   const { viewed } = tabs
-  // The picked design is what the dialog opens on, in the tab on show; without one, its top.
+  // The picked design is what the dialog opens on, in the tab on show; without one, its top (never the colours below).
   useEffect(() => {
     if (view !== 'all') return
     if (body.current) body.current.scrollTop = 0
-    dialog.current?.querySelector('[role=radio][aria-checked=true]')?.scrollIntoView({ block: 'nearest' })
+    dialog.current?.querySelector('[data-looks] [aria-checked=true]')?.scrollIntoView({ block: 'nearest' })
   }, [view, viewed])
   const used = useUsedName(source)
   const look = viewed === choice.mode ? lookOf(source) : null
@@ -337,7 +337,7 @@ export function DesignDialog({ view, onView, onChange, disabled, tabs, costs, ti
           <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${viewed}`} className="grid gap-6 md:grid-cols-[minmax(0,1fr)_15rem]">
             <div className="min-w-0 space-y-4">
               {viewed === 'template' && <KindFilter value={choice.kind} onChange={(kind) => onChange(kindPatch(choice, kind))} disabled={disabled} />}
-              <div role="radiogroup" aria-labelledby={`${id}-tab-${viewed}`} onKeyDown={onArrows} className="space-y-6">
+              <div data-looks role="radiogroup" aria-labelledby={`${id}-tab-${viewed}`} onKeyDown={onArrows} className="space-y-6">
                 <div className={grid}>
                   {looks.map((item, index) => <Tile key={item} mode={viewed} look={item} on={item === look} first={index === 0 && !shown} disabled={disabled} onPick={() => pick(item)} {...source} />)}
                   {viewed === 'ai' && (
