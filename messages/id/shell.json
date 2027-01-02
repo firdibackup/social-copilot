@@ -1,8 +1,8 @@
 {
   "nav": {
     "calendar": "Kalender",
-    "mimo": "Mimo Chat",
-    "create": "Buat",
+    "mimo": "Cari ide & tanya",
+    "create": "Buat carousel",
     "ideas": "Boost FYP",
     "inbox": "Balasan",
     "analytics": "Analitik",
@@ -10,9 +10,8 @@
     "brand": "Brand",
     "settings": "Pengaturan",
     "admin": "Admin",
-    "mimoShort": "Mimo",
-    "mimoHint": "Cari ide dan bertanya",
-    "createHint": "Jadikan satu konten",
+    "mimoShort": "Cari ide",
+    "createShort": "Buat",
     "video": "Editor video",
     "more": "Lainnya"
   },

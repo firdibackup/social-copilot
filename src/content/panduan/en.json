@@ -416,7 +416,7 @@
     "steps": [
       {
         "title": "Open the Create page",
-        "body": "Click **Create** in the left menu, click **See all** on the **Choose a design** card, then tap **Follow your brand's examples**. The **Design reference** panel shows there.",
+        "body": "Click **Create carousel** in the left menu, click **See all** on the **Choose a design** card, then tap **Follow your brand's examples**. The **Design reference** panel shows there.",
         "image": "pilih-acuan-di-buat/1.png",
         "alt": "Design reference panel on the Create page highlighted"
       },
@@ -475,7 +475,7 @@
     "steps": [
       {
         "title": "Open the Create page",
-        "body": "Click **Create** in the left menu. On the left is the **Content list** with drafts, finished content and **Ideas**.",
+        "body": "Click **Create carousel** in the left menu. On the left is the **Content list** with drafts, finished content and **Ideas**.",
         "image": "cari-ide-dan-skrip/1.png",
         "alt": "Create page with the Content list highlighted"
       },
@@ -666,7 +666,7 @@
     "steps": [
       {
         "title": "Open Mimo Chat",
-        "body": "Click **Mimo Chat** in the left menu. Type your message in the chat box at the bottom.",
+        "body": "Click **Find ideas & ask** in the left menu. Type your message in the chat box at the bottom.",
         "image": "ngobrol-dengan-mimo/1.png",
         "alt": "Mimo Chat menu and chat box highlighted"
       },

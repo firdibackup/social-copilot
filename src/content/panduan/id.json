@@ -416,7 +416,7 @@
     "steps": [
       {
         "title": "Buka halaman Buat",
-        "body": "Klik **Buat** di menu kiri, klik **Lihat semua** di kartu **Pilih desain**, lalu ketuk **Ikuti contoh brand-mu**. Panel **Acuan desain** muncul di sana.",
+        "body": "Klik **Buat carousel** di menu kiri, klik **Lihat semua** di kartu **Pilih desain**, lalu ketuk **Ikuti contoh brand-mu**. Panel **Acuan desain** muncul di sana.",
         "image": "pilih-acuan-di-buat/1.png",
         "alt": "Panel Acuan desain di halaman Buat ditandai"
       },
@@ -475,7 +475,7 @@
     "steps": [
       {
         "title": "Buka halaman Buat",
-        "body": "Klik **Buat** di menu kiri. Di sebelah kiri ada **Daftar konten** berisi draft, konten yang sudah dibuat, dan **Ide**.",
+        "body": "Klik **Buat carousel** di menu kiri. Di sebelah kiri ada **Daftar konten** berisi draft, konten yang sudah dibuat, dan **Ide**.",
         "image": "cari-ide-dan-skrip/1.png",
         "alt": "Halaman Buat dengan Daftar konten ditandai"
       },
@@ -666,7 +666,7 @@
     "steps": [
       {
         "title": "Buka Mimo Chat",
-        "body": "Klik **Mimo Chat** di menu kiri. Ketik pesanmu di kolom chat di bawah.",
+        "body": "Klik **Cari ide & tanya** di menu kiri. Ketik pesanmu di kolom chat di bawah.",
         "image": "ngobrol-dengan-mimo/1.png",
         "alt": "Menu Mimo Chat dan kolom chat ditandai"
       },
