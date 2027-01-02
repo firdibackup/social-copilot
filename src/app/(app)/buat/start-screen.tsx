@@ -36,7 +36,7 @@ export function ConnectLine() {
   return (
     <div role="note" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
       <p className="min-w-0 flex-1 basis-56">{t('connect')}</p>
-      {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a route handler that leaves the site, not a page */}
+      {/* A plain link: this is a route handler that leaves the site, not a page. */}
       <a href="/api/auth/instagram/start" target="_self" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-accent px-4 font-semibold text-white transition-colors hover:bg-accent-deep">
         <InstagramIcon size={16} />{t('connectButton')}
       </a>

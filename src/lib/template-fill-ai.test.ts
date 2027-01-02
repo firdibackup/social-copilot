@@ -4,9 +4,9 @@ import { buildTemplateFillMessages, parseTemplateFill } from './template-fill-ai
 
 const script = [{ label: 'Hook', title: 'Akun tokomu rawan diretas', body: 'Ini cara menjaganya.' }]
 const slots = [
-  { key: '1:a', slide: 1, role: 'judul', prompt: 'Judul', max: 20 },
-  { key: '1:b', slide: 1, role: 'subjudul', prompt: 'Subjudul', max: 40 },
-  { key: '1:c', slide: 1, role: 'lainnya', prompt: 'Label', max: 12 },
+  { key: '1:a', slide: 1, role: 'judul', prompt: 'Judul', max: 20, holds: 20 },
+  { key: '1:b', slide: 1, role: 'subjudul', prompt: 'Subjudul', max: 40, holds: 40 },
+  { key: '1:c', slide: 1, role: 'lainnya', prompt: 'Label', max: 12, holds: 12 },
 ]
 
 describe('parseTemplateFill', () => {
@@ -19,7 +19,7 @@ describe('parseTemplateFill', () => {
   })
 
   it('ends a title that is too long at its last comma, not in the middle of a clause', () => {
-    const title = [{ key: '5:a', slide: 1, role: 'judul', prompt: 'Judul', max: 47 }]
+    const title = [{ key: '5:a', slide: 1, role: 'judul', prompt: 'Judul', max: 47, holds: 47 }]
     const answer = JSON.stringify({ texts: { '5:a': 'Catat tanggalnya, cari tempat gelap, dan beri mata waktu 30 menit' }, caption: '' })
     expect(parseTemplateFill(answer, script, title).texts['5:a']).toBe('Catat tanggalnya, cari tempat gelap')
   })

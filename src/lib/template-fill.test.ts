@@ -185,7 +185,7 @@ describe('ownHandles', () => {
 describe('scriptFallback', () => {
   const script = [{ label: 'Hook', title: 'Judul', body: 'Baris 1\nBaris 2' }]
   it("takes the script's heading, body or first line by role, nothing else", () => {
-    const slot = (role: string, slide = 1) => ({ key: `${slide}:n`, slide, role, prompt: '', max: 50 })
+    const slot = (role: string, slide = 1) => ({ key: `${slide}:n`, slide, role, prompt: '', max: 50, holds: 50 })
     expect(scriptFallback(slot('judul'), script)).toBe('Judul')
     expect(scriptFallback(slot('isi'), script)).toBe('Baris 1\nBaris 2')
     expect(scriptFallback(slot('subjudul'), script)).toBe('Baris 1')

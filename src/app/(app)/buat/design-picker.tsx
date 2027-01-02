@@ -123,7 +123,6 @@ const FRAME = (on: boolean) => `relative block overflow-hidden rounded-xl transi
 const PICKED = <span className="absolute top-2 right-2 flex size-[22px] items-center justify-center rounded-full bg-accent text-white ring-2 ring-white"><Check size={13} strokeWidth={3} aria-hidden="true" /></span>
 
 function Tile({ mode, look, on, first, disabled, onPick, className = '', ...source }: LookSource & { mode: DesignMode; look: string; on: boolean; first: boolean; disabled: boolean; onPick: () => void; className?: string }) {
-  const t = useTranslations('editor.design')
   const { name, hint } = useLookText()(mode, look, source)
   return (
     <button type="button" role="radio" aria-checked={on} tabIndex={on || first ? 0 : -1} disabled={disabled} onClick={onPick}
