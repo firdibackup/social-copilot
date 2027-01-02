@@ -12,7 +12,8 @@ import { ffmpeg, run, SAFE_INPUT, type Probe } from './ffmpeg'
  * subject doesn't have, and the editor's green screen (`ChromaKey`) makes that colour see-through.
  */
 
-const MODEL = () => join(process.cwd(), 'assets/cutout/u2netp.onnx')
+/** A single photo may go to a larger U²-Net (`silueta.onnx`, 42 MB, not in the repository): it loses fewer parts of a product. */
+const MODEL = (photo: boolean) => (photo && process.env.PHOTO_CUTOUT_MODEL?.trim()) || join(process.cwd(), 'assets/cutout/u2netp.onnx')
 /** What the model looks at, in pixels; its answer is as large. */
 const SIDE = 320
 /** Pictures a second the model looks at; what lies between is blended from them. */
@@ -26,7 +27,7 @@ const SCRIPT = `
 import json, sys
 import numpy as np
 import onnxruntime as ort
-model, pictures, target, side, repeat = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4]), int(sys.argv[5])
+model, pictures, target, side, repeat, alone = sys.argv[1], sys.argv[2], sys.argv[3], int(sys.argv[4]), int(sys.argv[5]), sys.argv[6] == "1"
 frames = np.memmap(pictures, np.uint8, "r").reshape(-1, side, side, 3)
 options = ort.SessionOptions()
 options.intra_op_num_threads = 2
@@ -46,7 +47,7 @@ for at, frame in enumerate(frames):
 
 # What flickers from one look to the next is not the subject; then what is nearly sure is sure, on both sides.
 def mask(at):
-    near = [raw[min(max(at + by, 0), len(raw) - 1)].astype(np.float32) for by in (-1, 0, 1)]
+    near = [raw[at if alone else min(max(at + by, 0), len(raw) - 1)].astype(np.float32) for by in (-1, 0, 1)]
     return np.clip(((near[0] + 2 * near[1] + near[2]) / 1020 - 0.15) / 0.7, 0, 1)
 
 share, now = 0.0, mask(0)
@@ -74,10 +75,10 @@ print(json.dumps({"share": share, "color": color, "apart": apart}))
 
 interface Found { share: number; color: string; apart: number }
 
-/** Masks for the 320 × 320 pictures in `pictures`, each `repeat` times, and what colour suits the subject. */
-async function findSubject(pictures: string, masks: string, repeat: number, signal: AbortSignal, onProgress?: (fraction: number) => void): Promise<Found> {
+/** Masks for the 320 × 320 pictures in `pictures` (a film's, or `alone` ones), each `repeat` times, and what colour suits the subject. */
+async function findSubject(pictures: string, masks: string, repeat: number, signal: AbortSignal, onProgress?: (fraction: number) => void, alone = false): Promise<Found> {
   let text = ''
-  await run(process.env.WHISPER_PYTHON?.trim() || 'python3', ['-I', '-c', SCRIPT, MODEL(), pictures, masks, String(SIDE), String(repeat)], {
+  await run(process.env.WHISPER_PYTHON?.trim() || 'python3', ['-I', '-c', SCRIPT, MODEL(alone), pictures, masks, String(SIDE), String(repeat), alone ? '1' : '0'], {
     signal, timeoutMs: 20 * MINUTES,
     onStdout: (chunk) => {
       text = (text + chunk.toString()).slice(-400)
@@ -97,8 +98,22 @@ export function keyFor({ color, apart }: Pick<Found, 'color' | 'apart'>): Chroma
   return { color, similarity: part(low / 0.6), smooth: part((apart * 0.8 - low) / 0.5), spill: 0.8, shadow: 0 }
 }
 
-/** Masks of a picture and of its mirror image that agree less than this belong to a subject found only in part. */
+/** Ways to show the model one picture. A subject it has found whole is the same in most of them; one it lost a part of is not. */
+const EDGE = 32
+const maskOf = (mask: Buffer) => sharp(mask, { raw: { width: SIDE, height: SIDE, channels: 1 } })
+const VIEWS: { show: (picture: sharp.Sharp) => sharp.Sharp; back: (mask: Buffer) => sharp.Sharp }[] = [
+  { show: (picture) => picture, back: maskOf },
+  { show: (picture) => picture.linear(1.5, -64), back: maskOf },
+  // From further away.
+  {
+    show: (picture) => picture.resize(SIDE - 2 * EDGE, SIDE - 2 * EDGE).extend({ top: EDGE, bottom: EDGE, left: EDGE, right: EDGE, extendWith: 'copy' }),
+    back: (mask) => maskOf(mask).extract({ left: EDGE, top: EDGE, width: SIDE - 2 * EDGE, height: SIDE - 2 * EDGE }).resize(SIDE, SIDE),
+  },
+  { show: (picture) => picture.flop(), back: (mask) => maskOf(mask).flop() },
+]
 const LEAST_AGREED = 0.95
+/** So many of the views have to agree, the kept one included. */
+const LEAST_VIEWS = 3
 
 /** How much of two masks is the same subject, 0 to 1. */
 export function agreement(one: Uint8Array, other: Uint8Array): number {
@@ -111,21 +126,25 @@ export function agreement(one: Uint8Array, other: Uint8Array): number {
   return either ? both / either : 0
 }
 
+/** The first of the masks (one per view) that enough others agree with. */
+async function agreed(masks: Buffer): Promise<Buffer> {
+  const size = SIDE * SIDE
+  const each = await Promise.all(VIEWS.map((view, at) => view.back(masks.subarray(at * size, (at + 1) * size)).extractChannel(0).raw().toBuffer()))
+  const found = each.find((one) => each.filter((other) => agreement(one, other) >= LEAST_AGREED).length >= LEAST_VIEWS)
+  if (!found) throw new VideoError('no_subject')
+  return found
+}
+
 /** `source` without its background, as `out` (PNG). `whole` refuses a subject that may have lost a part. */
 export async function cutPhoto(source: string, out: string, dir: string, signal: AbortSignal, { whole = false } = {}): Promise<void> {
   const picture = await sharp(source, { limitInputPixels: 120_000_000 }).rotate().resize(1920, 1920, { fit: 'inside', withoutEnlargement: true }).toColourspace('srgb').ensureAlpha().png({ compressionLevel: 1 }).toBuffer()
   const { width, height } = await sharp(picture).metadata()
   const [seen, masks] = [join(dir, 'seen.rgb'), join(dir, 'masks.gray')]
   const small = await sharp(picture).flatten({ background: '#ffffff' }).resize(SIDE, SIDE, { fit: 'fill' }).removeAlpha().png().toBuffer()
-  await writeFile(seen, await sharp(small).raw().toBuffer())
-  await findSubject(seen, masks, 1, signal)
-  const found = await readFile(masks)
-  if (whole) {
-    await writeFile(seen, await sharp(small).flop().raw().toBuffer())
-    await findSubject(seen, masks, 1, signal)
-    const mirrored = await sharp(await readFile(masks), { raw: { width: SIDE, height: SIDE, channels: 1 } }).flop().extractChannel(0).raw().toBuffer()
-    if (agreement(found, mirrored) < LEAST_AGREED) throw new VideoError('no_subject')
-  }
+  const rgb = (view: sharp.Sharp) => view.removeAlpha().raw().toBuffer()
+  await writeFile(seen, whole ? Buffer.concat(await Promise.all(VIEWS.map((view) => rgb(view.show(sharp(small)))))) : await rgb(sharp(small)))
+  await findSubject(seen, masks, 1, signal, undefined, whole)
+  const found = whole ? await agreed(await readFile(masks)) : await readFile(masks)
   const mask = await sharp(await sharp({ create: { width: SIDE, height: SIDE, channels: 3, background: '#000000' } }).joinChannel(found, { raw: { width: SIDE, height: SIDE, channels: 1 } }).png().toBuffer())
     .resize(width, height, { fit: 'fill', kernel: 'cubic' }).png().toBuffer()
   await sharp(picture).composite([{ input: mask, blend: 'dest-in' }]).png({ compressionLevel: 9 }).toFile(out)
