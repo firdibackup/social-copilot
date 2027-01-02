@@ -708,7 +708,7 @@ describe('drawImage', () => {
 
     const drawn = await drawImage(USER, ACCOUNT, { ...INPUT, attachment: { path, note: 'Follow its layout.' } })
 
-    expect(loadAttachment).toHaveBeenCalledWith(USER, path)
+    expect(loadAttachment).toHaveBeenCalledWith(USER, path, { small: true })
     expect(vi.mocked(generateImage).mock.calls[0][0].images).toEqual([stored])
     expect(drawn.sent).toEqual(['attachment'])
   })
@@ -901,7 +901,7 @@ describe('drawImage for a template slide', () => {
     expect(drawn.prompt).not.toContain(INPUT.scene)
     expect(drawn.bytes).toBe(PLACED)
 
-    expect((await drawImage(USER, ACCOUNT, { ...slide, productGroupIds: [] })).prompt).not.toContain('PHOTO AREA')
+    expect((await drawImage(USER, ACCOUNT, { ...slide, productGroupIds: [], photoIds: [] })).prompt).not.toContain('PHOTO AREA')
     vi.mocked(loadSlidePhotos).mockReset().mockResolvedValue([])
   })
 

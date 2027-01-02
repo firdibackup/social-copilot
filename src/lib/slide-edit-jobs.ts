@@ -301,6 +301,8 @@ async function makeRevision(job: SlideEditJobRow, watch: Awaited<ReturnType<type
         products, productGroupIds: source?.productGroupIds ?? [], photoIds: source?.photoIds ?? [], history: editTrail(steps, assetId, TRAIL_LIMIT),
       }, watch.signal)
       await watch.check()
+      // A photo that stays keeps what the AI changed in it, so a later retry does not go back to the original.
+      const photoChanges = Object.fromEntries(Object.entries(source?.photoChanges ?? {}).filter(([id]) => photoIds.includes(id)))
       const drawn = await drawImage(userId, accountId, {
         ...revised,
         format,
@@ -308,6 +310,8 @@ async function makeRevision(job: SlideEditJobRow, watch: Awaited<ReturnType<type
         example: kept.example,
         productGroupIds,
         photoIds,
+        photoChanges,
+        attachedPhoto: source?.attachmentPath,
         includeLogo: kept.includeLogo,
         siblingImage: null,
         edit: { image, instruction, change, changesPhoto },
@@ -320,7 +324,7 @@ async function makeRevision(job: SlideEditJobRow, watch: Awaited<ReturnType<type
       await watch.check()
       newAssetId = await storeSlideImage(userId, accountId, drawn, format, kept.includeLogo)
       answered(await db().rpc('finish_slide_edit', { p_user_id: userId, p_id: job.id, p_replacement: {
-        lease: job.lease, postId, oldAssetId: assetId, newAssetId, ...revised, scene: composeScene(revised.scene, photoIds), ...kept,
+        lease: job.lease, postId, oldAssetId: assetId, newAssetId, ...revised, scene: composeScene(revised.scene, photoIds, photoChanges), ...kept,
         productGroupId: productGroupIds[0] ?? null, productGroupIds,
       } }))
       newAssetId = null

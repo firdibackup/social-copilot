@@ -1,6 +1,7 @@
 import { getTranslations } from 'next-intl/server'
 import { getUserLocale, type Locale } from '@/i18n/locale'
 import { aiErrorMessage, AiLimitError } from '@/lib/ai'
+import { readableJpeg, removeAttachment, saveAttachment } from '@/lib/attachments'
 import { currentUser } from '@/lib/auth'
 import { addMessage, createSession, deleteMessage, getSession, releaseDailyUsage, reserveDailyUsage, type ChatSession } from '@/lib/chat'
 import type { UserTurn } from '@/lib/chat-ai'
@@ -39,27 +40,45 @@ interface Upload {
   parts: ChatPart[]
 }
 
-/** The attachments, checked again here (the browser's checks can be skipped) and read for this one request. */
-async function readUploads(files: File[], text: string, locale: Locale): Promise<Upload> {
+/** A picture for Mimo to look at again in the next messages. Without it Mimo still sees it in this one. */
+const keepPicture = (userId: string, bytes: Buffer): Promise<string | null> =>
+  saveAttachment(userId, { bytes }).catch((error: unknown) => {
+    console.error('[mimo] gambar gagal disimpan:', describeError(error))
+    return null
+  })
+
+/** The attachments, checked again here (the browser's checks can be skipped) and read. The pictures are stored with the message. */
+async function readUploads(userId: string, files: File[], text: string, locale: Locale): Promise<Upload> {
   const checked = files.map((file) => ({ file, check: checkAttachment(file, locale) }))
   for (const { check } of checked) if ('error' in check) throw new InputError(check.error)
   const kinds = checked.map(({ check }) => ('kind' in check ? check.kind : 'image'))
   const problem = attachmentsProblem(kinds, locale)
   if (problem) throw new InputError(problem)
 
+  // Several pictures share one request body, so each is sent smaller.
+  const several = kinds.filter((kind) => kind === 'image').length > 1
+  const pictures: { bytes: Uint8Array; part: Extract<ChatPart, { type: 'attachment' }> }[] = []
   const turn: UserTurn = { text, images: [], pdf: null }
   const parts: ChatPart[] = []
   for (const [index, { file }] of checked.entries()) {
     const kind = kinds[index]
     const bytes = new Uint8Array(await file.arrayBuffer())
+    const part: ChatPart = { type: 'attachment', kind, name: file.name, size: file.size }
     if (kind === 'pdf') {
       const pdf = await readPdfText(bytes, file.name)
       turn.pdf = { name: file.name, text: pdf.text, cut: pdf.cut }
     } else {
-      turn.images.push(await toReferenceDataUrl(bytes))
+      const picture = await readableJpeg(bytes)
+      turn.images.push(several ? await toReferenceDataUrl(picture.bytes) : picture.dataUrl)
+      pictures.push({ bytes: picture.bytes, part })
     }
-    parts.push({ type: 'attachment', kind, name: file.name, size: file.size })
+    parts.push(part)
   }
+  // Only once every file was accepted, so a refused message leaves nothing behind.
+  turn.paths = await Promise.all(pictures.map(({ bytes }) => keepPicture(userId, bytes)))
+  turn.paths.forEach((path, index) => {
+    if (path) pictures[index].part.path = path
+  })
   return { turn, parts }
 }
 
@@ -104,7 +123,7 @@ export async function POST(request: Request): Promise<Response> {
     }
     // Reserve after cheap form validation but before expensive PDF/image processing or any persistence.
     usageDay = await reserveDailyUsage(userId, 'chat')
-    upload = await readUploads(files, text, locale)
+    upload = await readUploads(userId, files, text, locale)
   } catch (error) {
     await refund()
     if (error instanceof InputError || error instanceof PdfError) return refuse(400, error.message)
@@ -114,6 +133,8 @@ export async function POST(request: Request): Promise<Response> {
     return refuse(500, aiErrorMessage(error))
   }
 
+  const dropPictures = () => Promise.all((upload.turn.paths ?? []).map((path) => path && removeAttachment(path)
+    .catch((error: unknown) => console.error('[mimo] gambar gagal dihapus:', describeError(error)))))
   const pdfName = upload.turn.pdf?.name
   const content = [upload.turn.text, pdfName ? pdfPlaceholder(pdfName) : ''].filter(Boolean).join('\n')
   let created = false
@@ -126,7 +147,7 @@ export async function POST(request: Request): Promise<Response> {
     }
     userMessage = await addMessage(userId, session.id, { role: 'user', content, parts: upload.parts })
   } catch (error) {
-    await refund()
+    await Promise.all([refund(), dropPictures()])
     console.error('[mimo] pesan gagal disimpan:', describeError(error))
     return refuse(500, t('saveError'))
   }
@@ -145,6 +166,7 @@ export async function POST(request: Request): Promise<Response> {
   } catch (error) {
     await Promise.all([
       refund(),
+      dropPictures(),
       deleteMessage(userId, userMessage.id).catch((failure: unknown) => console.error('[mimo] pesan gagal ditarik:', describeError(failure))),
     ])
     if (error instanceof StillAnsweringError) return refuse(409, t('stillAnswering'))

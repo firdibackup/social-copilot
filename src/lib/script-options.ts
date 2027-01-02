@@ -5,6 +5,7 @@ import enMessages from '../../messages/en/editor.json'
 /** A post's slide-by-slide script, written by the AI from an idea and edited by the owner. Shared by the editor and the server. */
 import { isObject, lengthOf, truncate } from './content-basics'
 import { HEADLINE_MAX_LENGTH, MAX_SLIDES } from './image-options'
+import { readScriptPhotos } from './slide-photos'
 import { SCRIPT_LABEL_MAX_LENGTH, SCRIPT_TITLE_MAX_LENGTH, SCRIPT_VISUAL_MAX_LENGTH, slideIssue, type ScriptSlide } from './script-check'
 
 export { BULLET, SCRIPT_LABEL_MAX_LENGTH, SCRIPT_TITLE_MAX_LENGTH, SCRIPT_VISUAL_MAX_LENGTH, scriptHeadline, type ScriptSlide } from './script-check'
@@ -55,6 +56,8 @@ export function parseScript(value: unknown, locale: Locale = 'id'): { script: Sc
   for (const [index, raw] of value.entries()) {
     if (!isObject(raw)) return { error: t('message8') }
     const slide = withVisual({ label: text(raw.label), title: text(raw.title), body: text(raw.body) }, oneLine(raw.visual), raw.visualAsked === true)
+    const photos = readScriptPhotos(raw.photos)
+    if (photos) slide.photos = photos
     const problem = slideProblem(slide, index + 1, value.length === 1, locale)
     if (problem) return { error: problem }
     script.push(slide)

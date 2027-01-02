@@ -67,7 +67,7 @@ describe('durable content worker', () => {
 
     expect(getAccountIdea).toHaveBeenCalledWith('owner', 'instagram', 'idea')
     expect(loadAccountBrandContext).toHaveBeenCalledWith('owner', 'instagram')
-    expect(writeScript).toHaveBeenCalledWith('owner', expect.anything(), expect.any(Function), '', null, expect.any(AbortSignal), 'lengkap', 'id', { assets: [] })
+    expect(writeScript).toHaveBeenCalledWith('owner', expect.anything(), expect.any(Function), '', null, expect.any(AbortSignal), 'lengkap', 'id', { assets: [], attached: null })
     expect(rpc).toHaveBeenCalledWith('finish_script_job', { p_post_id: 'draft', p_lease: 'worker-lease', p_script: [] })
     expect(failContentJob).not.toHaveBeenCalled()
   })
@@ -89,7 +89,7 @@ describe('durable content worker', () => {
 
     await processContentJob({ ...job, payload: { density: 'lengkap', brief: 'Tulis tepat 4 slide.' } })
 
-    expect(writeScript).toHaveBeenCalledWith('owner', expect.anything(), expect.any(Function), 'Tulis tepat 4 slide.', null, expect.any(AbortSignal), 'lengkap', 'id', { assets: [] })
+    expect(writeScript).toHaveBeenCalledWith('owner', expect.anything(), expect.any(Function), 'Tulis tepat 4 slide.', null, expect.any(AbortSignal), 'lengkap', 'id', { assets: [], attached: null })
   })
 
   it('writes an Ide Konten idea\'s script from the story it came with', async () => {
@@ -100,7 +100,7 @@ describe('durable content worker', () => {
     await processContentJob(job)
 
     expect(getIdeaBrief).toHaveBeenCalledWith('owner', 'idea')
-    expect(writeScript).toHaveBeenCalledWith('owner', expect.anything(), expect.any(Function), 'Ide ini dari berita ANTARA.', null, expect.any(AbortSignal), 'lengkap', 'id', { assets: [] })
+    expect(writeScript).toHaveBeenCalledWith('owner', expect.anything(), expect.any(Function), 'Ide ini dari berita ANTARA.', null, expect.any(AbortSignal), 'lengkap', 'id', { assets: [], attached: null })
   })
 
   it('passes a queued English locale to script generation without request cookies', async () => {
@@ -113,7 +113,7 @@ describe('durable content worker', () => {
     const request = { topic: 'Coffee', slides: 2, format: '4:5' as const, referenceId: null, productGroupId: null,
       pillarId: null, includeLogo: false, density: 'seimbang' as const, ideaId: 'idea', language: 'en' as const }
     await processContentJob({ ...job, kind: 'content', payload: { request, script: [] } })
-    expect(vi.mocked(planContent).mock.calls[0].at(-3)).toBe('en')
+    expect(vi.mocked(planContent).mock.calls[0].at(-4)).toBe('en')
     expect(failContentJob).not.toHaveBeenCalled()
   })
 
@@ -184,8 +184,8 @@ describe('durable content worker', () => {
       { role: 'isi', referenceImageId: null, example: null },
       { role: 'cta', referenceImageId: null, example: null },
     ]
-    const polaOf = () => vi.mocked(planContent).mock.calls[0].at(-2)
-    const templateOf = () => vi.mocked(planContent).mock.calls[0].at(-1)
+    const polaOf = () => vi.mocked(planContent).mock.calls[0].at(-3)
+    const templateOf = () => vi.mocked(planContent).mock.calls[0].at(-2)
 
     it('gives Otomatis without an own carousel the Carousely pola, not the template bank', async () => {
       vi.mocked(listReferenceOptions).mockResolvedValue([{ id: 'photo', label: 'Foto', source: 'instagram', slideCount: 1 }])

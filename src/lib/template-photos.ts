@@ -1,4 +1,5 @@
 import { designAssetIds, walkNodes, type DesignDoc, type DesignNode, type ShapeNode } from './design-doc'
+import type { ScriptPhotos } from './slide-photos'
 
 /** One of the owner's photos a template slot may take: its tags and its product's name say what it shows. */
 export interface SlotPhoto {
@@ -63,6 +64,18 @@ export function pickSlotPhotos(doc: DesignDoc, photos: readonly SlotPhoto[], scr
       chosen[node.id] = photos[best].id
     }
     return chosen
+  })
+}
+
+/**
+ * The photos settled on a script's slides, by photo slot of their page; null for a page that may still take any photo.
+ * A photo beyond the page's slots has no place in this template.
+ */
+export function settledSlotPhotos(script: readonly { photos?: ScriptPhotos }[], slots: readonly (readonly string[])[]): (Record<string, string> | null)[] {
+  return slots.map((ids, page) => {
+    const photos = script[page]?.photos
+    if (!photos || (photos.by === 'auto' && photos.list.length === 0)) return null
+    return Object.fromEntries(ids.flatMap((id, index) => (photos.list[index] ? [[id, photos.list[index].id]] : [])))
   })
 }
 

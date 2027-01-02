@@ -7,12 +7,13 @@ import { writeBoostScript } from './boost-script'
 import { listReferenceOptions, listReferencePool } from './brand'
 import { pickFirst, pickRandom, planReferenceImages, slideRoles } from './brand-options'
 import { getConnectedAccountId } from './connection'
-import { loadScriptSources, planContent, resizeRequest, writeScript } from './content-ai'
+import { loadScriptSources, planContent, resizeRequest, writeScript, type ScriptPicture } from './content-ai'
+import { carryOwnerPhotos, placeAttachedPhoto, usablePhotos } from './slide-photos'
 import { failContentJob, type ContentJob } from './content-jobs'
 import { AUTO_PRODUCT, AUTO_REFERENCE, type ContentRequest } from './content-options'
 import { describeError } from './errors'
 import { contentAttemptActive, GenerationCancelled, watchGeneration } from './generation-cancellation'
-import { getAccountIdea, getIdeaBrief } from './ideas'
+import { getAccountIdea, getIdeaBrief, type Idea } from './ideas'
 import { postSource, recordPostOrigin } from './post-origins'
 import { ContentError, createContentPost, type SlideReference } from './posts'
 import type { ScriptSlide } from './script-check'
@@ -44,18 +45,24 @@ export async function processContentJob(job: ContentJob): Promise<void> {
       const boost = idea.trendId && !resize ? await loadBoostSource(idea.trendId, language === 'en' ? 'en' : 'id', watch.signal) : null
       if (boost) {
         await watch.check()
-        await writeBoostScript(job.user_id, idea.id, boost.story, brand, language, store, watch.signal, true)
+        await writeBoostScript(job.user_id, idea.id, boost.story, brand, language,
+          (script) => store(carryOwnerPhotos(idea.script ?? [], script)), watch.signal, true)
         return
       }
-      await writeScript(job.user_id, idea, store, job.payload.brief || await getIdeaBrief(job.user_id, idea.id), brand, watch.signal, job.payload.density, language, await loadScriptSources(job.user_id, job.account_id), ...fit)
+      const [sources, attached] = await Promise.all([loadScriptSources(job.user_id, job.account_id), loadIdeaPicture(job.user_id, idea)])
+      await writeScript(job.user_id, idea, store, job.payload.brief || await getIdeaBrief(job.user_id, idea.id), brand, watch.signal, job.payload.density, language, { ...sources, attached }, ...fit)
       return
     }
     const request = job.payload.request
     if (!request) throw new Error('Permintaan konten kosong')
+    const role = job.payload.attachmentRole ?? null
+    const path = job.payload.attachmentPath ?? null
+    // Only something to read, and its text is in the approved script already: no slide follows or shows it.
+    const unseen = role === 'read' && Boolean(job.payload.script)
     const [references, listedProducts, attachment] = await Promise.all([
       chooseSlideReferences(job.user_id, job.account_id, request),
       request.productGroupId ? listProductGroups(job.user_id, job.account_id) : [],
-      job.payload.attachmentPath ? loadAttachment(job.user_id, job.payload.attachmentPath) : null,
+      path && !unseen ? loadAttachment(job.user_id, path) : null,
     ])
     const products = listedProducts
       .filter((product) => request.productGroupId === AUTO_PRODUCT || product.id === request.productGroupId)
@@ -64,18 +71,23 @@ export async function processContentJob(job: ContentJob): Promise<void> {
       throw new ContentError('Produk tidak ditemukan.')
     }
     await watch.check()
+    const used = job.payload.script ? usablePhotos(job.payload.script, products) : null
+    const script = used && role === 'show' ? placeAttachedPhoto(used) : used
+    // A picture that is shown or read leaves the design to the post's own; one that may be a design decides it.
+    const designed = attachment !== null && role !== 'show' && role !== 'read'
     // A carousel that follows no design and no image of the owner's takes the Carousely pola (pola-gpt.ts).
     // Not in a picked style: the pola has one fixed layout, while a style brings its own look and layouts.
-    const pola = request.slides > 1 && !attachment && !request.style && references.every((slide) => !slide.referenceImageId && !slide.example)
+    const pola = request.slides > 1 && !designed && !request.style && references.every((slide) => !slide.referenceImageId && !slide.example)
     // One that follows a template pack or the owner's own reference takes template mode (template-system.ts).
-    const template = request.slides > 1 && !attachment && !pola && !request.style ? references : null
+    // Its writer takes no picture, so one that still has to be read goes to the ordinary planner.
+    const template = request.slides > 1 && !designed && !(attachment && !script) && !pola && !request.style ? references : null
     let slides = 0
     await planContent(job.user_id, request, async (plan) => {
       await watch!.check()
       slides = plan.slides.length
-      return createContentPost(job.user_id, request, plan, references, job.payload.attachmentPath ?? null,
+      return createContentPost(job.user_id, request, plan, references, path,
         { postId: job.post_id, lease: job.lease! })
-    }, products, attachment, job.payload.script ?? null, brand, watch.signal, language, pola, template)
+    }, products, attachment, script, brand, watch.signal, language, pola, template, role)
     // The draft exists: where it came from is only analytics, so a failure here is logged, never the job's.
     await recordAiOrigin(job, slides).catch((error) => console.error('[analitik] asal draft gagal dicatat:', describeError(error)))
   } catch (error) {
@@ -85,6 +97,14 @@ export async function processContentJob(job: ContentJob): Promise<void> {
   } finally {
     watch?.stop()
   }
+}
+
+/** The picture attached to an idea, for the writer of its script. One that can't be loaded is said, never written around. */
+export async function loadIdeaPicture(userId: string, idea: Idea): Promise<ScriptPicture | null> {
+  if (!idea.attachment) return null
+  const image = await loadAttachment(userId, idea.attachment.path)
+  if (!image) throw new ContentError('Gambar lampiran tidak bisa dibuka lagi. Lampirkan ulang gambarnya, lalu coba lagi. Kuota tidak berkurang.')
+  return { image, role: idea.attachment.role }
 }
 
 /**

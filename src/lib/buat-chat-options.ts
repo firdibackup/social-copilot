@@ -1,5 +1,6 @@
 import { isObject } from './content-basics'
 import { isUuid } from './params'
+import { readScriptPhotos } from './slide-photos'
 import { scriptHeadline, type ScriptSlide } from './script-check'
 
 /** The chat with Mimo beside a carousel in Buat, as the page and its route (buat-chat.ts) share it. */
@@ -26,6 +27,8 @@ export interface ChatTurn {
   from: 'owner' | 'mimo'
   text: string
   target?: ChatTarget
+  /** Asked with a picture attached, or answered from one. */
+  picture?: boolean
   /** The script before and after Mimo's change. */
   slides?: { before: ScriptSlide[]; after: ScriptSlide[] }
   /** The same for a finished post's caption. */
@@ -41,12 +44,15 @@ export interface ChatAnswer {
   caption: string | null
   wishes: SlideWish[]
   unsure: string[]
+  /** It was answered with the owner's picture in sight: what nobody wrote may stand in that picture. */
+  picture?: boolean
 }
 
 const words = (value: unknown, max: number) => (typeof value === 'string' ? value.slice(0, max) : '')
 const slideList = (value: unknown): ScriptSlide[] => (Array.isArray(value) ? value : []).slice(0, 10).filter(isObject).map((slide) => {
   const visual = words(slide.visual, 1000)
-  return { label: words(slide.label, 200), title: words(slide.title, 2000), body: words(slide.body, 4000), ...(visual && { visual, ...(slide.visualAsked === true && { visualAsked: true as const }) }) }
+  const photos = readScriptPhotos(slide.photos)
+  return { label: words(slide.label, 200), title: words(slide.title, 2000), body: words(slide.body, 4000), ...(visual && { visual, ...(slide.visualAsked === true && { visualAsked: true as const }) }), ...(photos && { photos }) }
 })
 
 export const readTarget = (value: unknown): ChatTarget | null =>
@@ -65,6 +71,7 @@ export function readChatTurns(value: unknown): ChatTurn[] {
       from: one.from,
       text: words(one.text, CHAT_MESSAGE_MAX * 2),
       ...(target && { target }),
+      ...(one.picture === true && { picture: true }),
       ...(isObject(one.slides) && { slides: { before: slideList(one.slides.before), after: slideList(one.slides.after) } }),
       ...(isObject(one.caption) && { caption: { before: words(one.caption.before, 4000), after: words(one.caption.after, 4000) } }),
       ...(wishes.length > 0 && { wishes }),
@@ -87,6 +94,15 @@ export function changedSlides(before: readonly ScriptSlide[], after: readonly Sc
 type SlideList = readonly ScriptSlide[]
 const SLIDE_FIELDS = ['label', 'title', 'body', 'visual'] as const
 const sameField = (a: ScriptSlide, b: ScriptSlide, field: (typeof SLIDE_FIELDS)[number]) => (a[field] ?? '').trim() === (b[field] ?? '').trim()
+const samePhotos = (a: ScriptSlide, b: ScriptSlide) => JSON.stringify(a.photos) === JSON.stringify(b.photos)
+
+/** The photos of `other` in `slide`, unless the owner picked others since `from`. */
+function takePhotos(slide: ScriptSlide, from: ScriptSlide, to: ScriptSlide, other: ScriptSlide): ScriptSlide {
+  if (samePhotos(from, to) || (slide.photos?.by === 'owner' && !samePhotos(slide, from))) return slide
+  const next = { ...slide }
+  delete next.photos
+  return { ...next, ...(other.photos && { photos: other.photos }) }
+}
 
 /** A field of `other` in `slide`; the picture's mark goes along with the picture. */
 function takeField(slide: ScriptSlide, other: ScriptSlide, field: (typeof SLIDE_FIELDS)[number]): ScriptSlide {
@@ -107,7 +123,10 @@ export function swapSlides(now: SlideList, from: SlideList, to: SlideList, fill:
   if (from.length === to.length) {
     if (now.length < from.length) return [...fill]
     return now.map((slide, index) => (index < to.length
-      ? SLIDE_FIELDS.filter((field) => !sameField(from[index], to[index], field)).reduce((next, field) => takeField(next, fill[index], field), slide) : slide))
+      ? takePhotos(
+        SLIDE_FIELDS.filter((field) => !sameField(from[index], to[index], field)).reduce((next, field) => takeField(next, fill[index], field), slide),
+        from[index], to[index], fill[index],
+      ) : slide))
   }
   if (now.length !== from.length) return [...fill]
   // Slides were added or taken out: those that read the same in both versions are the ones on the page.
@@ -127,12 +146,31 @@ export function changeUndone(now: SlideList, before: SlideList, after: SlideList
     SLIDE_FIELDS.every((field) => sameField(slide, after[index], field) || sameField(slide, now[index], field)))
 }
 
-/** Mimo's slides with the owner's mark on every picture that reads differently than before; the others keep theirs. */
+/**
+ * Mimo's slides with the owner's mark on every picture that reads differently than before; the others keep theirs.
+ * Mimo writes text, so the photos come from before too: of the slide that reads the same, or has the same picture or
+ * title, or stands in the same place.
+ */
 export function markAsked(before: readonly ScriptSlide[], after: readonly ScriptSlide[]): ScriptSlide[] {
   const old = new Map(before.map((slide) => [slide.visual?.trim(), slide.visualAsked]))
-  return after.map(({ label, title, body, visual }) => ({
-    label, title, body,
-    ...(visual && { visual }),
-    ...(visual && (!old.has(visual.trim()) || old.get(visual.trim())) && { visualAsked: true as const }),
-  }))
+  const from = new Map<number, number>()
+  const pair = (same: (a: ScriptSlide, b: ScriptSlide, at: number, place: number) => boolean) => after.forEach((slide, index) => {
+    if (from.has(index)) return
+    const taken = new Set(from.values())
+    const place = before.findIndex((other, at) => !taken.has(at) && same(slide, other, index, at))
+    if (place >= 0) from.set(index, place)
+  })
+  pair((a, b) => slideText(a) === slideText(b))
+  pair((a, b) => !!a.visual?.trim() && a.visual.trim() === b.visual?.trim())
+  pair((a, b) => !!a.title.trim() && a.title.trim() === b.title.trim())
+  if (before.length === after.length) pair((_, __, index, at) => index === at)
+  return after.map(({ label, title, body, visual }, index) => {
+    const photos = before[from.get(index) ?? -1]?.photos
+    return {
+      label, title, body,
+      ...(visual && { visual }),
+      ...(visual && (!old.has(visual.trim()) || old.get(visual.trim())) && { visualAsked: true as const }),
+      ...(photos && { photos }),
+    }
+  })
 }

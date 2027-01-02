@@ -3,7 +3,7 @@ import type { BrandContext, SlideRole } from './brand-options'
 import { CAPTION_MAX_LENGTH } from './caption'
 import type { ChatMessage } from './nine-router'
 import { BULLET, type ScriptSlide } from './script-check'
-import { assignPhotos, listPhotos, readPhotoIds, type PhotoGroup } from './slide-photos'
+import { assignScriptPhotos, listPhotos, readPhotoIds, type PhotoChanges, type PhotoGroup } from './slide-photos'
 import {
   alignNumbering, applyCase, checkContext, composeSlots, countIssue, coverRepeats, fitSlot, slotCase, slotIssues, slotSpecs, textIssues, unifyCountTerm,
   type CheckContext, type FilledSlot, type Imagery, type ImageryKind, type SlotKey, type SlotSpec, type TemplateSystem,
@@ -25,7 +25,7 @@ export interface WriterInput {
   /** The owner's approved script, as notes for the outline. */
   note: string | null
   /** That script: its titles and bodies stand on the slides word for word. */
-  script?: Pick<ScriptSlide, 'title' | 'body'>[] | null
+  script?: Pick<ScriptSlide, 'title' | 'body' | 'photos'>[] | null
   language: ContentLanguage
   system: TemplateSystem
   products: (PhotoGroup & { description: string })[]
@@ -37,6 +37,8 @@ export interface WrittenSlide {
   productGroupIds: string[]
   /** The owner's photos the slide shows (slide-photos.ts). */
   photoIds: string[]
+  /** What the AI changes in a photo the owner let it redraw. */
+  photoChanges?: PhotoChanges
 }
 
 export interface WrittenCarousel {
@@ -490,7 +492,7 @@ export async function writeTemplateCarousel(input: WriterInput, ask: Ask): Promi
     productGroupIds: [],
     photoIds: readPhotoIds(written![index].foto, input.products),
   }))
-  const slides = assignPhotos(planned, input.products, input.topic, (_, index) => texts[index].slots.map((slot) => slot.text).join(' '))
+  const slides = assignScriptPhotos(planned, input.script ?? null, input.products, input.topic, (_, index) => texts[index].slots.map((slot) => slot.text).join(' '))
 
   // 4. Caption, from the outline and the final texts.
   const finalText = JSON.stringify(settled.map((slots, index) => ({ no: index + 1, ...Object.fromEntries(slots.map((slot) => [slot.key, slot.text])) })))

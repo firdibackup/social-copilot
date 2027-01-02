@@ -22,7 +22,7 @@ import {
   type PostThreads,
   type PostThreadsRow,
 } from './post-threads'
-import { composeScene } from './slide-photos'
+import { ATTACHED_PHOTO, composeScene } from './slide-photos'
 import { db, unwrap } from './supabase'
 
 const POST_FIELDS =
@@ -433,10 +433,10 @@ export async function createContentPost(
     p_title: plan.title,
     p_caption: plan.caption,
     p_slides: plan.slides.map((slide, index) => {
-      const attached = attachmentPath !== null && slide.attachment !== ''
+      const attached = attachmentPath !== null && (slide.attachment !== '' || slide.photoIds.includes(ATTACHED_PHOTO))
       return {
         headline: slide.headline,
-        scene: composeScene(slide.scene, slide.photoIds),
+        scene: composeScene(slide.scene, slide.photoIds, slide.photoChanges),
         format: request.format,
         role: references[index]?.role ?? null,
         reference_image_id: references[index]?.referenceImageId ?? null,

@@ -3,6 +3,7 @@ import { cache } from 'react'
 import { getPlan, textModel, trialLimits } from './app-settings'
 import { creditsUsed, getCurrentPeriod, type Period } from './billing'
 import { TRIAL_COUNTED, TRIAL_TASKS, trialLimitMessage, type TrialStatus } from './billing-options'
+import { PICTURE_UNREADABLE } from './attachment-options'
 import { getBillingCatalog } from './billing-catalog'
 import { getAccountBrandContext, getBrandContext } from './brand'
 import { lengthOf, truncate, type BrandContext } from './brand-options'
@@ -47,6 +48,11 @@ export class AiOutputError extends Error {
   constructor(readonly snippet: string) {
     super(`Jawaban AI tidak bisa dibaca: ${snippet}`)
   }
+}
+
+/** The model says it can't read the picture a task depends on: nothing is made up in its place, and nothing is charged. */
+export class PictureUnreadable extends Error {
+  override name = 'PictureUnreadable'
 }
 
 export function snippetOf(content: string): string {
@@ -315,6 +321,7 @@ function routerErrorMessage(status: number): string {
 export function aiErrorMessage(error: unknown): string {
   if (error instanceof AiLimitError) return error.message
   if (error instanceof AiOutputError) return 'Jawaban AI tidak bisa dibaca. Coba lagi.'
+  if (error instanceof PictureUnreadable) return PICTURE_UNREADABLE
   if (error instanceof RouterApiError) return routerErrorMessage(error.status)
   return 'Ada gangguan di server kami. Coba lagi beberapa menit lagi.'
 }

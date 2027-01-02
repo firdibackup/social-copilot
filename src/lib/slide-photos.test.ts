@@ -1,5 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { assignPhotos, composeScene, listPhotos, parseScene, photoCodes, photoForScene, photoScore, readPhotoIds } from './slide-photos'
+import {
+  ATTACHED_PHOTO, assignPhotos, carryOwnerPhotos, composeScene, listPhotos, matchScriptPhotos, parseScene, photoCodes, photoForScene, photoScore, placeAttachedPhoto,
+  readPhotoIds, readScriptPhotos, slidePhotoPlan, usablePhotos, type ScriptPhotos,
+} from './slide-photos'
 
 const id = (number: number) => `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`
 const photo = (number: number, ...tags: string[]) => ({ id: id(number), tags })
@@ -75,5 +78,64 @@ describe('assignPhotos', () => {
   })
   it('does nothing without photos', () => {
     expect(assign([slide('A house')], 'Rumah', [])).toEqual([[]])
+  })
+})
+
+describe("the photos on a script's slides", () => {
+  const text = (title: string, visual = '', photos?: ScriptPhotos) => ({ title, body: '', visual, ...(photos && { photos }) })
+  const auto = (...ids: string[]): ScriptPhotos => ({ by: 'auto', list: ids.map((one) => ({ id: one, use: 'original' })) })
+  const picked = (...ids: string[]): ScriptPhotos => ({ ...auto(...ids), by: 'owner' })
+  const ids = (slides: { photos?: ScriptPhotos }[]) => slides.map((one) => one.photos?.list.map((photo) => photo.id) ?? null)
+
+  it('are chosen by what each slide shows, without one where nothing fits', () => {
+    const slides = matchScriptPhotos([text('Kamar anak luas', 'Kamar anak dengan loft'), text('Hitung cicilan', 'Kalkulator di meja')], groups, 'Rumah Villa', { written: true })
+    expect(ids(slides)).toEqual([[id(3)], []])
+    expect(slides[0].photos?.by).toBe('auto')
+  })
+
+  it("stay with the owner's pick, also an emptied slide and a rewritten text", () => {
+    const slides = [text('Kamar mandi', 'Wastafel', picked(id(1))), text('Kamar anak', 'Loft', picked())]
+    expect(matchScriptPhotos(slides, groups, 'Rumah Villa', { changed: () => true })).toEqual(slides)
+    expect(matchScriptPhotos(slides, groups, 'Rumah Villa', { written: true })).toEqual(slides)
+  })
+
+  it('follow a changed slide and leave the others alone', () => {
+    const slides = [text('Kamar mandi', 'Kamar mandi dengan wastafel', auto(id(3))), text('Kamar mandi', 'Kamar mandi', auto(id(5)))]
+    expect(ids(matchScriptPhotos(slides, [villa], 'Rumah Villa', { changed: (index) => index === 0 }))).toEqual([[id(4)], [id(5)]])
+  })
+
+  it("keep the owner's picks when the script is written anew with fewer or other slides", () => {
+    const before = [text('Pembuka', '', picked(id(1))), text('Tengah'), text('Ajakan', '', picked(id(2)))]
+    expect(ids(carryOwnerPhotos(before, [text('Pembuka baru'), text('Ajakan')]))).toEqual([[id(1)], [id(2)]])
+  })
+
+  it("are open again when an automatic one was deleted; the owner's pick is never traded for another", () => {
+    const own = text('Rumah', '', picked(id(1), id(77)))
+    const slides = usablePhotos([own, text('Rumah', '', auto(id(77))), text('Rumah', '', auto(id(77), id(2)))], groups)
+    expect(slides[0]).toEqual(own)
+    expect(slides[1].photos).toBeUndefined()
+    expect(slides[2].photos).toEqual(auto(id(2)))
+    // Posts without a product keep only what the owner picked.
+    expect(usablePhotos([own, text('Rumah', '', auto(id(1)))], []).map((one) => one.photos)).toEqual([own.photos, undefined])
+  })
+
+  it('give an attached picture to the first slide the owner left open, once', () => {
+    const slides = placeAttachedPhoto([text('Pembuka', '', picked(id(1))), text('Isi', '', auto(id(2))), text('Ajakan')])
+    expect(ids(slides)).toEqual([[id(1)], [ATTACHED_PHOTO], null])
+    expect(placeAttachedPhoto(slides)).toBe(slides)
+  })
+
+  it('carry how a photo is used to the image, with the note for the AI', () => {
+    const plan = slidePhotoPlan({ by: 'owner', list: [{ id: id(1), use: 'original' }, { id: id(2), use: 'ai', note: 'Dari sudut samping' }] })
+    expect(plan).toEqual({ photoIds: [id(1), id(2)], photoChanges: { [id(2)]: 'Dari sudut samping' } })
+    expect(parseScene(composeScene('Halaman depan', plan.photoIds, plan.photoChanges))).toEqual({ scene: 'Halaman depan', ...plan })
+  })
+
+  it('are read from storage in their own shape only', () => {
+    const list = [{ id: id(1), use: 'ai', note: 'Malam', secret: 1 }, { id: 'x', use: 'original' }, { id: id(2), use: 'lain' }]
+    expect(readScriptPhotos({ by: 'owner', list })?.list[0]).toEqual({ id: id(1), use: 'ai', note: 'Malam' })
+    expect(readScriptPhotos({ by: 'owner', list })?.list.map((one) => one.id)).not.toContain('x')
+    expect(readScriptPhotos(undefined)).toBeUndefined()
+    expect(readScriptPhotos({ by: 'robot', list })).toBeUndefined()
   })
 })

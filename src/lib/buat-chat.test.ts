@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 
 vi.mock('server-only', () => ({}))
+import { readPicture } from './attachments'
 import { buildCarouselChatMessages, buildPostChatMessages, readCarouselAnswer, readPostAnswer, unsureWords } from './buat-chat'
 import { changedSlides, changeUndone, markAsked, readChatTurns, sameSlides, swapSlides } from './buat-chat-options'
 
@@ -53,12 +54,55 @@ describe('what Mimo is told', () => {
   })
 
   it('names the open slide of a finished post, and no slide of a video', () => {
-    const post = { brand: '', caption: 'Halo', slides: ['Kopi', ''], open: 2, hasImage: false, captionOnly: false }
+    const post = { brand: '', caption: 'Halo', slides: ['Kopi', ''], open: 2, captionOnly: false }
     expect(buildPostChatMessages(post, [], 'ubah', 'id')[1].content).toContain('SLIDE YANG DIBUKA: 2')
     expect(buildPostChatMessages({ ...post, captionOnly: true }, [], 'ubah', 'id')[1].content).not.toContain('SLIDE YANG DIBUKA')
     const unfinished = buildPostChatMessages({ ...post, slides: [] }, [], 'ubah', 'id')[1].content
     expect(unfinished).toContain('jangan tulis UBAH SLIDE')
     expect(unfinished).not.toContain('SLIDE YANG DIBUKA')
+  })
+})
+
+describe('a picture the owner attached', () => {
+  const picture = 'data:image/jpeg;base64,/9j/'
+  const pictures = (content: unknown) => (Array.isArray(content) ? content.filter((part) => part.type === 'image_url').map((part) => part.image_url.url) : [])
+
+  it('goes to Mimo itself with the newest message, in the script and in a finished post', () => {
+    const turns = [{ from: 'owner' as const, text: 'halo' }, { from: 'mimo' as const, text: 'Hai.' }]
+    const script = buildCarouselChatMessages({ idea: '', brief: '', story: null, brand: '', slides: SLIDES, picture }, turns, 'nomor mejanya berapa?', 'id')
+    const post = buildPostChatMessages({ brand: '', caption: 'Halo', slides: ['Kopi'], open: 1, picture, captionOnly: false }, turns, 'nomor mejanya berapa?', 'id')
+    for (const messages of [script, post]) {
+      expect(messages.map((one) => pictures(one.content))).toEqual([[], [], [], [picture]])
+      expect(JSON.stringify(messages[3].content)).toContain('nomor mejanya berapa?')
+    }
+  })
+
+  it('is an error when it cannot be opened, never silently nothing', async () => {
+    await expect(readPicture('data:image/jpeg;base64,cnVzYWs=')).resolves.toHaveProperty('error')
+  })
+})
+
+describe('the photos of a slide', () => {
+  const photos = (by: 'owner' | 'auto', ...ids: number[]) => ({ by, list: ids.map((id) => ({ id: `00000000-0000-4000-8000-00000000000${id}`, use: 'original' as const })) })
+  const mine = { ...SLIDES[0], photos: photos('owner', 1) }
+  const found = { ...SLIDES[1], photos: photos('auto', 2) }
+
+  it("stay through Mimo's change of the words, and travel with a moved slide", () => {
+    expect(markAsked([mine, found], [{ ...SLIDES[0], title: 'Terlalu pahit?' }, SLIDES[1]]).map((slide) => slide.photos)).toEqual([mine.photos, found.photos])
+    expect(markAsked([mine, found], [SLIDES[1], SLIDES[0]]).map((slide) => slide.photos)).toEqual([found.photos, mine.photos])
+  })
+
+  it('are none on a slide Mimo added, and the others keep theirs when one is taken out', () => {
+    const added = { label: 'Ajakan', title: 'Simpan', body: '' }
+    expect(markAsked([mine, found], [SLIDES[0], added, SLIDES[1]]).map((slide) => slide.photos)).toEqual([mine.photos, undefined, found.photos])
+    expect(markAsked([mine, found], [SLIDES[1]]).map((slide) => slide.photos)).toEqual([found.photos])
+  })
+
+  it("come back with an undo, but never over what the owner picked in the meantime", () => {
+    const after = { ...found, visual: 'Kucing', photos: photos('auto', 3) }
+    expect(swapSlides([mine, after], [mine, after], [mine, found])[1].photos).toEqual(found.photos)
+    const since = { ...after, photos: photos('owner', 4) }
+    expect(swapSlides([mine, since], [mine, after], [mine, found])[1].photos).toEqual(since.photos)
   })
 })
 

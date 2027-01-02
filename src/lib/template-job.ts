@@ -2,8 +2,8 @@ import 'server-only'
 import sharp from 'sharp'
 import { templateSet } from '@/content/templates'
 import { aiErrorMessage, loadAccountBrandContext, runLogged } from './ai'
-import { createAsset, listSlotPhotos, loadAssetBytes } from './assets'
-import { loadAttachment, removeAttachment } from './attachments'
+import { createAsset, listSlotPhotos, loadAssetBytes, loadAssetsByIds } from './assets'
+import { loadAttachment, removeUnusedAttachment } from './attachments'
 import { aiTemplateCost } from './billing-options'
 import { getBillingCatalog } from './billing-catalog'
 import { getBrandKit } from './brand'
@@ -17,6 +17,7 @@ import { opinionIndex, writeBoostScript } from './boost-script'
 import { planVisuals } from './boost-visual'
 import { getConnectedAccountId, getConnection } from './connection'
 import { loadScriptSources, writeScript } from './content-ai'
+import { loadIdeaPicture } from './content-generation'
 import { failContentJob, type ContentJob } from './content-jobs'
 import { walkNodes, type DesignDoc, type DesignPage } from './design-doc'
 import { describeError } from './errors'
@@ -27,11 +28,12 @@ import { recordPostOrigin, postSource, type PostOrigin } from './post-origins'
 import { ContentError, savePost } from './posts'
 import { clip, type ScriptSlide } from './script-options'
 import { deleteUnused, finishAutoLayers } from './slide-layers'
+import { ATTACHED_PHOTO } from './slide-photos'
 import { db, unwrap } from './supabase'
 import { applyBrandColors, brandTint } from './template-brand'
 import { applyTemplateFill, approvedText, creditSource, dropEmptyBoxes, englishFixedWords, ownHandles, plainPages, planTemplateFill, type FillOwner } from './template-fill'
 import { fillTemplateText, TEMPLATE_CAPTION_MAX } from './template-fill-ai'
-import { photoSlotIds, pickSlotPhotos, placePagePhotos } from './template-photos'
+import { photoSlotIds, pickSlotPhotos, placePagePhotos, settledSlotPhotos } from './template-photos'
 import { AUTO_SLIDES, newsSource } from './template-pick'
 import { boostIllustrationPrompt, parseTemplateRequest, slotPhotoPrompt, slotShape, type SlotShape } from './template-job-options'
 import { renderTemplatePages, type RenderedSlide } from './template-render'
@@ -50,6 +52,13 @@ async function drawPicture(job: ContentJob, input: { prompt: string; size: strin
 }
 
 /** The image the owner attached in Buat, as a layer picture of this post. */
+/** Which of `ids` still are the account's photos: most are in the library already read, an older one is looked up. */
+async function usableAssets(userId: string, ids: string[], library: readonly { id: string }[]): Promise<Set<string>> {
+  const known = new Set(library.map(photo => photo.id))
+  const missing = ids.filter(id => id !== ATTACHED_PHOTO && !known.has(id))
+  return new Set([...known, ...(await loadAssetsByIds(userId, missing)).map(asset => asset.id)])
+}
+
 async function storeAttached(job: ContentJob, dataUrl: string, locale: 'id' | 'en'): Promise<string> {
   const bytes = Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64')
   const { width, height } = await sharp(bytes).metadata()
@@ -156,7 +165,7 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
     } else if (!script) {
       await watch.check()
       script = await writeScript(job.user_id, idea, saveScript, job.payload.brief || brief, brand, watch.signal, job.payload.density, language,
-        await loadScriptSources(job.user_id, job.account_id), '', AUTO_SLIDES)
+        { ...await loadScriptSources(job.user_id, job.account_id), attached: await loadIdeaPicture(job.user_id, idea) }, '', AUTO_SLIDES)
     }
     await watch.check()
 
@@ -165,11 +174,21 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
     const plan = planTemplateFill(set.doc, script.length, owner, script, ownScript ? plainPages(set.doc, set.fit) : set.fit, set.spare?.length ?? 0)
     const scriptText = `${idea.title}\n${script.map(slide => `${slide.title}\n${slide.body}`).join('\n')}`
     // Boost's pictures show the story: an Aset photo that merely shares a word with it would change what it is about.
-    const own: ReturnType<typeof pickSlotPhotos> = boostSource ? plan.pages.map(() => ({}))
-      : pickSlotPhotos(applyTemplateFill(set.doc, plan, {}), library, scriptText, script.map(slide => slide.visualAsked ? slide.visual : undefined))
-    // The owner's attached image is the cover's photo, before any of Aset, the news or AI.
-    const attachedIds = attached ? photoSlotIds(set.doc, plan.pages[0]) : []
-    const ownCover = attachedIds.length > 0
+    const settled = settledSlotPhotos(script, plan.pages.map(page => photoSlotIds(set.doc, page)))
+    const usable = await usableAssets(job.user_id, settled.flatMap(page => page ? Object.values(page) : []), library)
+    const free = library.filter(photo => !settled.some(page => page && Object.values(page).includes(photo.id)))
+    const matched = boostSource ? plan.pages.map(() => ({}))
+      : pickSlotPhotos(applyTemplateFill(set.doc, plan, {}), free, scriptText, script.map(slide => slide.visualAsked ? slide.visual : undefined))
+    // The photos settled on the slides win over what the template would pick; a deleted one leaves its slot open.
+    const own: ReturnType<typeof pickSlotPhotos> = matched.map((found, page) =>
+      settled[page] ? Object.fromEntries(Object.entries(settled[page]).filter(([, id]) => usable.has(id))) : found)
+    // The owner's attached image is the photo of the slide it was settled on, else of the cover, before any of Aset, the
+    // news or AI; one that was only to be read, or that shows a design, is not a photo of this post.
+    const spots = settled.flatMap((page, index) => Object.entries(page ?? {}).flatMap(([id, photo]) => photo === ATTACHED_PHOTO ? [{ page: index, id }] : []))
+    const shown = attached && job.payload.attachmentRole !== 'read' && job.payload.attachmentRole !== 'design'
+    const attachedSpots = !shown ? [] : spots.length > 0 ? spots : photoSlotIds(set.doc, plan.pages[0]).map(id => ({ page: 0, id }))
+    const attachedHere = (page: number, id: string) => attachedSpots.some(spot => spot.page === page && spot.id === id)
+    const ownCover = attachedSpots.some(spot => spot.page === 0) || Object.keys(settled[0] ?? {}).some(id => own[0]?.[id])
     const source = newsSource(brief)
     // Only a slide labelled as opinion is one: a sensitive story has none.
     const opinion = boostSource ? opinionIndex(script, false) : -1
@@ -198,7 +217,7 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
     // slides, and any news slide whose picture the owner described, take an illustration instead.
     const wanted = request.aiPhotos
       ? plan.pages.flatMap((_, page) => source && !boostSource && !script![page]?.visualAsked ? []
-        : photoSlotIds(set.doc, plan.pages[page]).filter(id => !(page === 0 && ownCover) && !own[page]?.[id]).map(id => ({ page, id })))
+        : photoSlotIds(set.doc, plan.pages[page]).filter(id => !attachedHere(page, id) && !own[page]?.[id]).map(id => ({ page, id })))
       : []
     // With AI photos the post costs half a Desain AI post of its length; the script written above is part of that.
     // A script written here has at most AUTO_SLIDES.max slides, the top of the price Buat showed.
@@ -231,9 +250,9 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
     }
     await watch.check()
 
-    if (attached && ownCover) {
+    if (attached && attachedSpots.length > 0) {
       const assetId = await storeAttached(job, attached, locale)
-      own[0] = Object.fromEntries(attachedIds.map(id => [id, assetId]))
+      for (const { page, id } of attachedSpots) own[page] = { ...own[page], [id]: assetId }
     }
     const drawn = new Set<string>()
     let cover: BoostCover | null = null
@@ -304,7 +323,7 @@ export async function processTemplateJob(job: ContentJob): Promise<void> {
         ...(made?.pages.length ? { coverPhotos: made.pages } : {}) } } })
       .eq('post_id', job.post_id).eq('lease', job.lease).eq('status', 'running'))
     if (job.payload.attachmentPath) {
-      await removeAttachment(job.payload.attachmentPath).catch(error => console.error('[template] lampiran gagal dibersihkan:', describeError(error)))
+      await removeUnusedAttachment(job.user_id, job.payload.attachmentPath).catch(error => console.error('[template] lampiran gagal dibersihkan:', describeError(error)))
     }
     const placed = own.reduce((count, page) => count + Object.keys(page ?? {}).length, 0)
     const hasCover = Object.keys(own[0] ?? {}).length > 0

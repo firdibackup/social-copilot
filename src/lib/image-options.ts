@@ -60,6 +60,10 @@ export interface ImageInput extends Slide {
   productGroupIds: string[]
   /** The very photos of those groups it shows, when the writer picked them (slide-photos.ts). */
   photoIds?: string[]
+  /** What the AI changes in some of those photos, by id, because the owner asked for it; the others stay as they are. */
+  photoChanges?: Record<string, string>
+  /** The owner's attachment among those photos (ATTACHED_PHOTO), as a stored file. */
+  attachedPhoto?: string | null
   includeLogo: boolean
   /**
    * Another slide as a data URL, so the carousel keeps one look; sent only when the slide has no reference or example

@@ -1,12 +1,21 @@
 import { describe, expect, it } from 'vitest'
 import type { DesignDoc } from './design-doc'
 import { templateSet } from '@/content/templates'
-import { coverTakesPhoto, pickSlotPhotos } from './template-photos'
+import { coverTakesPhoto, pickSlotPhotos, settledSlotPhotos } from './template-photos'
 
 const text = (id: string, words: string) => ({ id, type: 'text', content: [{ runs: [{ text: words }] }] })
 const slot = (id: string, kind = 'rect') => ({ id, type: 'shape', kind, data: { carousely: { role: 'photo' } } })
 // Only what the pick reads: pages, their nodes, text runs and photo roles.
 const doc = (...pages: unknown[][]) => ({ pages: pages.map((children) => ({ children })) }) as unknown as DesignDoc
+
+describe('settledSlotPhotos', () => {
+  const photos = (by: 'owner' | 'auto', ...ids: string[]) => ({ photos: { by, list: ids.map((id) => ({ id, use: 'original' as const })) } })
+
+  it("puts a slide's own photos in its page's places, and leaves a page without a choice open", () => {
+    const script = [photos('owner', 'a', 'b'), photos('auto', 'c'), photos('auto'), photos('owner'), {}]
+    expect(settledSlotPhotos(script, [['s1'], ['s2', 's3'], ['s4'], ['s5'], ['s6']])).toEqual([{ s1: 'a' }, { s2: 'c' }, null, {}, null])
+  })
+})
 
 describe('pickSlotPhotos', () => {
   const photos = [

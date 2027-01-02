@@ -1,6 +1,7 @@
 import { intlLocale, type Locale } from '@/i18n/locale-config'
 import { lengthOf } from './content-basics'
 import { headlineLimit } from './image-options'
+import type { ScriptPhotos } from './slide-photos'
 
 /** A body line that is a point: its "- " or "• " marker, then its text. */
 export const BULLET = /^(\s*[-•]\s)(.*)$/
@@ -20,6 +21,8 @@ export interface ScriptSlide {
   visual?: string
   /** The owner wrote that picture, by hand or through Mimo: it goes before their own photos and the news photo, where the AI's suggestion does not. */
   visualAsked?: true
+  /** The photos the slide will show, and whether the owner chose them (slide-photos.ts); absent: not matched yet. */
+  photos?: ScriptPhotos
 }
 
 /** Everything the slide's image shows: the heading, then the body. */

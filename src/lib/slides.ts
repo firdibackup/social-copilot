@@ -1,7 +1,7 @@
 import 'server-only'
 import type { SlideRole } from './brand-options'
 import { isImageFormat, type ImageFormat } from './image-options'
-import { parseScene } from './slide-photos'
+import { parseScene, type PhotoChanges } from './slide-photos'
 import { db, unwrap } from './supabase'
 
 export type SlideStatus = 'pending' | 'generating' | 'ready' | 'failed' | 'cancelled'
@@ -24,6 +24,8 @@ export interface SlideRecord {
   productGroupIds: string[]
   /** The owner's photos it shows (the first line of its stored scene, slide-photos.ts). */
   photoIds: string[]
+  /** What the AI changes in them, by photo id; the others are shown as they are. */
+  photoChanges?: PhotoChanges
   includeLogo: boolean
   /** The owner's image this slide uses and what it does with it; null when it uses none. */
   attachmentPath: string | null

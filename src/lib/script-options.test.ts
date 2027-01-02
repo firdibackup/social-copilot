@@ -18,6 +18,19 @@ describe('cleanScriptSlide', () => {
   })
 })
 
+describe("a slide's photos", () => {
+  const photos = { by: 'owner', list: [{ id: '00000000-0000-4000-8000-000000000001', use: 'ai', note: 'Dari sudut samping' }, { id: '00000000-0000-4000-8000-000000000002', use: 'original' }] }
+
+  it('come back from a saved draft as they were, an emptied choice included', () => {
+    const script = [{ ...SLIDE, photos }, { ...SLIDE, photos: { by: 'owner', list: [] } }, SLIDE]
+    expect(parseScript(JSON.parse(JSON.stringify(script)))).toEqual({ script })
+  })
+
+  it('never stop an old or odd draft from opening', () => {
+    expect(parseScript([{ ...SLIDE, photos: 'foto' }, { ...SLIDE, photos: { by: 'robot' } }])).toEqual({ script: [SLIDE, SLIDE] })
+  })
+})
+
 describe('parseScript', () => {
   it('accepts a script, trimmed, with CRLF as LF', () => {
     expect(parseScript([{ ...SLIDE, body: ' a\r\nb ' }])).toEqual({ script: [{ ...SLIDE, body: 'a\nb' }] })

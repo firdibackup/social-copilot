@@ -1,5 +1,6 @@
 import 'server-only'
 import type { ContentLanguage, Locale } from './ai-language'
+import type { AttachmentRole } from './attachment-options'
 import { getContentLanguage } from './brand'
 import type { ContentRequest } from './content-options'
 import type { TextDensity } from './density-options'
@@ -25,6 +26,8 @@ export interface ContentJob {
     request?: ContentRequest & { language?: ContentLanguage }
     script?: ScriptSlide[] | null
     attachmentPath?: string | null
+    /** What the attachment is for. Null while nobody chose: the planner decides from the picture. */
+    attachmentRole?: AttachmentRole | null
     /** A script's direction from Mimo's approved bulk plan. */
     brief?: string
     /** An existing script to fit into this many slides, as the owner's text: the slide count picked in the composer. */
