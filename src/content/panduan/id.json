@@ -408,7 +408,7 @@
     "collection": "acuan",
     "order": 3,
     "title": "Memilih Acuan di halaman Buat",
-    "summary": "Kamu memilih Acuan (sebaiknya satu dulu) dan cara memakainya sebelum membuat konten.",
+    "summary": "Kamu memilih satu contoh desain untuk ditiru, lalu semua slide mengikutinya.",
     "minutes": 4,
     "before": [
       "Sudah tahu apa itu Acuan (lihat artikel sebelumnya)"
@@ -416,43 +416,31 @@
     "steps": [
       {
         "title": "Buka halaman Buat",
-        "body": "Klik **Buat carousel** di menu kiri, klik **Lihat semua** di kartu **Pilih desain**, lalu ketuk **Ikuti contoh brand-mu**. Panel **Acuan desain** muncul di sana.",
-        "image": "pilih-acuan-di-buat/1.png",
-        "alt": "Panel Acuan desain di halaman Buat ditandai"
+        "body": "Klik **Buat carousel** di menu kiri. Di kartu **Pilih desain**, buka tab **Desain AI**."
       },
       {
-        "title": "Lihat acuan awalnya",
-        "body": "Pertama kali dibuka, panel berisi kartu **Instagram-mu** yang menampilkan desain carousel dari akun Instagram yang terhubung, dan paket yang kamu pilih saat daftar. Kalau keduanya belum ada, dipakai paket sesuai gaya brand.",
-        "image": "pilih-acuan-di-buat/2.png",
-        "alt": "Daftar acuan awal"
+        "title": "Ikuti desain Instagram",
+        "body": "Di bagian **Ikuti desain Instagram**, ketuk satu post carousel-mu. Yang dipakai persis post yang kamu ketuk, dan namanya tertulis di bawah daftar. Ketuk lagi untuk melepasnya. Semua post ada di **Semua post**."
       },
       {
-        "title": "Pilih Acuan, sebaiknya satu dulu",
-        "body": "Ketuk kartu acuan untuk **Pakai**, ketuk lagi untuk melepasnya. Kartu yang dilepas tetap tampil, jadi bisa dipakai lagi kapan saja. Sarannya **pilih 1** dulu. Belum punya? Ambil dari **Galeri template Carousely** (langkah 5). Tulisan **dipilih** menunjukkan jumlahnya. Tiap post tetap memakai **1 acuan utuh**.",
-        "image": "pilih-acuan-di-buat/3.png",
-        "alt": "Acuan yang dicentang dan hitungan dipilih ditandai"
+        "title": "Tiru akun lain atau gambar sendiri",
+        "body": "Belum punya carousel di Instagram? Ketuk **Akun lain** lalu tulis nama akunnya, atau **Unggah contoh** untuk memakai gambarmu. Contoh baru langsung terpilih."
       },
       {
-        "title": "Pilih Cara memakai (kalau lebih dari satu)",
-        "body": "Kalau kamu memilih lebih dari satu Acuan, atur di **Cara memakai**: **Acak tiap post** (tiap post memilih acak dari Acuan yang dicentang), **Bergiliran** (Acuan dipakai bergantian), atau **Satu saja** (hanya satu Acuan yang dipakai).",
-        "image": "pilih-acuan-di-buat/4.png",
-        "alt": "Tiga pilihan Cara memakai ditandai"
+        "title": "Atau pakai contoh dari Carousely",
+        "body": "Di bagian **Atau tiru contoh dari Carousely**, ketuk satu contoh. Klik **Cari dan lihat semua** untuk mencari dengan kata, misalnya kopi, properti, atau promo."
       },
       {
-        "title": "Cari template Carousely",
-        "body": "Klik **Galeri template Carousely** untuk membuka banyak paket lengkap (cover, isi, dan CTA) dalam 8 gaya. Ini pilihan paling mudah buat pemula. Ketik kata di **Cari template**, misalnya kopi, properti, skincare, atau promo, lalu pilih paket dan klik **Pakai paket**.",
-        "image": "pilih-acuan-di-buat/5.png",
-        "alt": "Galeri template dengan kolom Cari template dan chip gaya"
+        "title": "Atau pilih gaya saja",
+        "body": "Kalau tidak mau meniru contoh tertentu, pilih satu gaya. **Otomatis** membiarkan AI yang memilih."
       },
       {
-        "title": "Tambah acuanmu sendiri",
-        "body": "Klik **Unggah, grid, atau akun lain** untuk mengunggah gambar, memakai grid, atau mengambil dari akun Instagram lain. Desain dari Instagram-mu sudah ada di kartu **Instagram-mu**.",
-        "image": "pilih-acuan-di-buat/6.png",
-        "alt": "Tombol Tambah acuan ditandai"
+        "title": "Atur warna, ukuran, dan logo",
+        "body": "Klik **Warna, ukuran gambar & logo** di bawahnya. Setelah isi slide jadi, baris **Desain untuk semua slide** di atas Slide 1 selalu menyebut desain yang dipakai. Klik **Ganti** untuk mengubahnya."
       }
     ],
     "tips": [
-      "Pilihanmu tersimpan per akun di browser ini.",
+      "Pilihan terakhirmu yang dipakai: memilih gaya menggantikan contoh yang dipilih sebelumnya, begitu juga sebaliknya.",
       "Kalau pencarian tidak menemukan apa pun, coba **Cari di semua gaya**."
     ],
     "related": [
@@ -503,7 +491,7 @@
       },
       {
         "title": "Pilih desain",
-        "body": "Di kartu **Pilih desain**, ketuk salah satu **template** (hemat kuota, cocok untuk mulai) atau **Desain AI** (tiap slide digambar dari nol). Di HP, setelah isi slide jadi, pilihannya ada di tombol **Desain** di bawah. Klik **Lihat semua** untuk template lainnya dan warnanya. Template bisa disaring menurut **jenis**: Berita, Tips, Promo & produk, Angka & data, Kutipan, atau Cerita. Bingung? Ketuk **Template otomatis**; kalau jenisnya sudah kamu pilih, AI memilih dari jenis itu saja. Untuk Desain AI, kamu bisa menentukan acuannya, lihat artikel *Memilih Acuan di halaman Buat*.",
+        "body": "Di kartu **Pilih desain**, ketuk salah satu **template** (hemat kuota, cocok untuk mulai) atau **Desain AI** (tiap slide digambar dari nol). Di HP, setelah isi slide jadi, pilihannya ada di tombol **Desain** di bawah. Klik **Lihat semua** di tab Template untuk pilihan lainnya dan warnanya. Template bisa disaring menurut **jenis**: Berita, Tips, Promo & produk, Angka & data, Kutipan, atau Cerita. Bingung? Ketuk **Template otomatis**; kalau jenisnya sudah kamu pilih, AI memilih dari jenis itu saja. Untuk Desain AI, kamu bisa menentukan acuannya, lihat artikel *Memilih Acuan di halaman Buat*.",
         "image": "cari-ide-dan-skrip/5.png",
         "alt": "Panel Acuan desain ditandai"
       },

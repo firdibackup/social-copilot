@@ -1,11 +1,12 @@
 'use server'
 
 import { getLocale } from 'next-intl/server'
+import type { Locale } from '@/i18n/locale-config'
 
 import { getTranslations } from 'next-intl/server'
 
 import { refresh } from 'next/cache'
-import { aiErrorMessage, AiLimitError, loadBrandContext, trialCredits, TrialLimitError } from '@/lib/ai'
+import { aiErrorMessage, AiLimitError, loadBrandContext, trialCredits, TrialLimitError, trialScripts } from '@/lib/ai'
 import { trialLimits } from '@/lib/app-settings'
 import { getContentLanguage } from '@/lib/brand'
 import { readAttachment, readPicture, removeAttachment, removeUnusedAttachment, saveAttachment } from '@/lib/attachments'
@@ -13,7 +14,7 @@ import { readAttachmentRole } from '@/lib/attachment-options'
 import { listProductGroups } from '@/lib/assets'
 import { requireAccount } from '@/lib/auth'
 import { lengthOf } from '@/lib/brand-options'
-import { trialLimitMessage } from '@/lib/billing-options'
+import { SCRIPTS_PER_CONTENT, trialLimitMessage } from '@/lib/billing-options'
 import { CAPTION_MAX_LENGTH } from '@/lib/caption'
 import { isProvisionalAccount } from '@/lib/connection'
 import { truncate } from '@/lib/content-basics'
@@ -334,6 +335,8 @@ export async function generateScriptAction(ideaId: unknown, density: unknown = n
   try {
     density ??= await getDensityDefault(userId, accountId)
     if (!isTextDensity(density)) return { error: t('message15') }
+    const refused = await scriptRefused(userId, locale)
+    if (refused) return { error: refused }
     const postId = await enqueueContentJob(userId, accountId, ideaId, ideaId, 'script', { density }, locale)
     if (rewrite) {
       unwrap(await db().from('content_jobs').update({ status: 'pending', payload: { density, language: await getContentLanguage(userId, accountId, locale), ...(fit && { resize: fit }) }, attempts: 0, error: null })
@@ -345,6 +348,14 @@ export async function generateScriptAction(ideaId: unknown, density: unknown = n
     console.error('[buat] skrip gagal dibuat:', describeError(error))
     return { error: aiErrorMessage(error) }
   }
+}
+
+/** Why no more scripts are written for a free user: no carousel left to make, or this one's are used up. The worker asks again. */
+async function scriptRefused(userId: string, locale: Locale): Promise<string | null> {
+  const left = await trialScripts(userId)
+  if (left === null || left > 0) return null
+  const t = await getTranslations('editor.contentActions')
+  return (await trialCredits(userId)) === 0 ? trialLimitMessage(locale) : t('scriptsUsed', { count: SCRIPTS_PER_CONTENT })
 }
 
 /**
@@ -364,8 +375,8 @@ export async function startScriptAction(input: unknown): Promise<{ postId: strin
   if (!title) return { error: t('topicMissing') }
   let path: string | null = null
   try {
-    // The trial covers a finished carousel, not a script written on its own.
-    if (!parsed && (await trialCredits(userId)) !== null) return { error: trialLimitMessage(locale) }
+    const refused = parsed ? null : await scriptRefused(userId, locale)
+    if (refused) return { error: refused }
     const role = readAttachmentRole(isObject(input) ? input.attachmentRole : null)
     const picture = await readPicture(isObject(input) ? input.attachment : null)
     if (picture && 'error' in picture) return picture

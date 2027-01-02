@@ -408,7 +408,7 @@
     "collection": "acuan",
     "order": 3,
     "title": "Choose a reference on the Create page",
-    "summary": "You choose a reference (ideally just one to begin with) and how to use it before making content.",
+    "summary": "You pick one design example to follow, and every slide follows it.",
     "minutes": 4,
     "before": [
       "You know what a reference is (see the previous article)"
@@ -416,43 +416,31 @@
     "steps": [
       {
         "title": "Open the Create page",
-        "body": "Click **Create carousel** in the left menu, click **See all** on the **Choose a design** card, then tap **Follow your brand's examples**. The **Design reference** panel shows there.",
-        "image": "pilih-acuan-di-buat/1.png",
-        "alt": "Design reference panel on the Create page highlighted"
+        "body": "Click **Create carousel** in the left menu. On the **Choose a design** card, open the **AI design** tab."
       },
       {
-        "title": "See the starting references",
-        "body": "The first time you open it, the panel holds the **Your Instagram** card, showing carousel designs from your connected Instagram account, and the pack you picked at sign-up. If neither exists, a pack matching your brand style is used.",
-        "image": "pilih-acuan-di-buat/2.png",
-        "alt": "List of starting references"
+        "title": "Follow an Instagram design",
+        "body": "Under **Follow an Instagram design**, tap one of your carousel posts. Exactly the post you tap is used, and its name shows below the list. Tap it again to remove it. Every post is in **All posts**."
       },
       {
-        "title": "Pick a reference, ideally just one",
-        "body": "Tap a reference card to **Use** it, and tap again to leave it out. A card you leave out stays on show, so you can use it again any time. We suggest **picking 1** first. Do not have one? Take a pack from the **Carousely template gallery** (step 5). The **selected** label shows how many. Each post still uses **1 whole reference**.",
-        "image": "pilih-acuan-di-buat/3.png",
-        "alt": "Ticked references and the selected count highlighted"
+        "title": "Follow another account or your own picture",
+        "body": "No carousel on Instagram yet? Tap **Another account** and type its name, or **Upload a sample** to use your own picture. A new example is picked right away."
       },
       {
-        "title": "Choose How to use them (if you picked several)",
-        "body": "If you picked more than one reference, set **How to use them**: **Random per post** (each post picks at random from the ticked references), **In turn** (they are used one after another), or **Just one** (only one reference is used).",
-        "image": "pilih-acuan-di-buat/4.png",
-        "alt": "The three How to use them options highlighted"
+        "title": "Or use a Carousely example",
+        "body": "Under **Or follow a Carousely example**, tap one. Click **Search and see all** to search by word, such as coffee, property or promo."
       },
       {
-        "title": "Search Carousely templates",
-        "body": "Click **Carousely template gallery** to open many full packs (cover, body and CTA) in 8 styles. This is the easiest choice for beginners. Type a word in **Search templates**, such as coffee, property, skincare or promo, then pick a pack and click **Use packs**.",
-        "image": "pilih-acuan-di-buat/5.png",
-        "alt": "Template gallery with the search box and style chips"
+        "title": "Or just pick a style",
+        "body": "If you do not want to follow one example, pick a style. **Auto** lets the AI choose."
       },
       {
-        "title": "Add your own reference",
-        "body": "Click **Upload, grid or another account** to upload images, use a grid, or pull from another Instagram account. Designs from your own Instagram are already on the **Your Instagram** card.",
-        "image": "pilih-acuan-di-buat/6.png",
-        "alt": "Add a reference button highlighted"
+        "title": "Set the colors, size and logo",
+        "body": "Click **Colors, image size & logo** below. Once the slides are written, the **Design for all slides** row above Slide 1 always names the design in use. Click **Change** to switch."
       }
     ],
     "tips": [
-      "Your choice is saved per account in this browser.",
+      "Your last choice counts: picking a style replaces the example you picked before, and the other way round.",
       "If a search finds nothing, try **Search all styles**."
     ],
     "related": [
@@ -503,7 +491,7 @@
       },
       {
         "title": "Pick a design",
-        "body": "On the **Choose a design** card, tap a **template** (uses less quota, good to start with) or **AI design** (every slide drawn from scratch). On a phone, once the slides are written, it is the **Design** button at the bottom. Click **See all** for the other templates and their colours. You can filter templates by **type**: News, Tips, Promo & product, Numbers & data, Quotes or Stories. Not sure? Tap **Auto template**; once you pick a type, AI chooses within it. With AI design you can set the reference, see the article *Choose a reference on the Create page*.",
+        "body": "On the **Choose a design** card, tap a **template** (uses less quota, good to start with) or **AI design** (every slide drawn from scratch). On a phone, once the slides are written, it is the **Design** button at the bottom. Click **See all** in the Template tab for the others and their colours. You can filter templates by **type**: News, Tips, Promo & product, Numbers & data, Quotes or Stories. Not sure? Tap **Auto template**; once you pick a type, AI chooses within it. With AI design you can set the reference, see the article *Choose a reference on the Create page*.",
         "image": "cari-ide-dan-skrip/5.png",
         "alt": "Design reference panel highlighted"
       },

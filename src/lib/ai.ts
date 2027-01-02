@@ -2,7 +2,7 @@ import 'server-only'
 import { cache } from 'react'
 import { getPlan, textModel, trialLimits } from './app-settings'
 import { creditsUsed, getCurrentPeriod, type Period } from './billing'
-import { TRIAL_COUNTED, TRIAL_TASKS, trialLimitMessage, type TrialStatus } from './billing-options'
+import { TRIAL_COUNTED, TRIAL_TASKS, trialLimitMessage, trialScriptLimit, type TrialCounter, type TrialStatus } from './billing-options'
 import { PICTURE_UNREADABLE } from './attachment-options'
 import { getBillingCatalog } from './billing-catalog'
 import { getAccountBrandContext, getBrandContext } from './brand'
@@ -91,6 +91,12 @@ export class TrialLimitError extends AiLimitError {
   constructor() { super(trialLimitMessage()) }
 }
 
+/** A free user's scripts for the carousel they can still make are written; the last one stays usable. */
+export class ScriptLimitError extends AiLimitError {
+  override name = 'ScriptLimitError'
+  constructor() { super('Jatah menulis skrip gratis untuk konten ini sudah terpakai. Skrip terakhirmu tetap bisa dipakai dan diubah.') }
+}
+
 /** Every kind of 9Router request; each costs TASK_CREDITS of the period's plan credits (getPlan()). */
 export type LoggedTask =
   | 'content'
@@ -175,6 +181,14 @@ export async function trialCredits(userId: string): Promise<number | null> {
   return status && Math.max(0, status.contentLimit - status.contentUsed)
 }
 
+/** Scripts Buat still writes for a free user, or null for a paying one. */
+export async function trialScripts(userId: string): Promise<number | null> {
+  const status = await trialStatus(userId)
+  if (!status) return null
+  const row = unwrap(await db().from('trial_usage').select('used').eq('user_id', userId).eq('task', 'script').maybeSingle()) as { used: number } | null
+  return Math.max(0, trialScriptLimit(status) - (row?.used ?? 0))
+}
+
 export const quotaSpentMessage = (period: Period) =>
   `Kuota AI periode ini tidak cukup. Kuota baru mulai ${formatShortDate(period.end)}, atau perpanjang di halaman Langganan.`
 
@@ -213,6 +227,8 @@ interface LogOptions<T> {
   units?: number
   /** An admin's own request: no subscription or credits needed, and it costs nothing. */
   unmetered?: boolean
+  /** The trial's counter when it isn't the task's own (TRIAL_COUNTED). */
+  counter?: TrialCounter
   /** What the request holds, before it starts, so a job whose worker dies can give it back (claim_slide_edit). */
   onReserved?: (held: { reservation: string | null; trialUse: string | null }) => Promise<void>
 }
@@ -241,13 +257,15 @@ export async function runLogged<T>(
   if (!options.unmetered && !period) {
     // The trial. The new-account fill (`cost: 0`) is free for everyone; a counted task takes one of its uses; the
     // rest has a fixed price from the content allowance, which the database decides.
-    const counter = options.cost === 0 ? undefined : TRIAL_COUNTED[task]
+    const counter = options.cost === 0 ? undefined : options.counter ?? TRIAL_COUNTED[task]
     const price = options.cost === 0 || counter ? 0 : TRIAL_TASKS[task]
     if (price === undefined) throw new TrialLimitError()
     cost = price
     if (counter) {
-      const reserved = unwrap(await db().rpc('reserve_trial_use', { p_user_id: userId, p_task: counter, p_limit: (await trialLimits())[counter] }))
-      if (reserved !== true) throw new TrialLimitError()
+      const status = counter === 'script' ? await trialStatus(userId) : null
+      const limit = counter === 'script' ? (status ? trialScriptLimit(status) : 0) : (await trialLimits())[counter]
+      const reserved = unwrap(await db().rpc('reserve_trial_use', { p_user_id: userId, p_task: counter, p_limit: limit }))
+      if (reserved !== true) throw counter === 'script' && limit > 0 ? new ScriptLimitError() : new TrialLimitError()
       trialUse = counter
     }
     if (cost > 0) {

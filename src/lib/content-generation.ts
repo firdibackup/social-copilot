@@ -1,5 +1,5 @@
 import 'server-only'
-import { aiErrorMessage, loadAccountBrandContext } from './ai'
+import { aiErrorMessage, loadAccountBrandContext, trialStatus } from './ai'
 import { listProductGroups } from './assets'
 import { loadAttachment } from './attachments'
 import { loadBoostSource } from './boost-job'
@@ -19,6 +19,7 @@ import { ContentError, createContentPost, type SlideReference } from './posts'
 import type { ScriptSlide } from './script-check'
 import { db, unwrap } from './supabase'
 import { groupPacks, isPackReference, PACK_PREFIX, packTemplates, startingReference } from './template-options'
+import { AUTO_SLIDES } from './template-pick'
 import { listTemplateBank } from './templates'
 
 /** One durable job, with a lease so a restarted worker cannot overwrite another worker's result. */
@@ -36,7 +37,10 @@ export async function processContentJob(job: ContentJob): Promise<void> {
       const idea = job.idea_id ? await getAccountIdea(job.user_id, job.account_id, job.idea_id) : null
       if (!idea) throw new ContentError('Ide sudah dihapus.')
       const { resize } = job.payload
-      const fit: [string?, { min: number; max: number }?] = resize ? [resizeRequest(resize), { min: resize.slides, max: resize.slides }] : []
+      // A free carousel has fewer slides than a script may have.
+      const maxSlides = (await trialStatus(job.user_id))?.limits.maxSlides ?? null
+      const fit: [string, { min: number; max: number }?] = resize ? [resizeRequest(resize), { min: resize.slides, max: resize.slides }]
+        : ['', maxSlides === null ? undefined : { min: Math.min(AUTO_SLIDES.min, maxSlides), max: maxSlides }]
       const store = async (script: ScriptSlide[]) => {
         await watch!.check()
         unwrap(await db().rpc('finish_script_job', { p_post_id: job.post_id, p_lease: job.lease, p_script: script }))
@@ -50,7 +54,7 @@ export async function processContentJob(job: ContentJob): Promise<void> {
         return
       }
       const [sources, attached] = await Promise.all([loadScriptSources(job.user_id, job.account_id), loadIdeaPicture(job.user_id, idea)])
-      await writeScript(job.user_id, idea, store, job.payload.brief || await getIdeaBrief(job.user_id, idea.id), brand, watch.signal, job.payload.density, language, { ...sources, attached }, ...fit)
+      await writeScript(job.user_id, idea, store, job.payload.brief || await getIdeaBrief(job.user_id, idea.id), brand, watch.signal, job.payload.density, language, { ...sources, attached }, ...fit, 'script')
       return
     }
     const request = job.payload.request

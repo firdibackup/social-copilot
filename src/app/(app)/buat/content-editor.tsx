@@ -75,7 +75,7 @@ import { PhotoPicker } from './photo-picker'
 import { brandedPreview, TemplateCover, TemplateStart } from './template-picker'
 import { startTemplateAction } from './template-actions'
 import { photoSlotIds } from '@/lib/template-photos'
-import { AUTO_STYLE, AUTO_TEMPLATE, chosenTemplate, COPIED_LOOK, designTint, keepDesign, rememberTemplate, useEditorDesign, useLastTemplate } from './design-panel'
+import { AUTO_STYLE, AUTO_TEMPLATE, chosenTemplate, COPIED_LOOK, designTint, groupReference, keepDesign, rememberTemplate, useEditorDesign, useLastTemplate } from './design-panel'
 import { aiTile, DesignDialog, DesignInUse, DesignRow, readyExamples } from './design-picker'
 import { useDesignTabs } from './design-tabs'
 import { IdeaChoice } from './idea-choice'
@@ -88,7 +88,7 @@ import { useAcuanData } from './reference-picker'
 import { ScheduleButton } from './schedule-button'
 import { removeTikTokAction, saveTikTokAction } from './tiktok-actions'
 import { TikTokDialog } from './tiktok-dialog'
-import { formatScript, useScriptText } from './script-text'
+import { formatScript, isBlankSlide, useScriptText } from './script-text'
 import { ThreadsEditor, type StoredItem } from './threads-editor'
 import { magicLayersAction, slideLayerStateAction } from './layer-actions'
 import { MagicLayersDialog, type MagicResult } from './layer-editor-magic'
@@ -984,8 +984,8 @@ export function ContentEditor({
   const slidePhotos = useSlidePhotos({
     slides: cards,
     onChange: draft.setSlides,
-    topic: [idea?.title, idea?.hook].filter(Boolean).join('\n'),
-    writing: `${job?.id}:${rewrites}`,
+    topic: idea?.title ?? '',
+    writing: `${job?.post_id}:${rewrites}`,
     library,
     ready: libraryRead,
     onLoad: (ids) => loadLibrary(ids),
@@ -1100,11 +1100,12 @@ export function ContentEditor({
         </div>
   )
   /** Another design picked while a picture is copied takes its place; only its colours or size leave the picture. */
-  const pickDesign = (next: typeof design) => {
-    if (!copying) return setDesign(next)
-    if (next.mode === 'ai' && next.style === COPIED_LOOK) return setDesign({ ...next, mode: design.mode, style: design.style })
-    picture.setRole('read')
-    setDesign(next.style === COPIED_LOOK ? { ...next, style: design.style } : next)
+  const pickDesign = (patch: Partial<typeof design>) => {
+    const { mode, style, ...rest } = patch
+    const replaces = mode === 'template' || rest.slug !== undefined || (style !== undefined && style !== COPIED_LOOK)
+    if (copying && !replaces) return setDesign(rest)
+    if (copying) picture.setRole('read')
+    setDesign(style === COPIED_LOOK ? { ...rest, ...(mode && { mode }) } : patch)
   }
   const designProps = { ...designLook, acuan, instagramUsername: ownInstagram, tint, options: designOptions, onChange: pickDesign, disabled: busy !== null || mimoWorking, tabs: designTabs, costs: designCosts }
   const designInUse = <DesignInUse {...designLook} choice={design} attached={copying && picture.image ? { cover: picture.image, onRemove: () => picture.setRole('read') } : null} help={cards ? <PhotoHelp /> : undefined} disabled={busy !== null || mimoWorking} onClick={() => { designTabs.view(copying ? 'ai' : design.mode); setDesignOpen(true) }} />
@@ -1147,8 +1148,8 @@ export function ContentEditor({
     </Composer>
   )
 
-  // A free user's carousel is made in one go; a pasted script only has to be opened.
-  const checked = trial === null || script !== null
+  // Without a free carousel left there is nothing to check first; a pasted script only has to be opened.
+  const checked = trial === null || trial > 0 || script !== null
   const startBlocked = scriptError ?? (!script && short(checked ? writeCost : createCost) ? SHORT : null)
   const startMain = () => void startWith(checked ? 'write' : 'direct')
   const askMimo = mimoLeft !== 0
@@ -1495,7 +1496,7 @@ export function ContentEditor({
           empty={draft.topic.trim() === ''}
           label={script ? startText('open') : checked ? startText('write') : createLabel}
           onMain={startMain}
-          direct={trial !== null || script || short(createCost) ? null : { cost: quota(createShare), onClick: () => void startWith('direct') }}
+          direct={!checked || script || short(createCost) ? null : { cost: trial === null ? quota(createShare) : startText('freeLeft', { left: trial }), onClick: () => void startWith('direct') }}
           checked={checked}
           problem={picture.error ?? startBlocked ?? (notice?.tone === 'error' ? notice.text : null)}
           blocked={startBlocked !== null}

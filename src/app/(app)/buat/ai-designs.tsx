@@ -77,7 +77,7 @@ export function AiDesigns({ acuan, instagramUsername, onChange, disabled, option
 
   return (
     <div className="space-y-5">
-      <section aria-label={t('ig.title')} className="rounded-[14px] border border-accent/30 bg-accent-soft/50 p-3.5">
+      <section data-tour="acuan-instagram" aria-label={t('ig.title')} className="rounded-[14px] border border-accent/30 bg-accent-soft/50 p-3.5">
         <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
           <div className="min-w-0 flex-1 basis-64">
             <h3 className="flex items-center gap-2 text-[15px] font-semibold text-ink"><InstagramIcon size={18} className="shrink-0 text-accent" />{t('ig.title')}</h3>
@@ -122,7 +122,7 @@ export function AiDesigns({ acuan, instagramUsername, onChange, disabled, option
       </section>
 
       {(acuan.loading || examples.length > 0) && (
-        <section aria-label={t('gallery.title')}>
+        <section data-tour="acuan-galeri" aria-label={t('gallery.title')}>
           <div className="flex items-center gap-2">
             <h3 className="min-w-0 flex-1 text-sm font-semibold text-ink">{t('gallery.title')}</h3>
             <button type="button" onClick={() => setSheet('gallery')} disabled={disabled || !acuan.data} className="-mr-2 inline-flex min-h-11 shrink-0 items-center gap-0.5 rounded-lg px-2 text-[13px] font-semibold text-accent transition-colors hover:bg-accent-soft disabled:opacity-60">

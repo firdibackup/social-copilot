@@ -88,7 +88,8 @@
     "message32": "Couldn't save your changes. Try again.",
     "editRunning": "This slide is still being revised. Wait a moment.",
     "editNotQueued": "The revision couldn't start because of a problem on our server. Your quota wasn't used. Try again.",
-    "scriptSize": "The slide count or script text isn't valid. Reload the page and try again."
+    "scriptSize": "The slide count or script text isn't valid. Reload the page and try again.",
+    "scriptsUsed": "Mimo has written {count} scripts for this carousel. Your last script can still be used, edited, or changed with Mimo. Another topic? Choose Straight to done."
   },
   "contentEditor": {
     "message1": "Not enough AI quota. Renew on the Subscription page.",
@@ -1939,6 +1940,7 @@
     "noIdeaReady": "No idea yet? See ready-to-use ideas",
     "needTopic": "Add a topic first to continue.",
     "checkFirst": "You check the text before any picture is made.",
+    "freeLeft": "free, {left} left",
     "backToIdeas": "Back to the ideas",
     "choice": {
       "title": "Want to look for ideas first?",

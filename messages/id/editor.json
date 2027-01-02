@@ -88,7 +88,8 @@
     "message32": "Perubahan gagal disimpan. Coba lagi.",
     "editRunning": "Slide ini masih direvisi. Tunggu sebentar.",
     "editNotQueued": "Revisi belum bisa dimulai karena ada gangguan di server kami. Kuotamu tidak berkurang. Coba lagi.",
-    "scriptSize": "Jumlah slide atau teks skrip tidak valid. Muat ulang halaman, lalu coba lagi."
+    "scriptSize": "Jumlah slide atau teks skrip tidak valid. Muat ulang halaman, lalu coba lagi.",
+    "scriptsUsed": "Mimo sudah menulis {count} skrip untuk jatah konten ini. Skrip terakhirmu masih bisa dipakai, diubah sendiri, atau dibahas dengan Mimo. Mau topik lain? Pilih Langsung jadi."
   },
   "contentEditor": {
     "message1": "Kuota AI tidak cukup. Perpanjang di halaman Langganan.",
@@ -1939,6 +1940,7 @@
     "noIdeaReady": "Belum punya ide? Lihat ide siap pakai",
     "needTopic": "Isi topik dulu untuk lanjut.",
     "checkFirst": "Kamu cek isinya dulu sebelum gambar dibuat.",
+    "freeLeft": "gratis, sisa {left}",
     "backToIdeas": "Kembali ke daftar ide",
     "choice": {
       "title": "Kamu mau cari ide dulu?",

@@ -4,6 +4,7 @@ import { caseGuide, retrieveCases } from './case-retrieval'
 import type { HookTemplate } from './hook-guide'
 import { createHash } from 'node:crypto'
 import { languagePrompt, type ContentLanguage } from './ai-language'
+import type { TrialCounter } from './billing-options'
 import { AiOutputError, describeBrand, loadBrandContext, PictureUnreadable, quote, readJson, runLogged, snippetOf } from './ai'
 import { listProductGroups } from './assets'
 import type { AttachmentRole } from './attachment-options'
@@ -1029,6 +1030,8 @@ export function writeScript(
   sources: ScriptSources = { assets: [] },
   ownerRequest = '',
   length?: ScriptLength,
+  /** The free counter it takes one of: Buat's own scripts have theirs. */
+  counter?: TrialCounter,
 ): Promise<ScriptSlide[]> {
   const { attached = null, ...facts } = sources
   const input = { ideaId: idea.id, idea: idea.title, density, ...(brief ? { brief } : {}), ...(ownerRequest ? { ownerRequest } : {}), ...(attached ? { picture: attached.role ?? 'unset' } : {}) }
@@ -1053,7 +1056,7 @@ export function writeScript(
     const script = settleScriptPhotos(written, groups, idea.title, idea.script ?? null, attached?.role ?? null)
     await save(script)
     return script
-  }, { model: writerModel() })
+  }, { model: writerModel(), counter })
 }
 
 export function buildCaptionEditMessages(caption: string, instruction: string, brand: BrandContext | null, language: ContentLanguage = 'id'): ChatMessage[] {

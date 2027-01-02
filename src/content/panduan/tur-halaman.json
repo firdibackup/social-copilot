@@ -148,9 +148,9 @@
         "body": "Pindah ke **Threads** untuk menulis utas. Akunnya harus sudah terhubung di **Pengaturan**."
       },
       {
-        "target": "acuan",
+        "target": "acuan-instagram",
         "title": "Tiru gaya desain lain",
-        "body": "Klik **Lihat semua** di **Pilih desain**, ketuk **Ikuti contoh brand-mu**, lalu pilih contoh yang gayanya mau ditiru. Ukuran gambar dan logo juga diatur di **Lihat semua**. Ambil dari galeri, unggah gambar, atau pakai desain Instagram-mu.",
+        "body": "Di tab **Desain AI**, ketuk satu post Instagram-mu, contoh dari akun lain, atau gambar yang kamu unggah. Semua slide mengikuti contoh itu. Ukuran gambar dan logo ada di **Warna, ukuran gambar & logo**.",
         "fallback": "desain"
       },
       {
@@ -166,9 +166,9 @@
         "body": "Switch to **Threads** to write a thread. The account must already be connected in **Settings**."
       },
       {
-        "target": "acuan",
+        "target": "acuan-instagram",
         "title": "Copy the style of another design",
-        "body": "Click **See all** in **Choose a design**, tap **Follow your brand's examples**, then pick an example whose style you want. Picture size and logo are set in **See all** too. Take one from the gallery, upload a picture, or use your Instagram designs.",
+        "body": "In the **AI design** tab, tap one of your Instagram posts, an example from another account, or a picture you upload. Every slide follows that example. Image size and logo are in **Colors, image size & logo**.",
         "fallback": "desain"
       },
       {
