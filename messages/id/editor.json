@@ -173,7 +173,8 @@
     "resizeHint": "Pilih jumlah slide; AI menyesuaikan skripnya",
     "resizeTitle": "Jadikan skrip ini {count} slide?",
     "resizeText": "AI menyusun ulang teks di kotak jadi {count} slide dan menjaga poin utamanya (≈ {share} kuota). Setelah itu teksnya tetap bisa kamu edit.",
-    "resizeConfirm": "Ubah jumlah slide"
+    "resizeConfirm": "Ubah jumlah slide",
+    "slidesLost": "Semua gambar belum jadi karena layanan kami sedang gangguan. Skripmu aman dan kuotamu sudah kembali."
   },
   "contentList": {
     "failed": "{count} gambar gagal",
@@ -344,7 +345,11 @@
     "message16": "Tambah foto",
     "message17": "Batal",
     "message18": "Geser slide ke depan",
-    "message19": "Geser slide ke belakang"
+    "message19": "Geser slide ke belakang",
+    "serviceDown": "Layanan gambar sedang gangguan di pihak kami, bukan karena petunjukmu. Coba lagi nanti.",
+    "failedBack": "Skripmu aman dan kuotamu sudah kembali. Kuota baru terpakai lagi kalau gambarnya jadi.",
+    "retry": "Coba lagi",
+    "useTemplate": "Pakai Template Carousely"
   },
   "acuan": {
     "title": "Acuan desain",

@@ -123,7 +123,7 @@ describe('durable content worker', () => {
     const request = { topic: 'Coffee', slides: 2, format: '4:5' as const, referenceId: null, productGroupId: null,
       pillarId: null, includeLogo: false, density: 'seimbang' as const, ideaId: 'idea', language: 'en' as const }
     await processContentJob({ ...job, kind: 'content', payload: { request, script: [] } })
-    expect(vi.mocked(planContent).mock.calls[0].at(-4)).toBe('en')
+    expect(vi.mocked(planContent).mock.calls[0].at(-5)).toBe('en')
     expect(failContentJob).not.toHaveBeenCalled()
   })
 
@@ -194,8 +194,8 @@ describe('durable content worker', () => {
       { role: 'isi', referenceImageId: null, example: null },
       { role: 'cta', referenceImageId: null, example: null },
     ]
-    const polaOf = () => vi.mocked(planContent).mock.calls[0].at(-3)
-    const templateOf = () => vi.mocked(planContent).mock.calls[0].at(-2)
+    const polaOf = () => vi.mocked(planContent).mock.calls[0].at(-4)
+    const templateOf = () => vi.mocked(planContent).mock.calls[0].at(-3)
 
     it('gives Otomatis without an own carousel the Carousely pola, not the template bank', async () => {
       vi.mocked(listReferenceOptions).mockResolvedValue([{ id: 'photo', label: 'Foto', source: 'instagram', slideCount: 1 }])

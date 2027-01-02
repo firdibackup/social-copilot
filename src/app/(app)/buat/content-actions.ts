@@ -39,6 +39,8 @@ import {
   saveCaption,
   savePost,
 } from '@/lib/posts'
+import { chargePostAgain, returnPostCharge } from '@/lib/post-charge'
+import { reopenAsScript } from '@/lib/post-to-script'
 import { isEditable } from '@/lib/post-status'
 import {
   assertSlideEditAffordable,
@@ -53,6 +55,7 @@ import { storageFullMessage } from '@/lib/storage-quota-options'
 import {
   deleteUnfinishedSlide,
   hasSlidesInProgress,
+  postsOfSlides,
   retrySlide,
 } from '@/lib/slides'
 import { db, unwrap } from '@/lib/supabase'
@@ -148,15 +151,38 @@ export async function retrySlidesAction(slideIds: unknown): Promise<ActionError>
   if (!Array.isArray(slideIds) || slideIds.length === 0 || slideIds.length > MAX_SLIDES || !slideIds.every(isUuid)) return t('message2')
   if (!(await hasStorageRoom(userId))) return storageFullMessage(await getLocale())
   try {
+    const postIds = await postsOfSlides(userId, slideIds)
     let queued = 0
-    for (const slideId of slideIds) if (await retrySlide(userId, slideId)) queued += 1
+    try {
+      for (const postId of postIds) await chargePostAgain(userId, postId)
+      for (const slideId of slideIds) if (await retrySlide(userId, slideId)) queued += 1
+    } finally {
+      // Nothing waits for the worker, so nothing would give the credits back later.
+      if (queued === 0) for (const postId of postIds) await returnPostCharge(userId, postId)
+    }
     if (queued === 0) return t('message3')
   } catch (error) {
+    if (error instanceof TrialLimitError) return trialLimitMessage(await getLocale())
+    if (error instanceof AiLimitError) return error.message
     console.error('[buat] slide gagal diantrekan:', describeError(error))
     return t('message4')
   }
   refresh()
   return null
+}
+
+/** A carousel the image service made no picture of, back as its script: the idea to open, for a design without AI pictures. */
+export async function reopenScriptAction(postId: unknown): Promise<{ ideaId: string } | { error: string }> {
+  const t = await getTranslations('editor.contentActions')
+  const { userId } = await requireAccount()
+  if (!isUuid(postId)) return { error: t('message2') }
+  try {
+    const ideaId = await reopenAsScript(userId, postId)
+    return ideaId ? { ideaId } : { error: t('message3') }
+  } catch (error) {
+    console.error('[buat] skrip gagal dibuka lagi:', describeError(error))
+    return { error: t('message4') }
+  }
 }
 
 /** Drops a waiting or failed slide from the post. */

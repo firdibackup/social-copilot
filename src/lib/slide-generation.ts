@@ -13,6 +13,7 @@ import { stampLogo } from './logo-stamp'
 import { stampMarks } from './mark-stamp'
 import { ImageChannelsBusy, isRefusedPrompt, RouterApiError } from './nine-router'
 import { POLA_LOGO_AREA } from './pola-gpt'
+import { returnPostCharge } from './post-charge'
 import { getPost, type Post } from './posts'
 import { padToFormat, toReferenceDataUrl, toSlideJpeg, toSystemDataUrl } from './slide-image'
 import { composeScene, shownChanges } from './slide-photos'
@@ -196,6 +197,7 @@ export async function processSlide({ userId, accountId, attemptCount, slide, lea
         await requeueSlide(slide.id, message, RETRY_DELAYS_MS[Math.min(attemptCount, RETRY_DELAYS_MS.length) - 1], lease)
       } else {
         await failSlide(slide.id, message, lease)
+        await returnPostCharge(userId, slide.postId)
       }
     } catch (failure) {
       // The slide stays generating and is taken again after 5 minutes.

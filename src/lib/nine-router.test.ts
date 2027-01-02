@@ -422,6 +422,16 @@ describe('image channels', () => {
     expect(channelSkip('antigravity')).toBeNull()
   })
 
+  it('tells a service in trouble from a prompt the model turned down', () => {
+    const answers = [
+      new RouterApiError("[codex/x] [400]: The 'gpt-5.6-terra' model is not supported when using Codex with a ChatGPT account.", 400),
+      new RouterApiError('Stream gambar selesai tanpa gambar', 200),
+      new RouterApiError('The server is overloaded', 200),
+      new RouterApiError('Your request was rejected by the safety system', 400),
+    ]
+    expect(answers.map(isRefusedPrompt)).toEqual([false, false, false, true])
+  })
+
   it('goes on to the next channel after any failure for a caller that asks for it, but not after a refused prompt', async () => {
     fetchMock.mockResolvedValueOnce(new Response('Bad gateway', { status: 502 }))
     fetchMock.mockResolvedValueOnce(jsonResponse({ data: [{ b64_json: 'SSSS' }] }))

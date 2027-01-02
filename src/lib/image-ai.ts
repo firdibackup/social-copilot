@@ -9,7 +9,7 @@ import type { ColorRole, ReferenceLabel, SlideRole } from './brand-options'
 import { DEFAULT_BODY_FONT, DEFAULT_HEADING_FONT, styleForBrand, templateStyleForBrand, type LayoutRole } from './design-styles'
 import { describeError } from './errors'
 import { HEADLINE_MAX_LENGTH, IMAGE_FORMATS, MAX_SLIDE_PRODUCTS, PICTURE_REFUSED, type ImageFormat, type ImageInput, type SlideDesign } from './image-options'
-import { chatCompletion, generateImage, RouterApiError, type ImageRequest } from './nine-router'
+import { chatCompletion, generateImage, isRefusedPrompt, type ImageRequest } from './nine-router'
 import { editedPhoto } from './photo-edit'
 import { KEY_HEX, photoKey, placePhotos, type PhotoKey } from './photo-area'
 import { imageSize, SlideImageError, toReferenceDataUrl } from './slide-image'
@@ -915,8 +915,6 @@ export const imageLog = (image: DrawnImage) => ({
 export function imageErrorMessage(error: unknown): string {
   if (error instanceof PhotoAreaMissing) return 'Foto aslimu belum bisa dipasang di slide ini. Coba lagi.'
   if (error instanceof SlideImageError) return 'Gambar dari layanan AI tidak bisa dibaca. Coba lagi.'
-  if (error instanceof RouterApiError && (error.status === 200 || error.status === 400)) {
-    return PICTURE_REFUSED
-  }
+  if (isRefusedPrompt(error)) return PICTURE_REFUSED
   return aiErrorMessage(error)
 }

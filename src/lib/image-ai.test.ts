@@ -925,7 +925,9 @@ describe('imageErrorMessage', () => {
   it('tells the owner what to do when no image came, without the provider’s own words', () => {
     const refused = 'AI tidak bisa membuat gambar ini. Ubah instruksinya, lalu coba lagi.'
     expect(imageErrorMessage(new RouterApiError('Codex did not return an image.', 200))).toBe(refused)
-    expect(imageErrorMessage(new RouterApiError('model is not supported', 400))).toBe(refused)
+    expect(imageErrorMessage(new RouterApiError('rejected by the safety system', 400))).toBe(refused)
+    // The service's own trouble: the owner's instructions are fine.
+    expect(imageErrorMessage(new RouterApiError('model is not supported', 400))).toBe('Layanan AI sedang bermasalah. Coba lagi nanti.')
   })
 
   it('falls back to the AI messages', () => {

@@ -404,6 +404,7 @@ export function planContent<T>(
   pola = false,
   template: TemplateSlides | null = null,
   role: AttachmentRole | null = null,
+  onReserved?: (held: { reservation: string | null }) => Promise<void>,
 ): Promise<{ plan: ContentPlan; saved: T }> {
   if (script && script.length !== request.slides) return Promise.reject(new Error('Jumlah slide tidak sama dengan skrip'))
   const input = {
@@ -469,7 +470,7 @@ export function planContent<T>(
       ))
       return { plan, saved: await save(plan) }
     },
-    { units: request.slides, logOutput: ({ plan }) => plan },
+    { units: request.slides, logOutput: ({ plan }) => plan, onReserved },
   )
 }
 

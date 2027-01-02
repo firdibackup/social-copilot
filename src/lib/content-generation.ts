@@ -10,6 +10,7 @@ import { getConnectedAccountId } from './connection'
 import { loadScriptSources, planContent, resizeRequest, writeScript, type ScriptPicture } from './content-ai'
 import { carryOwnerPhotos, placeAttachedPhoto, usablePhotos } from './slide-photos'
 import { failContentJob, type ContentJob } from './content-jobs'
+import { keepPostCharge } from './post-charge'
 import { AUTO_PRODUCT, AUTO_REFERENCE, type ContentRequest } from './content-options'
 import { describeError } from './errors'
 import { contentAttemptActive, GenerationCancelled, watchGeneration } from './generation-cancellation'
@@ -92,7 +93,8 @@ export async function processContentJob(job: ContentJob): Promise<void> {
       slides = plan.slides.length
       return createContentPost(job.user_id, request, plan, references, path,
         { postId: job.post_id, lease: job.lease! })
-    }, products, attachment, script, brand, watch.signal, language, pola, template, role)
+    }, products, attachment, script, brand, watch.signal, language, pola, template, role,
+      async ({ reservation }) => { if (reservation) await keepPostCharge(job, reservation) })
     // The draft exists: where it came from is only analytics, so a failure here is logged, never the job's.
     await recordAiOrigin(job, slides).catch((error) => console.error('[analitik] asal draft gagal dicatat:', describeError(error)))
   } catch (error) {

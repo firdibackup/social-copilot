@@ -32,6 +32,7 @@ import { isDesignStyle } from '@/lib/design-styles'
 import type { Slot } from '@/lib/format'
 import { ideaRequest } from '@/lib/idea-request'
 import type { Idea } from '@/lib/ideas'
+import { allPicturesLost } from '@/lib/lost-pictures'
 import { carryToMimo, leaveTopic, topicOwner } from '@/lib/mimo-carry'
 import type { ContentJob } from '@/lib/content-jobs'
 import { IMAGE_FORMATS, isImageFormat, type ImageFormat } from '@/lib/image-options'
@@ -66,6 +67,7 @@ import {
   dismissSlideEditAction,
   editSlideAction,
   restoreSlideVersionAction,
+  reopenScriptAction,
   retrySlidesAction,
   retrySlideEditAction,
   retryContentJobAction,
@@ -475,6 +477,8 @@ export function ContentEditor({
   const jobPending = job?.status === 'pending' || job?.status === 'running'
   const inProgress = jobPending || slides.some((slide) => slide.status === 'pending' || slide.status === 'generating')
   const failedSlides = slides.filter((slide) => slide.status === 'failed')
+  const lost = media.length === 0 && allPicturesLost(slides)
+  const returned = lost && Boolean(job?.payload.charge)
   /** A post goes out with the images it has: not before every slide has one. */
   const unmade = jobPending || slides.length === 0 ? null
     : slides.length === 1 ? t('unmadeOne', { number: items.length }) : t('unmadeMany', { count: slides.length })
@@ -552,6 +556,17 @@ export function ContentEditor({
     const error = await retrySlidesAction(slideIds).catch(() => FAILED)
     setRetrying(null)
     if (error && !storageFull(error)) setNotice({ tone: 'error', text: error })
+  }
+
+  /** The same words in a Carousely template, at the check before it is made. */
+  async function toTemplate(postId: string) {
+    if (retrying !== null) return
+    setRetrying([])
+    const result = await reopenScriptAction(postId).catch(() => ({ error: FAILED }))
+    setRetrying(null)
+    if ('error' in result) return setNotice({ tone: 'error', text: result.error })
+    for (const draft of [postId, result.ideaId]) keepDesign(draft, { ...design, mode: 'template', slug: AUTO_TEMPLATE })
+    open(new URLSearchParams({ ide: result.ideaId }))
   }
 
   // A send the connection dropped may have arrived: the same request again carries the same id, so it is made once.
@@ -1391,7 +1406,7 @@ export function ContentEditor({
             <>
             {failedSlides.length > 0 && !inProgress && (
               <div role="alert" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
-                <p className="min-w-0 flex-1 basis-56">{t('slidesFailed', { count: failedSlides.length })}</p>
+                <p className="min-w-0 flex-1 basis-56">{t(returned ? 'slidesLost' : 'slidesFailed', { count: failedSlides.length })}</p>
                 <button type="button" disabled={retrying !== null} onClick={() => void retry(failedSlides.map((slide) => slide.id))}
                   className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-accent px-4 font-semibold text-white transition-colors hover:bg-accent-deep disabled:opacity-60">
                   <RefreshCw size={15} className={retrying ? 'animate-spin' : ''} aria-hidden="true" />
@@ -1422,6 +1437,7 @@ export function ContentEditor({
               onMove={movePhoto}
               onRetry={(slideId) => void retry([slideId])}
               onDropSlide={(slideId) => void dropSlide(slideId)}
+              lost={lost && post ? { returned, onUseTemplate: () => void toTemplate(post.id) } : null}
               onCancelSlide={(slideId) => void cancel('slide', slideId)}
               cancelling={cancelling}
               caption={captionArea}

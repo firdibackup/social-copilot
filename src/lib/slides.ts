@@ -113,6 +113,12 @@ export async function listUnfinishedSlides(userId: string, postId: string): Prom
   return rows.map(toSlide)
 }
 
+/** The posts these slides belong to, each once. */
+export async function postsOfSlides(userId: string, slideIds: string[]): Promise<string[]> {
+  const rows = unwrap(await db().from('post_slides').select('post_id').eq('user_id', userId).in('id', slideIds)) as { post_id: string }[]
+  return [...new Set(rows.map((row) => row.post_id))]
+}
+
 /** The finished slides of a post with a photo the AI changed for the owner ("Ubah dengan AI"). */
 export async function listChangedPhotos(userId: string, postId: string): Promise<(SlideRecord & { assetId: string })[]> {
   const rows: (SlideRow & { asset_id: string })[] = unwrap(

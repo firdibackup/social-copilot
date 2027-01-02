@@ -39,6 +39,8 @@ export interface ContentJob {
     auto?: { request: ContentRequest & { language?: ContentLanguage } }
     /** Template Carousely: the worker's template loop makes the post (claim_template_job), not the Desain AI loop. */
     template?: TemplateJobRequest
+    /** The credit reservation that paid for the post (post-charge.ts). */
+    charge?: string
     /** What a finished template job left for the editor to say. */
     result?: { emptyPhotos: number; opinionSlide?: number; coverPhotos?: string[] }
   }
@@ -113,7 +115,7 @@ export async function failContentJob(job: ContentJob, message: string): Promise<
  * A carousel whose attached picture can't be read stands where a script of it would: at its topic, with the picture
  * beside it to be swapped, also after a reload.
  */
-async function topicOf({ user_id, account_id, idea_id, payload }: ContentJob): Promise<Partial<ContentJob>> {
+export async function topicOf({ user_id, account_id, idea_id, payload }: ContentJob): Promise<Partial<ContentJob>> {
   const { language, density, request, attachmentPath, attachmentRole } = payload
   const topic = request?.topic ?? ''
   const title = truncate(topic.split('\n', 1)[0].trim(), IDEA_MAX_LENGTH)

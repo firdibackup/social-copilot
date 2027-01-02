@@ -173,7 +173,8 @@
     "resizeHint": "Pick a slide count; AI fits the script to it",
     "resizeTitle": "Fit this script into {count, plural, one {# slide} other {# slides}}?",
     "resizeText": "AI rewrites the text in the box to {count, plural, one {# slide} other {# slides}} and keeps its main points (≈ {share} quota). You can still edit it afterwards.",
-    "resizeConfirm": "Change slide count"
+    "resizeConfirm": "Change slide count",
+    "slidesLost": "No image is ready because our service is having trouble. Your script is safe and your quota is back."
   },
   "contentList": {
     "failed": "{count, plural, one {# image failed} other {# images failed}}",
@@ -344,7 +345,11 @@
     "message16": "Add photo",
     "message17": "Cancel",
     "message18": "Move slide earlier",
-    "message19": "Move slide later"
+    "message19": "Move slide later",
+    "serviceDown": "Our image service is having trouble. Your instructions are fine. Try again later.",
+    "failedBack": "Your script is safe and your quota is back. It is only used again once the images are made.",
+    "retry": "Try again",
+    "useTemplate": "Use a Carousely template"
   },
   "acuan": {
     "title": "Design reference",

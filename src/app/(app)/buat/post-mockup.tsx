@@ -67,6 +67,8 @@ interface PostMockupProps {
   onMove: (index: number, offset: -1 | 1) => void
   onRetry: (slideId: string) => void
   onDropSlide: (slideId: string) => void
+  /** The image service made no picture at all: its quota came back (when it cost any), and Template Carousely needs no service. */
+  lost?: { returned: boolean; onUseTemplate: () => void } | null
   onCancelSlide: (slideId: string) => void
   cancelling: boolean
   /** Below the post: what belongs to this image only. */
@@ -197,7 +199,7 @@ export function PostMockup(props: PostMockupProps) {
   )
 }
 
-function Stage({ item, items, edits, remaking, running, onRetry, onDropSlide, onCancelSlide, cancelling }: PostMockupProps & { item: SlideItem }) {
+function Stage({ item, items, edits, remaking, running, onRetry, onDropSlide, onCancelSlide, cancelling, lost }: PostMockupProps & { item: SlideItem }) {
   const t = useTranslations('editor.postMockup')
   const editText = useTranslations('editor.slideEdits')
 
@@ -239,17 +241,22 @@ function Stage({ item, items, edits, remaking, running, onRetry, onDropSlide, on
         {isStorageFull(slide.error) ? <p className="text-sm text-red-800">{slide.error}</p> : (
           <div className="flex flex-col gap-1 text-sm text-pretty text-red-800">
             <p className="font-semibold">{t('message9')}</p>
-            {slide.error === PICTURE_REFUSED && <p>{t('refused')}</p>}
-            <p>{t('failedSafe')}</p>
+            <p>{t(slide.error === PICTURE_REFUSED ? 'refused' : 'serviceDown')}</p>
+            <p>{t(lost?.returned ? 'failedBack' : 'failedSafe')}</p>
           </div>
         )}
         {isStorageFull(slide.error) && (
           <Link href={STORAGE_CLEANUP_HREF} className="text-sm font-medium text-red-800 underline underline-offset-2 hover:text-red-950">
              {t('message10')} </Link>
         )}
-        <div className="flex gap-2">
-          <button type="button" onClick={() => onRetry(slide.id)} className="rounded-lg bg-accent px-3 py-1.5 text-sm font-semibold text-white hover:bg-accent-deep">
-             {t('message11')} </button>
+        <div className="flex flex-wrap justify-center gap-2">
+          <button type="button" onClick={() => onRetry(slide.id)} className="min-h-9 rounded-lg bg-accent px-3 py-1.5 text-sm font-semibold text-white hover:bg-accent-deep">
+             {t(lost?.returned ? 'retry' : 'message11')} </button>
+          {lost && (
+            <button type="button" onClick={lost.onUseTemplate} className="min-h-9 rounded-lg border border-hairline bg-white px-3 py-1.5 text-sm font-semibold text-ink hover:bg-zinc-100">
+              {t('useTemplate')}
+            </button>
+          )}
           <button type="button" onClick={() => onDropSlide(slide.id)} className="rounded-lg border border-red-200 bg-white px-3 py-1.5 text-sm text-red-700 hover:bg-red-100">
              {t('message8')} </button>
         </div>

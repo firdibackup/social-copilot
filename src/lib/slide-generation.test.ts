@@ -26,6 +26,7 @@ vi.mock('./image-ai', () => ({
 }))
 vi.mock('./posts', () => ({ getPost: vi.fn() }))
 vi.mock('./content-jobs', () => ({ postLook: vi.fn(async () => ({})) }))
+vi.mock('./post-charge', () => ({ returnPostCharge: vi.fn() }))
 vi.mock('./brand', () => ({ loadLogoStamp: vi.fn() }))
 vi.mock('./logo-stamp', () => ({ stampLogo: vi.fn() }))
 vi.mock('./generation-cancellation', async (original) => ({ ...(await original<typeof import('./generation-cancellation')>()), slideAttemptActive: vi.fn() }))
