@@ -672,7 +672,7 @@
       },
       {
         "title": "Mulai dari pintasan",
-        "body": "Di layar awal ada kartu pintasan: **Susun content pillar**, **5 ide minggu ini**, **Pelajari akun lain**, **Bedah konten terlaris**, **Ide dari konten terlaris**, dan **Jadwalkan minggu ini**. Klik salah satu, Mimo langsung mengerjakannya. **Pelajari akun lain** khusus paket Pro dan Max.",
+        "body": "Di layar awal ada kartu pintasan: **Susun content pillar**, **5 ide minggu ini**, **Pelajari akun lain**, **Bedah konten terlaris**, **Ide dari konten terlaris**, dan **Jadwalkan minggu ini**. Klik salah satu, Mimo langsung mengerjakannya. **Pelajari akun lain** perlu langganan.",
         "image": "tur-mimo/pintasan.png",
         "alt": "Kartu pintasan di layar awal Mimo Chat"
       },
@@ -710,7 +710,7 @@
     "tips": [
       "Skrip siap belum berarti gambar sudah jadi. Buat gambarnya dulu sebelum menjadwalkan.",
       "Pesan chat Mimo ada batas hariannya.",
-      "Kolom tulis Mimo punya pilihan **Intel Kompetitor**, tersedia di paket Pro dan Max."
+      "Kolom tulis Mimo punya pilihan **Intel Kompetitor** untuk yang berlangganan."
     ],
     "related": [
       "cari-ide-dan-skrip",

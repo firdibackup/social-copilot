@@ -14,10 +14,10 @@ const catalog: BillingCatalog = {
 }
 
 describe('paywallOffer', () => {
-  it('sells the cheapest plan on sale and names the waitlist plans', () => {
+  it('sells the cheapest plan on sale and names no other', () => {
     const offer = paywallOffer(catalog)
     expect(offer?.plan).toEqual({ id: 'lite', name: 'Lite', posts: 20 })
-    expect(offer?.waitlist).toEqual(['Pro', 'Max'])
+    expect(JSON.stringify(offer)).not.toMatch(/Pro|Max/)
   })
 
   it('prices every duration with its discount', () => {

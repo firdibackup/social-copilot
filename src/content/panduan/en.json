@@ -672,7 +672,7 @@
       },
       {
         "title": "Start from a shortcut",
-        "body": "The start screen has shortcut cards: **Build content pillars**, **5 ideas for this week**, **Study another account**, **Break down top posts**, **Ideas from top posts** and **Schedule this week**. Click one and Mimo gets to work. **Study another account** is for Pro and Max plans only.",
+        "body": "The start screen has shortcut cards: **Build content pillars**, **5 ideas for this week**, **Study another account**, **Break down top posts**, **Ideas from top posts** and **Schedule this week**. Click one and Mimo gets to work. **Study another account** needs a subscription.",
         "image": "tur-mimo/pintasan.png",
         "alt": "Shortcut cards on the Mimo Chat start screen"
       },
@@ -710,7 +710,7 @@
     "tips": [
       "A ready script does not mean the images exist. Make the images first before scheduling.",
       "Mimo chat messages have a daily limit.",
-      "The Mimo text box has a **Competitor Intel** option, available on Pro and Max plans."
+      "The Mimo text box has a **Competitor Intel** option for subscribers."
     ],
     "related": [
       "cari-ide-dan-skrip",

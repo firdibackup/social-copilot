@@ -7,6 +7,8 @@ import { useEffect, useEffectEvent, useId, useRef } from 'react'
 interface IdeaChoiceProps {
   /** What the owner wrote. */
   text: string
+  /** Asked on Threads, where a topic becomes a post with its replies. */
+  threads: boolean
   /** Mimo Chat can be used right now. */
   toMimo: boolean
   /** What Mimo Chat still has for a free user, or why it can't be used; null when there is nothing to say. */
@@ -23,7 +25,7 @@ interface IdeaChoiceProps {
  * "Cari 10 ide konten" typed as a topic: asked before anything is sent to the AI, because one carousel about ideas is
  * hardly ever what was meant. The browser's Back closes it, as it closes a page on a phone.
  */
-export function IdeaChoice({ text, toMimo, note, readyHint, onIdeas, onKeep, onClose }: IdeaChoiceProps) {
+export function IdeaChoice({ text, threads, toMimo, note, readyHint, onIdeas, onKeep, onClose }: IdeaChoiceProps) {
   const t = useTranslations('editor.start.choice')
   const dialog = useRef<HTMLDialogElement>(null)
   const title = useId()
@@ -68,13 +70,13 @@ export function IdeaChoice({ text, toMimo, note, readyHint, onIdeas, onKeep, onC
           </button>
         </div>
         <p className="mt-2 rounded-xl bg-zinc-100 px-3 py-2.5 text-sm"><span className="line-clamp-2 break-words">“{text}”</span></p>
-        <p className="mt-3 text-sm text-pretty text-ink-muted">{t('explain')}</p>
+        <p className="mt-3 text-sm text-pretty text-ink-muted">{t(threads ? 'explainThreads' : 'explain')}</p>
         {note && <p className="mt-1 text-sm text-pretty text-ink">{note}</p>}
         <div className="mt-4 flex flex-col gap-2.5">
           {toMimo
             ? <Way main icon={MessageCircle} name={t('mimo')} hint={t('mimoHint')} onClick={() => leave('ideas')} />
             : <Way main icon={Lightbulb} name={t('ready')} hint={readyHint} onClick={() => leave('ideas')} />}
-          <Way icon={LayoutTemplate} name={t('keep')} hint={t('keepHint')} onClick={() => leave('keep')} />
+          <Way icon={LayoutTemplate} name={t(threads ? 'keepThreads' : 'keep')} hint={t('keepHint')} onClick={() => leave('keep')} />
         </div>
       </div>
     </dialog>

@@ -137,7 +137,6 @@ export function ContentList({ posts, ideas, strategy }: ContentListProps) {
                 <li key={idea.id} className="group relative">
                   <OpenIdeaButton
                     id={idea.id}
-                    ready={idea.script !== null}
                     className={`${ITEM} pr-9 ${idea.id === selectedIdeaId ? ACTIVE : ''}`}
                   >
                     {(opening) => <>

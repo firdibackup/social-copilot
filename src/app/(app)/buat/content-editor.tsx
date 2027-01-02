@@ -8,7 +8,7 @@ import { ArrowLeft, RefreshCw } from 'lucide-react'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import { useRouter, useSearchParams } from 'next/navigation'
-import { useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { confirmDialog } from '@/components/confirm-dialog'
 import { CancelGenerationButton } from '@/components/cancel-generation-button'
 import { GenerationProgress } from './generation-progress'
@@ -356,10 +356,7 @@ export function ContentEditor({
   const [includeLogo, setIncludeLogo] = useState(hasLogo)
   const pickerRef = useRef<HTMLDialogElement>(null)
   const short = (cost: number) => credits !== null && cost > credits
-  // The trial covers only a new carousel: scripts, edits and captions open the upgrade dialog from the server's answer.
-  // A Boost idea's script is written by the worker from the whole article, not here from the summary.
-  // One picked in Mimo Chat waits too: its owner first sees the topic and picks a design, and only then is quota used.
-  const draft = useScriptText(post ? null : idea, trial === null && !short(TASK_CREDITS.content_script) && !boost && !backTo, defaultDensity, (text) => {
+  const draft = useScriptText(post ? null : idea, defaultDensity, (text) => {
     if (!storageFull(text)) setNotice({ tone: 'error', text: t('message5', { v0: text }) })
   },
     job,
@@ -852,7 +849,9 @@ export function ContentEditor({
   }
 
   // "Cari 10 ide konten" is asked about first, once per text, before anything reaches the AI.
-  const [asking, setAsking] = useState<{ way: 'write' | 'direct'; text: string } | null>(null)
+  const [asking, setAsking] = useState<{ way: 'write' | 'direct' | 'threads'; text: string } | null>(null)
+  /** Threads' composer waits for the answer to that question. */
+  const threadsAnswer = useRef<((go: boolean) => void) | null>(null)
   const keptTopic = useRef('')
   const startLock = useRef(false)
   const topicField = useRef<HTMLTextAreaElement>(null)
@@ -871,8 +870,22 @@ export function ContentEditor({
       startLock.current = false
     }
   }
+  /** The same question for a new chain on Threads; false keeps the text in its composer. */
+  async function confirmThreadsTopic(typed: string) {
+    const text = typed.trim()
+    if (keptTopic.current === text || !ideaRequest(text)) return true
+    return new Promise<boolean>((answer) => {
+      threadsAnswer.current = answer
+      setAsking({ way: 'threads', text })
+    })
+  }
+  const closeQuestion = useCallback((go = false) => {
+    setAsking(null)
+    threadsAnswer.current?.(go)
+    threadsAnswer.current = null
+  }, [])
   // The page is kept alive when it is left; a question still open there would block the next one.
-  useLayoutEffect(() => () => setAsking(null), [])
+  useLayoutEffect(() => () => closeQuestion(), [closeQuestion])
 
   const share = (cost: number) => formatCreditShare(cost, planCredits, locale)
   const quota = (cost: string) => t('message62', { v0: '≈ ', v1: cost })
@@ -1173,6 +1186,7 @@ export function ContentEditor({
                 editable={threadsEditable}
                 onCreated={openPost}
                 composerSlot={threadsFooter}
+                confirmTopic={confirmThreadsTopic}
                 credits={credits}
                 planCredits={planCredits}
                 writeCost={TASK_CREDITS.threads_write}
@@ -1409,9 +1423,14 @@ export function ContentEditor({
           toMimo={askMimo}
           note={mimoLeft === null ? null : mimoLeft === 0 ? startText('choice.noneLeft') : startText('choice.left', { count: mimoLeft })}
           readyHint={trial !== null ? startText('choice.readyHintFree') : startText('choice.readyHint', { cost: share(TASK_CREDITS.content_ideas) })}
-          onIdeas={() => { setAsking(null); findIdeas(asking.text, (href) => router.push(href)) }}
-          onKeep={() => { keptTopic.current = asking.text; setAsking(null); void startWith(asking.way) }}
-          onClose={() => { setAsking(null); topicField.current?.focus() }}
+          threads={asking.way === 'threads'}
+          onIdeas={() => { closeQuestion(); findIdeas(asking.text, (href) => router.push(href)) }}
+          onKeep={() => {
+            keptTopic.current = asking.text
+            closeQuestion(true)
+            if (asking.way !== 'threads') void startWith(asking.way)
+          }}
+          onClose={() => { closeQuestion(); topicField.current?.focus() }}
         />
       )}
       <PhotoPicker

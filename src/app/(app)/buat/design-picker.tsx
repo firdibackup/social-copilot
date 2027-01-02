@@ -132,7 +132,7 @@ function Tile({ mode, look, on, first, disabled, onPick, className = '', ...sour
         <LookCover mode={mode} look={look} width={280} {...source} />
         {look === AUTO_TEMPLATE && (
           <span className="absolute inset-0 flex items-end bg-gradient-to-t from-black/70 via-black/20 to-transparent p-2.5 text-white">
-            <span className="flex items-center gap-1 text-xs font-semibold"><Sparkles size={13} aria-hidden="true" />{t('autoBadge')}</span>
+            <Sparkles size={18} aria-hidden="true" />
           </span>
         )}
         {on && PICKED}

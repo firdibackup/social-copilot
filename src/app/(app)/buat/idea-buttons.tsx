@@ -6,53 +6,29 @@ import { LoaderCircle, ShieldCheck, Sparkles, X } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from 'react'
 import { useRouter } from 'next/navigation'
 import { alertDialog } from '@/components/confirm-dialog'
-import { useStorageFull } from '@/components/storage-full'
-import { deleteIdeaAction, generateIdeasAction, generateScriptAction, ideaJobAction } from './content-actions'
+import { deleteIdeaAction, generateIdeasAction, ideaJobAction } from './content-actions'
 import { saveBeforeNavigation } from './use-save-before-navigation'
 
-
-
-/** Enqueue before navigation: clicking an idea creates its durable draft exactly once. */
-export function OpenIdeaButton({ id, ready, className, children }: { id: string; ready: boolean; className: string; children: (opening: boolean) => ReactNode }) {
-  const t = useTranslations('editor.ideaButtons')
-
-  const FAILED = t('message1')
-
+/** Opens an idea with its title as the topic. Nothing is written and no quota is used until its owner asks for the slides. */
+export function OpenIdeaButton({ id, className, children }: { id: string; className: string; children: (opening: boolean) => ReactNode }) {
   const router = useRouter()
-  const storageFull = useStorageFull()
   const lock = useRef(false)
-  const [saving, setPending] = useState(false)
+  const [saving, setSaving] = useState(false)
   // Opening the idea's page takes a moment on the server: the row keeps its spinner until that page shows.
   const [opening, startOpening] = useTransition()
   const pending = saving || opening
-  const [error, setError] = useState<string | null>(null)
-  return <>
+  return (
     <button type="button" disabled={pending} aria-busy={pending} className={`${className} ${pending ? 'cursor-wait bg-accent-soft' : ''}`} onClick={async () => {
       if (lock.current) return
       lock.current = true
-      setPending(true)
-      setError(null)
-      if (!(await saveBeforeNavigation())) {
-        lock.current = false
-        setPending(false)
-        return
-      }
-      if (ready) {
-        startOpening(() => router.push(`/buat?ide=${id}`))
-        lock.current = false
-        setPending(false)
-        return
-      }
-      const result = await generateScriptAction(id).catch(() => ({ error: FAILED }))
-      if ('error' in result) setError(storageFull(result.error) ? null : result.error)
-      else startOpening(() => { router.push(`/buat?id=${result.postId}`); router.refresh() })
+      setSaving(true)
+      if (await saveBeforeNavigation()) startOpening(() => router.push(`/buat?ide=${id}`))
       lock.current = false
-      setPending(false)
+      setSaving(false)
     }}>
       {children(pending)}
     </button>
-    {error && <p role="alert" className="text-xs text-red-700">{error}</p>}
-  </>
+  )
 }
 
 /** How often the button looks at a search; one takes 30 to 90 seconds. */

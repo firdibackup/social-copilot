@@ -625,7 +625,7 @@
       {
         "target": "mimo-saran",
         "title": "Mulai dari pintasan",
-        "body": "Klik salah satu kartu: **Susun content pillar**, **5 ide minggu ini**, **Pelajari akun lain**, **Bedah konten terlaris**, **Ide dari konten terlaris**, atau **Jadwalkan minggu ini**. Mimo langsung mengerjakannya. **Pelajari akun lain** khusus paket Pro dan Max.",
+        "body": "Klik salah satu kartu: **Susun content pillar**, **5 ide minggu ini**, **Pelajari akun lain**, **Bedah konten terlaris**, **Ide dari konten terlaris**, atau **Jadwalkan minggu ini**. Mimo langsung mengerjakannya. **Pelajari akun lain** perlu langganan.",
         "image": "tur-mimo/pintasan.png",
         "alt": "Layar awal Mimo dengan enam kartu pintasan, dari Susun content pillar sampai Jadwalkan minggu ini"
       },
@@ -653,7 +653,7 @@
       {
         "target": "mimo-intel",
         "title": "Intel Kompetitor",
-        "body": "Nyalakan **Intel Kompetitor** supaya Mimo meriset akun Instagram lain secara lebih dalam. Tersedia di paket Pro dan Max.",
+        "body": "Nyalakan **Intel Kompetitor** supaya Mimo meriset akun Instagram lain secara lebih dalam. Perlu langganan.",
         "image": "tur-mimo/intel.png",
         "alt": "Sakelar Intel Kompetitor di kotak pesan Mimo"
       },
@@ -676,7 +676,7 @@
       {
         "target": "mimo-saran",
         "title": "Start from a shortcut",
-        "body": "Click a card: **Build content pillars**, **5 ideas for this week**, **Study another account**, **Break down top posts**, **Ideas from top posts**, or **Schedule this week**. Mimo gets to work right away. **Study another account** is for Pro and Max plans only.",
+        "body": "Click a card: **Build content pillars**, **5 ideas for this week**, **Study another account**, **Break down top posts**, **Ideas from top posts**, or **Schedule this week**. Mimo gets to work right away. **Study another account** needs a subscription.",
         "image": "tur-mimo/pintasan.png",
         "alt": "Mimo's start screen with six shortcut cards, from Build content pillars to Schedule this week"
       },
@@ -704,7 +704,7 @@
       {
         "target": "mimo-intel",
         "title": "Competitor Intel",
-        "body": "Turn on **Competitor Intel** so Mimo researches other Instagram accounts in more depth. Available on the Pro and Max plans.",
+        "body": "Turn on **Competitor Intel** so Mimo researches other Instagram accounts in more depth. Needs a subscription.",
         "image": "tur-mimo/intel.png",
         "alt": "Competitor Intel switch in the Mimo message box"
       },

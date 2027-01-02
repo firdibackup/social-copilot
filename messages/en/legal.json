@@ -232,7 +232,7 @@
   "refund": {
     "title": "Refund Policy",
     "intro": [
-      "This policy applies to all {app} subscription payments (the Pro and Max plans, monthly or paid in advance for several months) and is part of the <terms>Terms & Conditions</terms>."
+      "This policy applies to all {app} subscription payments (monthly or paid in advance for several months) and is part of the <terms>Terms & Conditions</terms>."
     ],
     "sections": [
       {

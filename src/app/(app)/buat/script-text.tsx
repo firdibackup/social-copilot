@@ -43,12 +43,11 @@ export interface ScriptText {
 }
 
 /**
- * A new post's text. An idea opened without a script gets one written at once; the owner edits its slides, or asks Mimo
- * to, and while they can be made they are saved on the idea by themselves.
+ * A new post's text. An idea opened without a script only fills in the topic: its slides are written once the owner asks
+ * for them. They edit the slides, or ask Mimo to, and while they can be made they are saved on the idea by themselves.
  */
 export function useScriptText(
   idea: Idea | null,
-  canWrite: boolean,
   /** How much text the AI puts on each slide when it writes the script. */
   density: TextDensity,
   onError: (message: string) => void,
@@ -84,7 +83,6 @@ export function useScriptText(
   const queued = job?.status === 'pending' || job?.status === 'running'
   const scriptKey = JSON.stringify(idea?.script ?? null)
   const [seenScript, setSeenScript] = useState(scriptKey)
-  const started = useRef(false)
   const filled = slides?.filter((slide) => !isBlankSlide(slide))
   const parsed = slides && parseScript(filled?.length ? filled : slides, locale)
   const read = parsed ? ('error' in parsed ? parsed : { intro: '', script: parsed.script }) : readScriptText(topic, locale)
@@ -139,11 +137,11 @@ export function useScriptText(
     return () => window.removeEventListener('beforeunload', warn)
   }, [unsaved])
 
-  async function write(rewrite: boolean) {
+  async function write() {
     if (!idea || writeLock.current || queued) return
     writeLock.current = true
     setWriting(true)
-    const result = await generateScriptAction(idea.id, density, rewrite).catch(() => ({ error: FAILED }))
+    const result = await generateScriptAction(idea.id, density, true).catch(() => ({ error: FAILED }))
     writeLock.current = false
     setWriting(false)
     if ('error' in result) {
@@ -157,15 +155,6 @@ export function useScriptText(
     router.refresh()
   }
 
-  const writeFirst = useEffectEvent(() => {
-    if (idea && !job && canWrite) void write(false)
-  })
-  useEffect(() => {
-    if (started.current) return
-    started.current = true
-    writeFirst()
-  }, [])
-
   return {
     topic,
     setTopic,
@@ -178,7 +167,7 @@ export function useScriptText(
     writing: writing || queued,
     saveState: !idea || !slides ? null : saving ? t('message3') : saveError ? null : unsaved ? t('message4') : t('message5'),
     saveError: idea && slides ? saveError : null,
-    write: () => write(true),
+    write,
   }
 }
 
