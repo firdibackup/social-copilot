@@ -1534,7 +1534,6 @@
         "more": "Get more posts from your Instagram",
         "other": "Another account",
         "upload": "Upload a sample",
-        "used": "Used for all slides. Tap again to remove.",
         "empty": "No carousels on your Instagram yet. Type another account or upload an example.",
         "failed": "Posts could not be loaded",
         "retry": "Try again",
@@ -1551,9 +1550,6 @@
         "title": "Or follow a Carousely example",
         "all": "Search and see all",
         "allShort": "All"
-      },
-      "style": {
-        "title": "Or just pick a style"
       },
       "size": "Colors, image size & logo",
       "close": "Close",
@@ -1574,7 +1570,10 @@
         "wisata": "Travel",
         "kesehatan": "Health"
       },
-      "names": { "daun": "Minimalist leaf", "hijau": "Minimalist green", "krem": "Minimalist cream" }
+      "names": { "daun": "Minimalist leaf", "hijau": "Minimalist green", "krem": "Minimalist cream" },
+      "none": "You can also skip this. The AI uses Carousely's signature style.",
+      "used": "Used for all slides: <b>{name}</b>",
+      "release": "Remove"
     }
   },
   "slideEdits": {

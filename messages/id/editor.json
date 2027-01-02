@@ -1534,7 +1534,6 @@
         "more": "Ambil post lain dari Instagram-mu",
         "other": "Akun lain",
         "upload": "Unggah contoh",
-        "used": "Dipakai untuk semua slide. Ketuk lagi untuk melepas.",
         "empty": "Belum ada carousel di Instagram-mu. Tulis nama akun lain atau unggah contoh.",
         "failed": "Post belum bisa dimuat",
         "retry": "Coba lagi",
@@ -1551,9 +1550,6 @@
         "title": "Atau tiru contoh dari Carousely",
         "all": "Cari dan lihat semua",
         "allShort": "Semua"
-      },
-      "style": {
-        "title": "Atau pilih gaya saja"
       },
       "size": "Warna, ukuran gambar & logo",
       "close": "Tutup",
@@ -1574,7 +1570,10 @@
         "wisata": "Wisata",
         "kesehatan": "Kesehatan"
       },
-      "names": { "daun": "Minimalis daun", "hijau": "Minimalis hijau", "krem": "Minimalis krem" }
+      "names": { "daun": "Minimalis daun", "hijau": "Minimalis hijau", "krem": "Minimalis krem" },
+      "none": "Tidak memilih contoh juga boleh. AI memakai gaya andalan Carousely.",
+      "used": "Dipakai untuk semua slide: <b>{name}</b>",
+      "release": "Lepas"
     }
   },
   "slideEdits": {

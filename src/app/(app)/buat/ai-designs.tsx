@@ -9,7 +9,7 @@ import { InstagramIcon } from '@/components/platform-icons'
 import { MAX_REFERENCES, type BrandReference } from '@/lib/brand-options'
 import { TemplateGallery } from './acuan-pool-panel'
 import { AUTO_STYLE, groupReference, type AiStyle } from './design-panel'
-import { AI_STYLES, aiTile, LookCover, useLookText, type LookSource } from './design-picker'
+import { aiTile, useLookText, type LookSource } from './design-picker'
 import type { AcuanState } from './reference-picker'
 import { SheetDialog } from './sheet-dialog'
 
@@ -51,8 +51,8 @@ interface AiDesignsProps extends LookSource {
 }
 
 /**
- * The tab Desain AI: an Instagram design first, then Carousely's examples, then a style. One choice across the three;
- * a tap on the one in use puts it back to Otomatis.
+ * The tab Desain AI: an Instagram design first, then Carousely's examples. One choice across the two; a tap on the one
+ * in use, or the line under them, puts it back to Otomatis. That line also names a style an older draft was saved with.
  */
 export function AiDesigns({ acuan, instagramUsername, attachedCover, onChange, disabled, options, ...source }: AiDesignsProps) {
   const t = useTranslations('editor.design.ways')
@@ -113,7 +113,6 @@ export function AiDesigns({ acuan, instagramUsername, attachedCover, onChange, d
                 </button>
               )}
             </div>
-            {shown.some((group) => groupReference(group.id) === look) && <p role="status" className="mt-2 text-[13px] text-pretty text-accent-deep">{t('ig.used')}</p>}
             <div className="mt-2 flex flex-wrap gap-2 md:hidden">{account}{upload}</div>
           </>
         ) : (
@@ -158,22 +157,14 @@ export function AiDesigns({ acuan, instagramUsername, attachedCover, onChange, d
         </section>
       )}
 
-      <section aria-label={t('style.title')}>
-        <h3 className="text-sm font-semibold text-ink">{t('style.title')}</h3>
-        <div className="mt-2.5 flex flex-wrap gap-2">
-          {AI_STYLES.map((style) => {
-            const on = style === look
-            return (
-              <button key={style} type="button" aria-pressed={on} disabled={disabled} onClick={() => onChange(on ? AUTO_STYLE : style)}
-                className={`inline-flex min-h-11 items-center gap-2 rounded-full bg-white py-1 pr-3.5 pl-1.5 text-[13px] font-medium transition-shadow focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-60 md:min-h-10 ${on ? 'text-accent-deep shadow-[0_0_0_2px_var(--color-accent)]' : 'text-ink shadow-[0_0_0_1px_var(--color-zinc-300)] enabled:hover:shadow-[0_0_0_1px_var(--color-accent)]'}`}>
-                <span className="flex size-7 shrink-0 items-center overflow-hidden rounded-full"><span className="w-full shrink-0"><LookCover mode="ai" look={style} width={56} {...source} /></span></span>
-                {nameOf(style)}
-                {on && <Check size={14} strokeWidth={3} aria-hidden="true" />}
-              </button>
-            )
-          })}
-        </div>
-      </section>
+      {look && !attachedCover && (look === AUTO_STYLE
+        ? <p className="text-[13px] text-pretty text-ink-muted">{t('none')}</p>
+        : (
+          <div className="flex flex-wrap items-center gap-x-3">
+            <p role="status" className="min-w-0 text-[13px] text-pretty text-ink">{t.rich('used', { name: nameOf(look), b: (text) => <b className="font-semibold">{text}</b> })}</p>
+            <button type="button" onClick={() => onChange(AUTO_STYLE)} disabled={disabled} className="inline-flex min-h-11 items-center text-[13px] font-semibold text-accent hover:underline disabled:opacity-60">{t('release')}</button>
+          </div>
+        ))}
 
       {options && (
         <button type="button" onClick={() => setSheet('size')} disabled={disabled} className="-my-2 inline-flex min-h-11 items-center gap-0.5 text-[13px] font-semibold text-accent hover:underline disabled:opacity-60">{t('size')}<ChevronRight size={15} aria-hidden="true" /></button>

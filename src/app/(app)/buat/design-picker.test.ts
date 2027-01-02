@@ -2,10 +2,11 @@ import { describe, expect, it, vi } from 'vitest'
 import en from '../../../../messages/en/editor.json'
 import id from '../../../../messages/id/editor.json'
 import { OFFERED_SETS } from '@/content/templates'
-import { AUTO_TEMPLATE } from '@/app/(app)/buat/design-panel'
+import { AUTO_STYLE, AUTO_TEMPLATE } from '@/app/(app)/buat/design-panel'
 import type { BrandReference } from '@/lib/brand-options'
+import { DESIGN_STYLE_IDS } from '@/lib/design-styles'
 import { shownGroups } from './ai-designs'
-import { AI_STYLES, aiTile, extraSet, readyExamples, rowSets } from './design-picker'
+import { aiTile, extraSet, readyExamples, rowSets } from './design-picker'
 
 vi.mock('./template-picker', () => ({ brandedPreview: vi.fn(), TemplateThumb: vi.fn(), KindFilter: vi.fn(), kindNames: vi.fn() }))
 vi.mock('@/components/font-previews', () => ({}))
@@ -29,9 +30,8 @@ describe('the template row', () => {
 })
 
 describe('the AI design tiles', () => {
-  it('has Otomatis and at least eight styles, named in both languages', () => {
-    expect(AI_STYLES.length).toBeGreaterThanOrEqual(9)
-    for (const style of AI_STYLES) for (const texts of [id, en]) {
+  it('can still name every style an older draft was saved with, in both languages', () => {
+    for (const style of [AUTO_STYLE, ...DESIGN_STYLE_IDS]) for (const texts of [id, en]) {
       expect((texts.design.looks as Record<string, { name: string; hint: string }>)[style], style).toMatchObject({ name: expect.any(String), hint: expect.any(String) })
     }
   })

@@ -25,9 +25,6 @@ export const rowSets = (extra: string | null): string[] => [AUTO_TEMPLATE, ...(e
 /** The set the row has to add to show what is picked; null when it has it already. */
 export const extraSet = (slug: string): string | null => (rowSets(null).includes(slug) ? null : slug)
 
-/** The styles a carousel can be drawn in, Otomatis first. A style is offered only once real slides looked like its cover. */
-export const AI_STYLES = [AUTO_STYLE, 'minimalis', 'bold', 'elegan', 'ceria', 'editorial', 'profesional', 'natural', 'tech'] as const satisfies readonly AiStyle[]
-
 /** Carousely's ready examples, each one whole carousel. */
 export interface ReadyExample {
   reference: string

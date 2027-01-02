@@ -17,7 +17,8 @@ export function SheetDialog({ open, wide, title, closeLabel, onClose, children }
           <button type="button" onClick={onClose} aria-label={closeLabel} className="-mr-2 flex size-11 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-zinc-100 hover:text-ink"><X size={18} aria-hidden="true" /></button>
         </div>
       )}
-      <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:thin] ${title ? 'p-4 sm:p-5' : ''}`}>{open && children}</div>
+      {/* flex-auto, not flex-1: Safari counts flex-1's 0% as no height at all here and flattens the dialog. */}
+      <div className={`min-h-0 flex-auto overflow-y-auto overscroll-contain [scrollbar-width:thin] ${title ? 'p-4 sm:p-5' : ''}`}>{open && children}</div>
     </dialog>
   )
 }
