@@ -51,6 +51,9 @@ const ASKS_IDEAS = [
   `^(?:${NUMBER} )?${IDEA} ${IDEA_TO_CONTENT}${CONTENT}\\b.* (?:dong|donk|pls|please)$`,
   // 10 ide konten, and nothing else: as a topic it would be empty
   `^(?:${NUMBER} )?${IDEA} ${IDEA_TO_CONTENT}${CONTENT}(?: (?:instagram|ig))?$`,
+  // 10 ide konten untuk cafe: a count of content ideas is a list, whatever follows (CEO, 2 Jan 2027)
+  `^${NUMBER} ${words('ide', 'idee', 'ide2')} ${IDEA_TO_CONTENT}(?:${CONTENT}|caption)\\b`,
+  `^${NUMBER} (?:${CONTENT_IDEAS_EN}|${IDEAS_FOR_CONTENT_EN}|caption ideas)\\b`,
   // carikan topik yang lagi rame, riset tren konten minggu ini
   `^${OPENING}${ASK} ${BETWEEN}(?:ide|topik|tema) (?:yg|yang) (?:lagi |sedang )?(?:tren|trend|trending|viral|rame|ramai)\\b`,
   `^${OPENING}(?:riset|cari|cek) (?:tren|trend) (?:${CONTENT}|ig|instagram|tiktok)\\b`,
