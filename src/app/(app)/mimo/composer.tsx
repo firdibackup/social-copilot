@@ -182,7 +182,7 @@ export function ChatComposer({ busy, deepSearch, researchDaily, onToggleDeepSear
           placeholder={t('placeholder')}
           aria-label={t('message')}
           data-mimo-field=""
-          className="block w-full bg-transparent px-3 pt-3 pb-1 text-base leading-6 text-ink placeholder:text-ink-soft focus:outline-none"
+          className="block w-full border-0 bg-transparent px-3 pt-3 pb-1 text-base leading-6 text-ink placeholder:text-ink-soft focus:outline-none"
         />
         <div className="flex items-center gap-2 px-2 pt-1 pb-2">
           <input ref={picker} type="file" accept={ATTACHMENT_ACCEPT} multiple onChange={pick} className="hidden" />

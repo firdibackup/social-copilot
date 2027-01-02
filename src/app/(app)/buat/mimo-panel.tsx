@@ -237,7 +237,10 @@ export function MimoPanel({ trial, chat, mode, blocked, slides, caption, target,
       </div>
       <div className="shrink-0 space-y-2.5 border-t border-hairline px-4 pt-3 pb-4">
         {blocked ? <p role="status" className="text-sm text-ink-muted">{blocked}</p> : (
-          <MimoSuggestions mode={mode} slides={slides ?? []} target={target ?? null} turns={turns} disabled={off} onSend={(words) => void chat.send(words)} />
+          // While a phone's keyboard is open the room goes to the text and its send button.
+          <div className="in-[[data-keyboard]]:hidden [@media(max-height:34rem)]:hidden">
+            <MimoSuggestions mode={mode} slides={slides ?? []} target={target ?? null} turns={turns} disabled={off} onSend={(words) => void chat.send(words)} />
+          </div>
         )}
         {target && (
           <p className="inline-flex min-h-8 items-center gap-1 self-start rounded-lg bg-accent-soft pl-2.5 text-xs font-medium text-accent">

@@ -896,8 +896,10 @@ export function ContentEditor({
   // The steps of a new Instagram post: the topic, its slides to check, and the carousel being made.
   const composing = showAcuan && media.length === 0 && !draft.writing && job?.kind !== 'content'
   const cards = composing ? draft.slides : null
+  // An attached image nobody can read: back to the topic, where it can be swapped or its text typed.
+  const unreadable = job?.status === 'failed' && job.error === PICTURE_UNREADABLE
   // The slides couldn't be written: asked again from where the preview says why.
-  const unwritten = composing && !cards && job?.kind === 'script'
+  const unwritten = composing && !cards && job?.kind === 'script' && !unreadable
   const starting = composing && !cards && !unwritten && !boost
 
   const { page, noticeScroll } = useFirstSlideInSight(draft.writing, cards !== null)
@@ -1181,6 +1183,7 @@ export function ContentEditor({
             <div className="flex flex-col gap-4 md:pt-2">
               {back}
               <StartHead checked={checked} />
+              {unreadable && <Notice tone="warning">{jobError(job.error)}</Notice>}
               <TopicCard
                 text={draft.topic}
                 onText={(text) => { draft.setTopic(text); picture.clearError() }}
