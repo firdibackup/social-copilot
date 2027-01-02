@@ -39,16 +39,19 @@ function Choices({ picker, library, loading, error, onRetry, onUploaded }: Slide
   const [kind, setKind] = useState<string | null>(null)
   const { slide, groups, choose } = picker
   const shown = new Set(slide?.photos?.list.map((photo) => photo.id))
-  const free = library.filter((asset) => !shown.has(asset.id))
-  const found = findPhotos(free, query, kind)
+  // The slide's own photo stays in the list, marked, in front.
+  const all = [...library].sort((a, b) => Number(shown.has(b.id)) - Number(shown.has(a.id)))
+  const found = findPhotos(all, query, kind)
   const searching = query.trim() !== '' || kind !== null
-  const byId = new Map(free.map((asset) => [asset.id, asset]))
-  const best = slide && !searching ? rankPhotos(slide, groups).flatMap((photo) => (photo.fit > 0 ? byId.get(photo.id) ?? [] : [])).slice(0, BEST) : []
+  const byId = new Map(library.map((asset) => [asset.id, asset]))
+  const inUse = searching ? [] : all.filter((asset) => shown.has(asset.id))
+  const best = slide && !searching
+    ? [...inUse, ...rankPhotos(slide, groups).flatMap((photo) => (photo.fit > 0 && !shown.has(photo.id) ? byId.get(photo.id) ?? [] : []))].slice(0, Math.max(BEST, inUse.length)) : []
   const rest = found.filter((asset) => !best.includes(asset))
   const own = library.some((asset) => asset.origin !== 'ai')
-  const kinds = KINDS.filter((value) => free.some((asset) => photoKind(asset) === value))
+  const kinds = KINDS.filter((value) => library.some((asset) => photoKind(asset) === value))
   // Finished slides stand apart, at the end: they are not photos of the owner.
-  const made = free.some((asset) => asset.origin === 'ai')
+  const made = library.some((asset) => asset.origin === 'ai')
   const chips = [null, ...(kinds.length > 1 ? kinds : []), ...(made ? ['ai' as const] : [])]
   const upload = <UploadButton onUploaded={(assets) => { onUploaded(assets); if (assets[0]) choose(assets[0].id) }} />
 
@@ -56,11 +59,15 @@ function Choices({ picker, library, loading, error, onRetry, onUploaded }: Slide
     <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5">
       {assets.map((asset) => {
         const name = photoName(asset, groups) ?? (asset.origin === 'ai' ? t('kinds.ai') : t('photo'))
+        const here = shown.has(asset.id)
+        const elsewhere = here ? null : picker.usedOn(asset.id)
+        const mark = here ? t('picker.inUse') : elsewhere && t('picker.usedOn', { number: elsewhere })
         return (
           <li key={asset.id} className="min-w-0">
-            <button type="button" onClick={() => choose(asset.id)} title={name}
-              className="group block w-full text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
-              <Thumbnail id={asset.id} src={asset.url} size={256} className="aspect-square w-full rounded-xl border border-hairline object-cover transition-colors group-hover:border-accent" />
+            <button type="button" onClick={() => (here ? picker.close() : choose(asset.id))} title={name} aria-pressed={here}
+              className="group relative block w-full text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">
+              <Thumbnail id={asset.id} src={asset.url} size={256} className={`aspect-square w-full rounded-xl border object-cover transition-colors group-hover:border-accent ${here ? 'border-accent ring-2 ring-accent' : 'border-hairline'}`} />
+              {mark && <span className={`absolute top-1.5 left-1.5 rounded-full px-2 py-0.5 text-[11px] leading-4 font-semibold ${here ? 'bg-accent text-white' : 'bg-white/95 text-ink'}`}>{mark}</span>}
               <span className="mt-1 block truncate text-xs text-ink">{name}</span>
             </button>
           </li>

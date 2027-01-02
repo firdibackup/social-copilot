@@ -105,6 +105,12 @@ export function SlidePhotoRow({ tools, index, readOnly, asked, onLook }: { tools
           <button type="button" onClick={() => setEditing(alive[0].id)} className={`${LINE_BUTTON} text-accent`}>{t('edit.start')}</button>
         </p>
       )}
+      {asked && !readOnly && !offer && !asks && !changing && !undo && alive.length > 0 && (
+        <p className="mt-1.5 flex flex-wrap items-center gap-x-3 text-sm text-ink">
+          {t('same')}
+          <button type="button" onClick={() => tools.pick(index, alive[0].id)} className={`${LINE_BUTTON} text-accent`}>{t('offerYes')}</button>
+        </p>
+      )}
       {offer && (
         <div className="mt-2 flex items-start gap-2">
           <Thumbnail id={offer.id} src={offer.url} size={96} className="size-7 shrink-0 rounded-lg object-cover" />

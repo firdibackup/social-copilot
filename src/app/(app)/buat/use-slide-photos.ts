@@ -158,6 +158,8 @@ export function useSlidePhotos({ slides, onChange, topic, writing, library, read
       slide: picking ? shown?.[picking.index] ?? null : null,
       groups,
       close: () => setPicking(null),
+      /** The first other slide that shows this photo, as the owner counts them. */
+      usedOn: (id: string): number | null => (shown?.findIndex((other, at) => at !== picking?.index && other.photos?.list.some((photo) => photo.id === id)) ?? -1) + 1 || null,
       choose: (id: string) => {
         if (!picking || !shown) return
         const list = shown[picking.index].photos?.list ?? []

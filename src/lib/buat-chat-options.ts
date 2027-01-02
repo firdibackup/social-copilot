@@ -96,6 +96,29 @@ const SLIDE_FIELDS = ['label', 'title', 'body', 'visual'] as const
 const sameField = (a: ScriptSlide, b: ScriptSlide, field: (typeof SLIDE_FIELDS)[number]) => (a[field] ?? '').trim() === (b[field] ?? '').trim()
 const samePhotos = (a: ScriptSlide, b: ScriptSlide) => JSON.stringify(a.photos) === JSON.stringify(b.photos)
 
+const PICTURE_WORD = /\b(gambar|foto|ilustrasi|visual|aset|pictures?|photos?|images?|illustrations?)(nya)?\b/i
+const CHANGE_WORD = /\w*(ganti|ubah|tukar|sesuai|cocok|selaras)\w*|\b(chang|swap|replac|updat|adjust|match)\w*/i
+const ADMITS = /petunjuk|masih|tetap|belum|tidak|tombol|\?|\bnote\b|instruction|still|stays?|not\b|n't|button/i
+
+/**
+ * Mimo's words about slides whose photos stayed: a sentence that says the picture was changed goes, and the truth comes
+ * instead. Its changes reach the text and the picture's note only; the photo is the owner's to swap.
+ */
+export function honestReply(reply: string, before: readonly ScriptSlide[], after: readonly ScriptSlide[], locale: 'id' | 'en'): string {
+  const changed = [...changedSlides(before, after)]
+  if (before.length !== after.length || changed.length === 0) return reply
+  if (!changed.every((index) => after[index].photos?.list.length && samePhotos(before[index], after[index]))) return reply
+  const sentences = reply.split(/(?<=[.!?])\s+/)
+  const honest = sentences.filter((sentence) => !PICTURE_WORD.test(sentence) || !CHANGE_WORD.test(sentence) || ADMITS.test(sentence))
+  if (honest.length === sentences.length) return reply
+  const numbers = changed.map((index) => index + 1).join(', ')
+  const words = changed.some((index) => !sameField(before[index], after[index], 'title') || !sameField(before[index], after[index], 'body'))
+  const did = locale === 'en'
+    ? `I changed the ${words ? 'text' : 'picture note'} of slide ${numbers}.`
+    : `${words ? 'Teks' : 'Petunjuk gambar'} slide ${numbers} sudah kuubah.`
+  return [...(honest.length > 0 ? honest : [did]), locale === 'en' ? 'The photo is still the same.' : 'Fotonya masih sama.'].join(' ')
+}
+
 /** The photos of `other` in `slide`, unless the owner picked others since `from`. */
 function takePhotos(slide: ScriptSlide, from: ScriptSlide, to: ScriptSlide, other: ScriptSlide): ScriptSlide {
   if (samePhotos(from, to) || (slide.photos?.by === 'owner' && !samePhotos(slide, from))) return slide

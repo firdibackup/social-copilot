@@ -7,7 +7,7 @@ import type { AccountScope } from './auth'
 import { loadBoostSource } from './boost-job'
 import type { BoostStory } from './boost-script'
 import { getContentLanguage } from './brand'
-import { changedSlides, CHAT_MESSAGE_MAX, markAsked, readChatTurns, readTarget, sameSlides, SLIDE_WISH_MAX, type ChatAnswer, type ChatTarget, type ChatTurn, type SlideWish } from './buat-chat-options'
+import { changedSlides, CHAT_MESSAGE_MAX, honestReply, markAsked, readChatTurns, readTarget, sameSlides, SLIDE_WISH_MAX, type ChatAnswer, type ChatTarget, type ChatTurn, type SlideWish } from './buat-chat-options'
 import { CAPTION_MAX_LENGTH } from './caption'
 import { isObject, lengthOf, truncate } from './content-basics'
 import { describeWritingBrand, VISUAL_RULE } from './content-ai'
@@ -56,6 +56,7 @@ const SCRIPT_EDITOR = `Kamu Mimo, teman membuat konten di aplikasi ini. Pemilik 
 MENGUBAH
 - Hanya yang dia minta yang berubah. Slide dan baris lain disalin persis, termasuk baris "Gambar:". Sebagian mungkin dia tulis sendiri, jadi jangan dikembalikan ke tulisan lama.
 - "Gambar", "foto", "ilustrasi", "visual", atau "aset" berarti baris "Gambar:". Kalau dia hanya bicara soal gambar, teks slidenya tidak berubah, dan sebaliknya. Kalau isi slide berubah sampai gambarnya tidak cocok lagi, sesuaikan juga gambarnya.
+- Baris "Gambar:" hanya petunjuk. Foto yang sudah terpasang di slide (FOTO TERPASANG) tidak ikut berganti. Kalau yang kamu ubah baris itu di slide berfoto, bilang petunjuk gambarnya yang berubah dan fotonya masih sama, dan jangan pernah bilang gambar atau fotonya sudah diganti. Menggantinya lewat tombol "Ganti foto" di bawah slide itu.
 - ${VISUAL_RULE} Permintaan gambar dari pemilik akun menang atas aturan ini, selain teks, logo, dan tokoh terkenal.
 - Kalau dia tidak menyebut bagian mana, yang dia maksud adalah YANG SEDANG DIBUKA (kalau ada), dan hanya itu yang berubah. Kalau dia menyebut slide lain, pembuka, atau semuanya, ikuti kata-katanya.
 - Slide yang belum punya baris "Gambar:" boleh dibiarkan: artinya AI yang memilih. Isi hanya kalau diminta.
@@ -117,6 +118,7 @@ const seen = (text: string, picture?: string | null): ChatMessage['content'] =>
   (picture ? [{ type: 'text', text }, { type: 'image_url', image_url: { url: picture } }] : text)
 
 export function buildCarouselChatMessages({ idea, brief, story, brand, slides, target, picture, pictureRole }: ScriptChat, turns: readonly ChatTurn[], message: string, language: ContentLanguage): ChatMessage[] {
+  const withPhoto = slides.flatMap((slide, index) => (slide.photos?.list.length ? [index + 1] : []))
   return [system(SCRIPT_EDITOR, language), ...earlier(turns), {
     role: 'user',
     content: seen([
@@ -124,6 +126,7 @@ export function buildCarouselChatMessages({ idea, brief, story, brand, slides, t
       brief && `Catatan ide:\n${quote(brief)}`,
       story && `Berita (${story.source}${story.date ? `, ${story.date}` : ''}):\n${quote(`${story.title}\n${story.article || story.summary}`)}`,
       '', `SKRIP SEKARANG (${slides.length} slide)`, scriptToText(slides),
+      withPhoto.length > 0 && `FOTO TERPASANG: Slide ${withPhoto.join(', ')}`,
       ...(target && slides[target.slide] ? ['', `YANG SEDANG DIBUKA: ${target.part === 'picture' ? `baris "Gambar:" di Slide ${target.slide + 1}` : `Slide ${target.slide + 1}`}`] : []),
       ...(picture ? ['', 'GAMBAR TERLAMPIR: satu gambar dari pemilik akun ada di pesan ini. Gambar itu ikut saat slidenya dibuat. ' + PICTURE_IS_FOR[pictureRole ?? 'unsaid'] + ' Jangan bilang sudah terpasang.'] : []),
       '', 'PERMINTAAN PEMILIK AKUN', message,
@@ -284,7 +287,7 @@ async function askAboutScript({ userId, accountId }: AccountScope, body: Record<
       if (best.problem) throw new ChatError('answer', best.problem)
     }
     const slides = best.script && !sameSlides(best.script, before) ? await withPhotos(userId, accountId, idea.title, before, markAsked(before, best.script)) : null
-    return { reply: best.reply, slides, caption: null, wishes: [], unsure: slides ? best.unsure : [], ...(picture && { picture: true }) }
+    return { reply: slides ? honestReply(best.reply, before, slides, locale) : best.reply, slides, caption: null, wishes: [], unsure: slides ? best.unsure : [], ...(picture && { picture: true }) }
   })
 }
 
