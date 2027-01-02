@@ -174,7 +174,7 @@ export function ContentList({ posts, ideas, strategy }: ContentListProps) {
 
 function ListSection({ id, title, count, action, children }: { id?: string; title: string; count: number; action?: ReactNode; children: ReactNode }) {
   return (
-    <section id={id} tabIndex={id ? -1 : undefined} className="mt-3 scroll-mt-4 rounded-lg first:mt-0">
+    <section id={id} tabIndex={id ? -1 : undefined} className="mt-3 scroll-mt-4 rounded-lg first:mt-0 focus:bg-accent-soft focus:ring-2 focus:ring-accent/40 focus:ring-offset-4 focus:ring-offset-accent-soft focus:outline-none">
       <div className="flex items-center gap-2 border-b border-hairline pt-2 pb-2">
         <h2 className="text-[11px] font-medium tracking-wide text-ink-muted uppercase">{title}</h2>
         <span className="text-[11px] text-ink-muted">{count}</span>
