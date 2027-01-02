@@ -41,7 +41,7 @@ interface Upload {
 }
 
 /** A picture for Mimo to look at again in the next messages. Without it Mimo still sees it in this one. */
-const keepPicture = (userId: string, bytes: Buffer): Promise<string | null> =>
+const keepPicture = (userId: string, bytes: Uint8Array): Promise<string | null> =>
   saveAttachment(userId, { bytes }).catch((error: unknown) => {
     console.error('[mimo] gambar gagal disimpan:', describeError(error))
     return null
