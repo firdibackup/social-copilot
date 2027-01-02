@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  ATTACHED_PHOTO, assignPhotos, carryOwnerPhotos, composeScene, listPhotos, matchScriptPhotos, parseScene, photoCodes, photoForScene, photoScore, placeAttachedPhoto,
+  ATTACHED_PHOTO, assignPhotos, betterPhoto, carryOwnerPhotos, composeScene, listPhotos, matchScriptPhotos, openAutoPhotos, parseScene, photoCodes, photoForScene, photoScore, placeAttachedPhoto,
   readPhotoIds, readScriptPhotos, slidePhotoPlan, usablePhotos, type ScriptPhotos,
 } from './slide-photos'
 
@@ -95,13 +95,29 @@ describe("the photos on a script's slides", () => {
 
   it("stay with the owner's pick, also an emptied slide and a rewritten text", () => {
     const slides = [text('Kamar mandi', 'Wastafel', picked(id(1))), text('Kamar anak', 'Loft', picked())]
-    expect(matchScriptPhotos(slides, groups, 'Rumah Villa', { changed: () => true })).toEqual(slides)
+    expect(matchScriptPhotos(openAutoPhotos(slides), groups, 'Rumah Villa')).toEqual(slides)
     expect(matchScriptPhotos(slides, groups, 'Rumah Villa', { written: true })).toEqual(slides)
   })
 
-  it('follow a changed slide and leave the others alone', () => {
-    const slides = [text('Kamar mandi', 'Kamar mandi dengan wastafel', auto(id(3))), text('Kamar mandi', 'Kamar mandi', auto(id(5)))]
-    expect(ids(matchScriptPhotos(slides, [villa], 'Rumah Villa', { changed: (index) => index === 0 }))).toEqual([[id(4)], [id(5)]])
+  it('never swap by themselves: a better one is offered', () => {
+    const slide = text('Kamar mandi', 'Kamar mandi dengan wastafel', auto(id(3)))
+    expect(matchScriptPhotos([slide], [villa], 'Rumah Villa')).toEqual([slide])
+    expect(betterPhoto(slide, [villa], new Set([id(3)]))).toBe(id(4))
+    expect(betterPhoto(slide, [villa], new Set([id(3), id(4), id(5)]))).toBeNull()
+    expect(betterPhoto({ ...slide, photos: picked(id(3)) }, [villa], new Set())).toBeNull()
+    expect(betterPhoto({ ...slide, photos: picked() }, [villa], new Set())).toBeNull()
+    expect(betterPhoto({ ...slide, photos: auto(ATTACHED_PHOTO) }, [villa], new Set())).toBeNull()
+  })
+
+  it('are offered to a slide without one only when they clearly fit', () => {
+    const coffee = [{ id: 'g', title: 'Es Kopi Susu', photos: [{ id: id(1), tags: ['es kopi susu'] }] }]
+    expect(betterPhoto(text('Es kopi susu segar', '', auto()), coffee, new Set())).toBe(id(1))
+    expect(betterPhoto(text('Cara memilih kopi', '', auto()), coffee, new Set())).toBeNull()
+  })
+
+  it('are chosen again when the whole script is new', () => {
+    const slides = [text('Kamar mandi', 'Kamar mandi dengan wastafel', auto(id(3)))]
+    expect(ids(matchScriptPhotos(openAutoPhotos(slides), [villa], 'Rumah Villa'))).toEqual([[id(4)]])
   })
 
   it("keep the owner's picks when the script is written anew with fewer or other slides", () => {

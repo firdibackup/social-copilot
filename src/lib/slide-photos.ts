@@ -229,52 +229,61 @@ export function assignPhotos<T extends PhotoSlide>(slides: T[], groups: PhotoGro
 interface MatchableSlide { title: string; body: string; visual?: string; photos?: ScriptPhotos }
 
 /**
- * The photos of a script's slides, checked and filled in by assignPhotos: no AI request of its own. What the owner
- * chose stays, and what an earlier match chose stays too.
+ * The photos of a script's slides, checked and filled in by assignPhotos: no AI request of its own. A photo once on a
+ * slide stays there, whoever chose it and however the text changes (owner's team, 2 Jan 2027: it never swaps by itself);
+ * one that fits better is only offered (betterPhoto).
  * - `written`: the slides come from the writer, so their automatic photos are its picks, to be checked, and a slide it
  *   left without one has none. Without it a slide nothing fits stays unmatched, for the planner to choose later.
- * - `changed`: this slide's text or picture is new; its automatic photo gives way to one that clearly fits better.
  */
-export function matchScriptPhotos<T extends MatchableSlide>(
-  slides: T[],
-  groups: PhotoGroup[],
-  topic: string,
-  { written = false, changed = () => false }: { written?: boolean; changed?: (index: number) => boolean } = {},
-): T[] {
-  const all = groups.flatMap((group) => group.photos)
-  if (all.length === 0) return slides
-  const says = (slide: T) => `${slide.visual ?? ''} ${slide.title} ${slide.body}`
-  const used = new Set(slides.flatMap((slide) => slide.photos?.list.map((photo) => photo.id) ?? []))
-  const current = slides.map((slide, index) => {
-    const { photos } = slide
-    if (!photos || photos.by === 'owner' || photos.list.length === 0 || !changed(index)) return slide
-    const fits = (photo: GroupPhoto) => photoScore(photo.tags, says(slide))
-    const now = Math.max(0, ...all.filter((photo) => photos.list.some((item) => item.id === photo.id)).map(fits))
-    const better = photoForScene(all.filter((photo) => !used.has(photo.id) && fits(photo) > now), says(slide), 0)
-    if (!better) return slide
-    used.add(better.id)
-    return { ...slide, photos: { by: 'auto' as const, list: [{ id: better.id, use: 'original' as const }] } }
-  })
+export function matchScriptPhotos<T extends MatchableSlide>(slides: T[], groups: PhotoGroup[], topic: string, { written = false }: { written?: boolean } = {}): T[] {
+  if (groups.every((group) => group.photos.length === 0)) return slides
   const shows = (slide: T) => slide.photos?.list.some((photo) => photo.id === ATTACHED_PHOTO) ?? false
-  const open = (slide: T, index: number) => !slide.photos || (!shows(slide) && slide.photos.by === 'auto' && (written || (changed(index) && slide.photos.list.length === 0)))
+  const open = (slide: T) => !slide.photos || (written && slide.photos.by === 'auto' && !shows(slide))
   const matched = assignPhotos(
-    current.map((slide, index) => ({
+    slides.map((slide) => ({
       scene: slide.visual ?? '',
       productGroupIds: [],
       photoIds: slide.photos?.list.map((photo) => photo.id) ?? [],
-      fixed: !open(slide, index),
+      fixed: !open(slide),
     })),
     groups,
     topic,
-    (_, index) => `${current[index].title} ${current[index].body}`,
+    (_, index) => `${slides[index].title} ${slides[index].body}`,
   )
-  return current.map((slide, index) => {
-    if (!open(slide, index)) return slide
+  return slides.map((slide, index) => {
+    if (!open(slide)) return slide
     const { photoIds } = matched[index]
-    if (photoIds.length === 0 && !written && !slide.photos) return slide
+    if (photoIds.length === 0 && !written) return slide
     return { ...slide, photos: { by: 'auto' as const, list: photoIds.map((id) => ({ id, use: 'original' as const })) } }
   })
 }
+
+/** What a slide says and shows, for choosing its photo. */
+export const slideSays = (slide: MatchableSlide) => `${slide.visual ?? ''} ${slide.title} ${slide.body}`
+
+/** Photos by how well they fit a slide, best first, with the fit: its tags and the name of its group count. */
+export function rankPhotos(slide: MatchableSlide, groups: PhotoGroup[]): { id: string; fit: number }[] {
+  return groups
+    .flatMap((group) => group.photos.map((photo) => ({ id: photo.id, fit: photoScore([...photo.tags, group.title], slideSays(slide)) })))
+    .sort((one, other) => other.fit - one.fit)
+}
+
+/** Two words in common, for a slide that is drawn now: one alone ("kopi") is in every photo of a coffee shop. */
+const WORTH_OFFERING = 2
+
+/** A photo that fits a slide's new text better than its automatic one and is on no slide yet; null for an owner's pick. */
+export function betterPhoto(slide: MatchableSlide, groups: PhotoGroup[], used: ReadonlySet<string>): string | null {
+  const { photos } = slide
+  if (!photos || photos.by === 'owner' || photos.list.some((photo) => photo.id === ATTACHED_PHOTO)) return null
+  const ranked = rankPhotos(slide, groups)
+  const now = Math.max(0, ...ranked.filter((photo) => photos.list.some((item) => item.id === photo.id)).map((photo) => photo.fit))
+  const best = ranked.find((photo) => !used.has(photo.id))
+  return best && best.fit >= (photos.list.length > 0 ? now + 1 : WORTH_OFFERING) ? best.id : null
+}
+
+/** Without its automatic photos, for a script that was rewritten as a whole: they are chosen again from the new text. */
+export const openAutoPhotos = <T extends { photos?: ScriptPhotos }>(slides: T[]): T[] =>
+  slides.map((slide) => (slide.photos?.by === 'auto' && slide.photos.list.every((photo) => photo.id !== ATTACHED_PHOTO) ? { ...slide, photos: undefined } : slide))
 
 /**
  * The owner's own choices on a script that was written anew: each goes to the slide with the same title, else to the

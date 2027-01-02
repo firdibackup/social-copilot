@@ -1,0 +1,117 @@
+import { useEffect, useEffectEvent, useMemo, useState } from 'react'
+import type { Asset } from '@/lib/assets'
+import type { ScriptSlide } from '@/lib/script-options'
+import { ATTACHED_PHOTO, betterPhoto, MAX_SLIDE_PHOTOS, slideSays, type ScriptPhoto, type ScriptPhotos } from '@/lib/slide-photos'
+import { libraryGroups, settlePhotos, withShownPhotos } from './slide-photo-options'
+
+interface SlidePhotosInput {
+  /** The slides on the screen; null while there are none to check. */
+  slides: ScriptSlide[] | null
+  onChange: (slides: ScriptSlide[]) => void
+  topic: string
+  /** Another one when the script was written anew: from then on a changed text may get an offer. */
+  writing: string
+  library: Asset[]
+  /** The library was read at least once. */
+  ready: boolean
+  /** Reads the library again, with these photos in it if they still exist; false when it could not be read. */
+  onLoad: (ids: string[]) => Promise<boolean>
+  /** The image attached to this content, for a slide that shows it. */
+  attachment: { image: string | null; reading: boolean }
+  /** How many photos the chosen template has room for, per slide; null when the AI lays the slides out. */
+  places: (number | undefined)[] | null
+}
+
+const ids = (photos: ScriptPhotos | undefined) => photos?.list.map((photo) => photo.id) ?? []
+const original = (id: string): ScriptPhoto => ({ id, use: 'original' })
+
+/** The photo of every slide of a script: what each card shows, and what the owner can do with it. No AI call. */
+export function useSlidePhotos({ slides, onChange, topic, writing, library, ready, onLoad, attachment, places }: SlidePhotosInput) {
+  const groups = useMemo(() => libraryGroups(library), [library])
+  const byId = useMemo(() => new Map(library.map((asset) => [asset.id, asset])), [library])
+  const shown = useMemo(() => (slides && ready ? withShownPhotos(slides, groups, topic) : slides), [slides, ready, groups, topic])
+
+  // A photo that is not among the newest ones is asked for once; only then does a missing one count as deleted.
+  const [asked, setAsked] = useState<ReadonlySet<string>>(new Set())
+  const named = [...new Set((slides ?? []).flatMap((slide) => ids(slide.photos)))].filter((id) => id !== ATTACHED_PHOTO)
+  const unknown = ready ? named.filter((id) => !byId.has(id) && !asked.has(id)).join() : ''
+  const load = useEffectEvent(() => {
+    void onLoad(named).then((read) => { if (read) setAsked((before) => new Set([...before, ...named])) })
+  })
+  const open = slides !== null
+  useEffect(() => {
+    if (open) load()
+  }, [open, unknown])
+
+  // The texts the photos were chosen for: a slide that says something else since may be offered a better one.
+  const [chosen, setChosen] = useState<{ writing: string; texts: ReadonlySet<string> } | null>(null)
+  if (slides && chosen?.writing !== writing) setChosen({ writing, texts: new Set(slides.map(slideSays)) })
+
+  const [picking, setPicking] = useState<{ index: number; replace: string | null } | null>(null)
+  const [removed, setRemoved] = useState<{ index: number; before: ScriptPhotos; after: string } | null>(null)
+
+  const put = (index: number, list: ScriptPhoto[]) => {
+    if (!shown) return
+    onChange(shown.map((slide, at) => (at === index ? { ...slide, photos: { by: 'owner', list } } : slide)))
+  }
+  const used = new Set((shown ?? []).flatMap((slide) => ids(slide.photos)))
+
+  return {
+    /** The slides with their photos, for every change made on the cards. */
+    slides: shown,
+    ready,
+    photo: (id: string) => byId.get(id) ?? null,
+    isDeleted: (id: string) => (id === ATTACHED_PHOTO ? attachment.image === null && !attachment.reading : ready && !byId.has(id) && asked.has(id)),
+    attachment: attachment.image,
+    room: (index: number) => Math.min(MAX_SLIDE_PHOTOS, places?.[index] ?? MAX_SLIDE_PHOTOS),
+    offer: (index: number): Asset | null => {
+      const slide = shown?.[index]
+      if (!slide || !ready || !chosen || chosen.texts.has(slideSays(slide)) || places?.[index] === 0) return null
+      return byId.get(betterPhoto(slide, groups, used) ?? '') ?? null
+    },
+    takeOffer: (index: number, id: string) => {
+      if (!shown) return
+      setRemoved(null)
+      // Still the automatic choice: the next change of the text may offer another.
+      onChange(shown.map((slide, at) => (at === index ? { ...slide, photos: { by: 'auto', list: [original(id)] } } : slide)))
+    },
+    pick: (index: number, replace: string | null = null) => setPicking({ index, replace }),
+    remove: (index: number, id: string) => {
+      const before = shown?.[index]?.photos
+      if (!before) return
+      const list = before.list.filter((photo) => photo.id !== id)
+      setRemoved({ index, before, after: JSON.stringify({ by: 'owner', list }) })
+      put(index, list)
+    },
+    /** The last photo taken off this slide can still come back. */
+    undo: (index: number): (() => void) | null => {
+      if (!shown || removed?.index !== index || JSON.stringify(shown[index]?.photos) !== removed.after) return null
+      return () => {
+        setRemoved(null)
+        onChange(shown.map((slide, at) => (at === index ? { ...slide, photos: removed.before } : slide)))
+      }
+    },
+    picker: {
+      picking,
+      slide: picking ? shown?.[picking.index] ?? null : null,
+      groups,
+      close: () => setPicking(null),
+      choose: (id: string) => {
+        if (!picking || !shown) return
+        const list = shown[picking.index].photos?.list ?? []
+        setRemoved(null)
+        setPicking(null)
+        if (list.some((photo) => photo.id === id)) return
+        put(picking.index, picking.replace === null ? [...list, original(id)].slice(0, MAX_SLIDE_PHOTOS) : list.map((photo) => (photo.id === picking.replace ? original(id) : photo)))
+      },
+    },
+    /** `script` is what is sent of these slides, blank ones left out by `keep`. */
+    settle: (script: ScriptSlide[], keep: (slide: ScriptSlide) => boolean): ScriptSlide[] => {
+      const same = shown?.filter(keep)
+      const seen = same?.length === script.length ? script.map((slide, index) => ({ ...slide, photos: same[index].photos })) : script
+      return ready ? settlePhotos(seen, (id) => (id === ATTACHED_PHOTO ? attachment.image !== null : byId.has(id) || !asked.has(id))) : seen
+    },
+  }
+}
+
+export type SlidePhotos = ReturnType<typeof useSlidePhotos>

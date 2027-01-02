@@ -1,8 +1,8 @@
 'use client'
 
-import { Check, ChevronRight, ImagePlus, RefreshCw, UserRound, X } from 'lucide-react'
+import { Check, ChevronRight, ImagePlus, RefreshCw, UserRound } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { useLayoutEffect, useState, type ReactNode } from 'react'
 import { OtherAccountPosts, OwnPosts, UploadReferences } from '@/app/(app)/(halaman)/brand/references-panel'
 import { MediaImage } from '@/components/media-image'
 import { InstagramIcon } from '@/components/platform-icons'
@@ -11,6 +11,7 @@ import { TemplateGallery } from './acuan-pool-panel'
 import { AUTO_STYLE, groupReference, type AiStyle } from './design-panel'
 import { AI_STYLES, aiTile, LookCover, useLookText, type LookSource } from './design-picker'
 import type { AcuanState } from './reference-picker'
+import { SheetDialog } from './sheet-dialog'
 
 /** Covers the card shows before "Semua post". */
 const SHOWN = 4
@@ -214,25 +215,5 @@ function AllPosts({ groups, look, nameOf, room, connected, onPick, onDone }: {
         ? <section><h3 className="mb-2 text-sm font-semibold text-ink">{t('ig.more')}</h3><OwnPosts room={room} imported={new Set(groups.flatMap((group) => group.permalink ?? []))} onDone={onDone} /></section>
         : <button type="button" onClick={() => setMore(true)} className={PILL}><ImagePlus size={16} aria-hidden="true" />{t('ig.more')}</button>)}
     </div>
-  )
-}
-
-function SheetDialog({ open, wide, title, closeLabel, onClose, children }: { open: boolean; wide: boolean; title: string | null; closeLabel: string; onClose: () => void; children: ReactNode }) {
-  const dialog = useRef<HTMLDialogElement>(null)
-  useEffect(() => {
-    if (open && !dialog.current?.open) dialog.current?.showModal()
-    if (!open) dialog.current?.close()
-  }, [open])
-  return (
-    <dialog ref={dialog} onClose={(event) => { if (event.target === event.currentTarget) onClose() }} aria-label={title ?? undefined}
-      className={`m-auto flex-col overflow-hidden rounded-2xl p-0 text-left backdrop:bg-[rgba(20,21,31,0.3)] backdrop:backdrop-blur-[2px] open:flex max-sm:mb-0 max-sm:w-full max-sm:max-w-none max-sm:rounded-b-none ${wide ? 'h-[min(50rem,calc(100%-2rem))] w-[min(66rem,calc(100%-2rem))] max-sm:h-[92dvh]' : 'max-h-[min(44rem,calc(100%-2rem))] w-[min(34rem,calc(100%-2rem))]'}`}>
-      {title && (
-        <div className="flex shrink-0 items-center gap-1 border-b border-hairline px-4 py-2 sm:px-5">
-          <h2 className="min-w-0 flex-1 text-base font-semibold text-ink">{title}</h2>
-          <button type="button" onClick={onClose} aria-label={closeLabel} className="-mr-2 flex size-11 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-zinc-100 hover:text-ink"><X size={18} aria-hidden="true" /></button>
-        </div>
-      )}
-      <div className={`min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-width:thin] ${title ? 'p-4 sm:p-5' : ''}`}>{open && children}</div>
-    </dialog>
   )
 }

@@ -8,6 +8,8 @@ import type { ChatTarget } from '@/lib/buat-chat-options'
 import { slideProblem, type ScriptSlide } from '@/lib/script-options'
 import { FIRST_SLIDE } from './first-slide'
 import { isBlankSlide } from './script-text'
+import { SlidePhotoRow } from './slide-photo-row'
+import type { SlidePhotos } from './use-slide-photos'
 
 const FIELD = 'block w-full resize-none border-0 p-0 text-base leading-relaxed [field-sizing:content] placeholder:text-ink-soft focus:outline-none md:text-sm'
 
@@ -21,10 +23,12 @@ interface SlideCardsProps {
   /** The part the owner touched, which the chat is then about. */
   target: ChatTarget | null
   onTarget: (target: ChatTarget) => void
+  /** The photo each slide shows, and what the owner can do with it. */
+  photos: SlidePhotos
 }
 
 /** The carousel before it is drawn: per slide what it says and what its picture shows, both the owner's to change. */
-export function SlideCards({ slides, onChange, readOnly, changed, before, target, onTarget }: SlideCardsProps) {
+export function SlideCards({ slides, onChange, readOnly, changed, before, target, onTarget, photos }: SlideCardsProps) {
   const t = useTranslations('editor.slideCards')
   const locale = useLocale()
   const list = useRef<HTMLOListElement>(null)
@@ -90,9 +94,10 @@ export function SlideCards({ slides, onChange, readOnly, changed, before, target
                 onFocus={() => onTarget({ slide: index, part: 'slide' })}
                 className={`${FIELD} mt-1 text-ink ${mark(index, 'body')}`}
               />
-              <label className="mt-3 flex gap-2.5 rounded-xl bg-zinc-50 px-3 py-2.5">
+              <div className="mt-3 flex gap-2.5 rounded-xl bg-zinc-50 px-3 py-2.5">
                 <ImageIcon size={16} className="mt-0.5 shrink-0 text-ink-muted" aria-hidden="true" />
-                <span className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1">
+                  <label className="block">
                   <span className="block text-xs font-medium text-ink-muted">{t('picture')}</span>
                   <textarea
                     rows={1}
@@ -105,8 +110,10 @@ export function SlideCards({ slides, onChange, readOnly, changed, before, target
                     onFocus={() => onTarget({ slide: index, part: 'picture' })}
                     className={`${FIELD} mt-0.5 text-ink ${mark(index, 'visual')}`}
                   />
-                </span>
-              </label>
+                  </label>
+                  <SlidePhotoRow tools={photos} index={index} readOnly={readOnly} />
+                </div>
+              </div>
               {(problem || (blank && slides.length > 1)) && (
                 <p role={problem ? 'alert' : undefined} className={`mt-2 text-xs ${problem ? 'text-red-700' : 'text-ink-muted'}`}>{problem ?? t('blank')}</p>
               )}
@@ -118,7 +125,7 @@ export function SlideCards({ slides, onChange, readOnly, changed, before, target
         <button
           type="button"
           onClick={() => {
-            onChange([...slides, { label: '', title: '', body: '' }])
+            onChange([...slides, { label: '', title: '', body: '', photos: { by: 'auto', list: [] } }])
             // The new card's title, once it is there.
             requestAnimationFrame(() => list.current?.lastElementChild?.querySelector('textarea')?.focus())
           }}

@@ -1,0 +1,96 @@
+import { ImageOff, LoaderCircle, Sparkles, TriangleAlert } from 'lucide-react'
+import { useTranslations } from 'next-intl'
+import { useRef } from 'react'
+import { photoKind, photoName } from './slide-photo-options'
+import { PhotoTag, TAG, TagImage } from './slide-photo-tag'
+import type { SlidePhotos } from './use-slide-photos'
+
+/** The one line under a slide's picture instruction: the photo it will show, or that the AI draws it. */
+export function SlidePhotoRow({ tools, index, readOnly, onLook }: { tools: SlidePhotos; index: number; readOnly: boolean; onLook?: () => void }) {
+  const t = useTranslations('editor.slidePhotos')
+  const add = useRef<HTMLButtonElement>(null)
+  const number = index + 1
+  const photos = tools.slides?.[index]?.photos
+  const list = photos?.list ?? []
+  const room = tools.room(index)
+
+  if (room === 0) {
+    return <p className="mt-2 flex"><span title={t('noSlotHint')} className={`${TAG} border-hairline bg-zinc-100 text-ink-muted`}><ImageOff size={15} aria-hidden="true" />{t('noSlot')}</span></p>
+  }
+  if (!photos && !tools.ready) {
+    return <p role="status" className="mt-2 flex h-11 items-center gap-2 text-xs text-ink-muted md:h-9"><LoaderCircle size={15} className="animate-spin" aria-hidden="true" />{t('loading')}</p>
+  }
+
+  const offer = readOnly ? null : tools.offer(index)
+  const undo = readOnly ? null : tools.undo(index)
+  const alive = list.filter((photo) => !tools.isDeleted(photo.id))
+  return (
+    <div className="mt-2">
+      <div className="flex flex-wrap items-center gap-2">
+        {list.map((photo) => {
+          if (tools.isDeleted(photo.id)) {
+            return (
+              <button key={photo.id} type="button" disabled={readOnly} onClick={() => tools.pick(index, photo.id)}
+                className={`${TAG} border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100`}>
+                <TriangleAlert size={15} className="shrink-0" aria-hidden="true" />
+                <span className="min-w-0 truncate underline underline-offset-2">{t('deleted')}</span>
+              </button>
+            )
+          }
+          const asset = tools.photo(photo.id)
+          const attached = photo.id === 'attachment'
+          const fits = alive.indexOf(photo) < room
+          const own = photos?.by === 'owner'
+          return (
+            <PhotoTag key={photo.id}
+              kind={attached ? t('attachment') : asset && (asset.group || asset.origin === 'ai') ? t(`kinds.${photoKind(asset)}`) : null}
+              name={attached ? null : (asset && photoName(asset)) ?? t('photo')}
+              image={<TagImage id={photo.id} src={attached ? tools.attachment : asset?.url ?? null} />}
+              large={<TagImage large id={photo.id} src={attached ? tools.attachment : asset?.url ?? null} />}
+              number={number}
+              own={own || attached}
+              reason={t(attached ? 'reasonAttachment' : own ? 'reasonMine' : 'reasonAuto')}
+              warning={fits ? null : { short: t('noRoom'), text: t('noRoomHint', { number, count: room }) }}
+              readOnly={readOnly}
+              releaseLabel={t(list.length === 1 ? 'letAi' : 'remove')}
+              releaseNote={t(list.length === 1 ? 'removeNote' : 'removeOneNote')}
+              onLook={onLook}
+              onChange={() => tools.pick(index, photo.id)}
+              onRelease={() => {
+                tools.remove(index, photo.id)
+                requestAnimationFrame(() => add.current?.focus({ preventScroll: true }))
+              }}
+            />
+          )
+        })}
+        {list.length === 0 && (
+          <span title={t('aiHint')} className={`${TAG} border-hairline bg-white text-ink-muted`}><Sparkles size={15} className="shrink-0 text-accent" aria-hidden="true" />{t('ai')}</span>
+        )}
+        {!readOnly && alive.length < room && list.length < 3 && (
+          <button ref={add} type="button" onClick={() => tools.pick(index)} aria-label={t('addLabel', { number })}
+            className="inline-flex h-11 shrink-0 items-center rounded-full border border-dashed border-zinc-300 px-3 text-xs font-medium whitespace-nowrap text-ink-muted transition-colors hover:border-accent hover:text-accent focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:h-9">
+            {t('add')}
+          </button>
+        )}
+      </div>
+      {!readOnly && list.length >= 3 && <p className="mt-1.5 text-xs text-ink-muted">{t('picker.max')}</p>}
+      {list.length > 0 && alive.length === 0 && <p className="mt-1.5 text-xs text-ink-muted">{t('deletedNote')}</p>}
+      {offer && (
+        <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-ink-muted">
+          <span className="min-w-0">{t(list.length > 0 ? 'offer' : 'offerNew', { name: photoName(offer) ?? t('photo') })}</span>
+          <button type="button" onClick={() => tools.takeOffer(index, offer.id)} className="min-h-11 font-semibold text-accent underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-accent md:min-h-8">
+            {t(list.length > 0 ? 'offerYes' : 'offerNewYes')}
+          </button>
+        </p>
+      )}
+      <p role="status" aria-live="polite" className={undo ? 'mt-1 flex flex-wrap items-center gap-x-2 text-xs text-ink-muted' : 'sr-only'}>
+        {undo && (
+          <>
+            <span>{t(list.length === 0 ? 'removed' : 'removedOne')}</span>
+            <button type="button" onClick={undo} className="min-h-11 font-semibold text-accent underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-accent md:min-h-8">{t('undo')}</button>
+          </>
+        )}
+      </p>
+    </div>
+  )
+}

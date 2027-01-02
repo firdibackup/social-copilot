@@ -49,6 +49,9 @@ import { useFirstSlideInSight } from './first-slide'
 import { useImageAttachment } from './image-attachment'
 import { LastChange, MimoPanel, MimoSheet, useMimoChat } from './mimo-panel'
 import { SlideCards } from './slide-cards'
+import { photoPlaces } from './slide-photo-options'
+import { SlidePhotoPicker } from './slide-photo-picker'
+import { useSlidePhotos } from './use-slide-photos'
 import { DeleteDraftButton } from './delete-draft-button'
 import { cancelGeneration, type CancelTarget } from './cancel-generation'
 import {
@@ -196,6 +199,9 @@ const toMedia = (asset: Asset, position: number): PostMedia => ({
  * a post it shows the feed preview; the composer then edits the active slide or the caption, and everything the
  * owner types is saved by itself.
  */
+/** Read less than a minute ago. */
+const isFresh = (readAt: number) => Date.now() - readAt < 60_000
+
 export function ContentEditor({
   post,
   slides,
@@ -284,8 +290,10 @@ export function ContentEditor({
   const [library, setLibrary] = useState<Asset[]>([])
   const [libraryLoading, setLibraryLoading] = useState(false)
   const [libraryError, setLibraryError] = useState<string | null>(null)
-  const libraryRequest = useRef<Promise<void> | null>(null)
+  const libraryRequest = useRef<Promise<boolean> | null>(null)
   const libraryLoadedAt = useRef(0)
+  const libraryIds = useRef(new Set<string>())
+  const [libraryRead, setLibraryRead] = useState(false)
   const [active, setActive] = useState(0)
   const [notice, setNotice] = useState<{ tone: NoticeTone; text: string } | null>(null)
   const postId = post?.id
@@ -436,20 +444,26 @@ export function ContentEditor({
   const current = items[activeIndex]
   const first = media[0]
   const ratio = first ? `${first.width} / ${first.height}` : slides[0]?.format === '1:1' ? '1 / 1' : '4 / 5'
-  function loadLibrary(): Promise<void> {
-    if (libraryRequest.current) return libraryRequest.current
-    if (Date.now() - libraryLoadedAt.current < 60_000) return Promise.resolve()
+  /** The newest photos of Aset, and the named ones whatever their age; false when they could not be read. */
+  async function loadLibrary(named: string[] = []): Promise<boolean> {
+    await libraryRequest.current
+    const missing = named.filter((id) => !libraryIds.current.has(id))
+    if (missing.length === 0 && isFresh(libraryLoadedAt.current)) return true
     setLibraryLoading(true)
     setLibraryError(null)
     const request = (async () => {
       try {
-        const response = await fetch('/api/content/assets', { cache: 'no-store' })
+        const response = await fetch(`/api/content/assets${missing.length > 0 ? `?ids=${missing.join()}` : ''}`, { cache: 'no-store' })
         if (!response.ok || response.redirected) throw new Error('library_unavailable')
         const assets: Asset[] = await response.json()
         setLibrary((current) => [...new Map([...current, ...assets].map((asset) => [asset.id, asset])).values()])
+        for (const asset of assets) libraryIds.current.add(asset.id)
         libraryLoadedAt.current = Date.now()
+        setLibraryRead(true)
+        return true
       } catch {
         setLibraryError(t('message6'))
+        return false
       } finally {
         setLibraryLoading(false)
         libraryRequest.current = null
@@ -739,7 +753,7 @@ export function ContentEditor({
       original: design.original,
       palette: design.palette,
       density: defaultDensity,
-      script: script?.script ?? null,
+      script: settledScript(),
       pickedBy: design.slug === AUTO_TEMPLATE ? 'ai' : 'user',
       creditsShown: templateCost,
       attachment,
@@ -798,7 +812,7 @@ export function ContentEditor({
       ideaId: idea?.id ?? null,
       palette: design.palette,
       style: isDesignStyle(look) ? look : null,
-      script: script?.script ?? null,
+      script: settledScript(),
       attachment,
     }).catch(() => ({ error: FAILED }))
     setSubmitting(false)
@@ -920,6 +934,21 @@ export function ContentEditor({
   // The steps of a new Instagram post: the topic, its slides to check, and the carousel being made.
   const composing = showAcuan && media.length === 0 && !draft.writing && job?.kind !== 'content'
   const cards = composing ? draft.slides : null
+  // The photo of each slide, shown on its card and sent as shown.
+  const [rewrites, setRewrites] = useState(0)
+  const places = templateMode && cards ? photoPlaces(cards, template) : null
+  const slidePhotos = useSlidePhotos({
+    slides: cards,
+    onChange: draft.setSlides,
+    topic: [idea?.title, idea?.hook].filter(Boolean).join('\n'),
+    writing: `${job?.id}:${rewrites}`,
+    library,
+    ready: libraryRead,
+    onLoad: (ids) => loadLibrary(ids),
+    attachment: picture,
+    places,
+  })
+  const settledScript = () => (script?.script ? slidePhotos.settle(script.script, (slide) => !isBlankSlide(slide)) : null)
   // An attached image nobody can read: back to the topic, where it can be swapped or its text typed.
   const unreadable = job?.status === 'failed' && job.error === PICTURE_UNREADABLE
   // The slides couldn't be written: asked again from where the preview says why.
@@ -942,6 +971,7 @@ export function ContentEditor({
       if (!post) {
         if (!answer.slides || !draft.slides) return {}
         draft.setSlides(answer.slides)
+        if (changedSlides(draft.slides, answer.slides).size >= answer.slides.length) setRewrites((count) => count + 1)
         return { slides: { before: draft.slides, after: answer.slides } }
       }
       if (answer.caption !== null) {
@@ -1258,7 +1288,7 @@ export function ContentEditor({
               </div>
               {job?.status === 'failed' && job.error && <Notice tone="warning">{jobError(job.error)}</Notice>}
               {designInUse}
-              <SlideCards slides={cards} onChange={draft.setSlides} readOnly={busy !== null || mimoWorking} changed={mimoChanged} before={lastTurn?.slides?.before ?? cards} target={target} onTarget={setTouched} />
+              <SlideCards photos={slidePhotos} slides={slidePhotos.slides ?? cards} onChange={draft.setSlides} readOnly={busy !== null || mimoWorking} changed={mimoChanged} before={lastTurn?.slides?.before ?? cards} target={target} onTarget={setTouched} />
             </>
           ) : (
             <>
@@ -1437,6 +1467,17 @@ export function ContentEditor({
           onClose={() => { closeQuestion(); topicField.current?.focus() }}
         />
       )}
+      <SlidePhotoPicker
+        picker={slidePhotos.picker}
+        library={library}
+        loading={libraryLoading}
+        error={libraryError}
+        onRetry={() => void loadLibrary()}
+        onUploaded={(assets) => {
+          for (const asset of assets) libraryIds.current.add(asset.id)
+          setLibrary((current) => [...assets, ...current])
+        }}
+      />
       <PhotoPicker
         dialogRef={pickerRef}
         library={library}

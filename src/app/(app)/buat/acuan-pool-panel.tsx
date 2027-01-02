@@ -132,14 +132,6 @@ interface PoolPanelProps {
   labelCredits: number
 }
 
-/** A picture of what the pool follows, its first entry's cover; null without one. */
-export function poolCover(pool: AcuanPool): string | null {
-  const { data } = pool.acuan
-  const first = pool.pool[0]
-  const slides = first === OWN_INSTAGRAM ? data?.groups.find(isOwnCarousel)?.images : shownOf(data, first ?? '')?.slides
-  return slides?.[0]?.url ?? null
-}
-
 /** The chip's summary: one entry's name, or how many and how they are used. */
 export function usePoolSummary(pool: AcuanPool): string {
   const t = useTranslations('editor.acuan')
@@ -300,7 +292,7 @@ function PackEntry({ entry, data, onRemove }: { entry: string; data: AcuanData; 
  * Indonesian and by style. Several can join the pool; in Satu saja one replaces it.
  */
 export function TemplateGallery({ packs, style, single, initial, onDone }: {
-  packs: Pack[]; style: DesignStyleId; single: boolean; initial: string[]; onDone: (packs: string[] | null) => void
+  packs: Pack[]; style: DesignStyleId | ''; single: boolean; initial: string[]; onDone: (packs: string[] | null) => void
 }) {
   const t = useTranslations('editor.acuan')
   const styleText = useTranslations('common.design.styles')

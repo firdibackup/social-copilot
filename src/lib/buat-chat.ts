@@ -16,7 +16,7 @@ import { listProductGroups } from './assets'
 import { MAX_SLIDES } from './image-options'
 import { parseLayerDoc } from './layer-doc'
 import type { ChatMessage } from './nine-router'
-import { matchScriptPhotos, readScriptPhotos } from './slide-photos'
+import { matchScriptPhotos, openAutoPhotos, readScriptPhotos } from './slide-photos'
 import { isUuid } from './params'
 import { isEditable } from './post-status'
 import { getPost } from './posts'
@@ -279,11 +279,11 @@ async function askAboutScript({ userId, accountId }: AccountScope, body: Record<
   })
 }
 
-/** Slides Mimo rewrote get photos that fit their new text; the owner's own picks and the other slides keep theirs. */
+/** New slides get their photos. The others keep theirs, unless every slide was rewritten: then only the owner's own picks stay. */
 async function withPhotos(userId: string, accountId: string, topic: string, before: ScriptSlide[], after: ScriptSlide[]): Promise<ScriptSlide[]> {
   const changed = changedSlides(before, after)
   try {
-    return matchScriptPhotos(after, await listProductGroups(userId, accountId), topic, { changed: (index) => changed.has(index) })
+    return matchScriptPhotos(changed.size >= after.length ? openAutoPhotos(after) : after, await listProductGroups(userId, accountId), topic)
   } catch (error) {
     console.error('[buat] foto untuk slide yang berubah gagal dicocokkan:', describeError(error))
     return after

@@ -1,0 +1,194 @@
+import { useTranslations } from 'next-intl'
+import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
+import { MediaImage } from '@/components/media-image'
+import { SheetDialog } from './sheet-dialog'
+import { Thumbnail } from './thumbnail'
+
+/** 36 px high beside a mouse, 44 on a phone; a long name ends in dots and leaves room for "+ Foto". */
+export const TAG = 'inline-flex h-11 min-w-0 max-w-[calc(100%-82px)] items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:h-9 md:max-w-[22rem]'
+
+const HOVER_MS = 300
+/** Long enough to move the cursor from the tag onto the preview. */
+const LEAVE_MS = 160
+const WIDTH = 316
+const GAP = 8
+const EDGE = 12
+
+export function TagImage({ id, src, large = false }: { id: string; src: string | null; large?: boolean }) {
+  const size = large ? 'max-h-[46dvh] w-full rounded-xl bg-zinc-50 object-contain md:max-h-64' : 'size-[34px] shrink-0 rounded-full object-cover md:size-7'
+  if (id === 'attachment') return src ? <MediaImage src={src} alt="" className={size} /> : null
+  return <Thumbnail id={id} src={src ?? ''} size={large ? 256 : 96} className={size} />
+}
+
+interface PhotoTagProps {
+  kind: string | null
+  name: string | null
+  image: ReactNode
+  large: ReactNode
+  number: number
+  /** The owner's choice, or a picture they attached: never an automatic one. */
+  own: boolean
+  reason: string
+  warning: { short: string; text: string } | null
+  readOnly: boolean
+  releaseLabel: string
+  releaseNote: string
+  onLook?: () => void
+  onChange: () => void
+  onRelease: () => void
+}
+
+/**
+ * A photo on a slide, by name. Pointing at it or tabbing to it shows the picture beside it; a click or Enter keeps that
+ * open and moves into it; on a phone a tap opens it from the bottom. Esc closes it and goes back to the tag.
+ */
+export function PhotoTag({ kind, name, image, large, number, own, reason, warning, readOnly, releaseLabel, releaseNote, onLook, onChange, onRelease }: PhotoTagProps) {
+  const t = useTranslations('editor.slidePhotos')
+  const [open, setOpen] = useState<'peek' | 'kept' | 'sheet' | null>(null)
+  const tag = useRef<HTMLButtonElement>(null)
+  const card = useRef<HTMLDivElement>(null)
+  const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
+  /** Focus coming back after Esc says nothing about wanting to see it again. */
+  const quiet = useRef(false)
+  const title = name ?? kind ?? ''
+
+  useEffect(() => () => clearTimeout(timer.current), [])
+  const later = (ms: number, next: () => void) => {
+    clearTimeout(timer.current)
+    timer.current = setTimeout(next, ms)
+  }
+  const enter = (type: string) => {
+    if (type !== 'mouse') return
+    if (open) clearTimeout(timer.current)
+    else later(HOVER_MS, () => setOpen((now) => now ?? 'peek'))
+  }
+  const leave = (type: string) => {
+    if (type === 'mouse') later(LEAVE_MS, () => setOpen((now) => (now === 'peek' ? null : now)))
+  }
+  const close = (back: boolean) => {
+    clearTimeout(timer.current)
+    setOpen(null)
+    if (!back) return
+    quiet.current = true
+    tag.current?.focus({ preventScroll: true })
+    quiet.current = false
+  }
+
+  const floating = open === 'peek' || open === 'kept'
+  useLayoutEffect(() => {
+    const box = card.current
+    if (!floating || !box) return
+    if (!box.matches(':popover-open')) box.showPopover?.()
+    const place = () => {
+      const at = tag.current?.getBoundingClientRect()
+      if (!at) return
+      const below = innerHeight - at.bottom
+      const height = box.offsetHeight
+      const top = below >= height + GAP + EDGE || below >= at.top ? at.bottom + GAP : at.top - GAP - height
+      box.style.top = `${Math.max(EDGE, Math.min(top, innerHeight - height - EDGE))}px`
+      box.style.left = `${Math.max(EDGE, Math.min(at.left, innerWidth - WIDTH - EDGE))}px`
+    }
+    place()
+    const grown = new ResizeObserver(place)
+    grown.observe(box)
+    window.addEventListener('scroll', place, true)
+    window.addEventListener('resize', place)
+    return () => {
+      grown.disconnect()
+      window.removeEventListener('scroll', place, true)
+      window.removeEventListener('resize', place)
+    }
+  }, [floating])
+  useEffect(() => {
+    if (!floating) return
+    const outside = (event: PointerEvent) => {
+      const to = event.target as Node
+      if (!tag.current?.contains(to) && !card.current?.contains(to)) setOpen(null)
+    }
+    document.addEventListener('pointerdown', outside)
+    return () => document.removeEventListener('pointerdown', outside)
+  }, [floating])
+
+  const keys = (event: KeyboardEvent) => {
+    if (event.key !== 'Escape' || !floating) return
+    event.preventDefault()
+    event.stopPropagation()
+    close(true)
+  }
+  const label = own ? t('labelMine', { number, name: title }) : t('labelAuto', { number, name: title })
+
+  const content = (
+    <>
+      {large}
+      <p className="mt-3 text-sm font-semibold break-words text-ink">{title}</p>
+      <p className="mt-0.5 text-xs text-ink-muted">{reason}</p>
+      {warning && <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-2 text-xs text-amber-900">{warning.text}</p>}
+      {!readOnly && (
+        <>
+          <div className="mt-3 flex flex-wrap gap-2">
+            <button type="button" tabIndex={open === 'peek' ? -1 : undefined} onClick={() => { close(false); onChange() }}
+              className="inline-flex min-h-11 items-center rounded-full bg-accent px-4 text-sm font-semibold text-white transition-colors hover:bg-accent-deep focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:min-h-9">
+              {t('change')}
+            </button>
+            <button type="button" tabIndex={open === 'peek' ? -1 : undefined} onClick={() => { close(false); onRelease() }}
+              className="inline-flex min-h-11 items-center rounded-full border border-hairline bg-white px-4 text-sm font-medium text-ink transition-colors hover:bg-zinc-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:min-h-9">
+              {releaseLabel}
+            </button>
+          </div>
+          <p className="mt-2 text-xs text-ink-muted">{releaseNote}</p>
+        </>
+      )}
+    </>
+  )
+
+  return (
+    <>
+      <button
+        ref={tag}
+        type="button"
+        aria-label={warning ? `${label}, ${warning.short}` : label}
+        aria-haspopup="dialog"
+        aria-expanded={open !== null}
+        onPointerEnter={(event) => enter(event.pointerType)}
+        onPointerLeave={(event) => leave(event.pointerType)}
+        onFocus={(event) => { if (!quiet.current && event.currentTarget.matches(':focus-visible') && !matchMedia('(max-width: 767px)').matches) setOpen((now) => now ?? 'peek') }}
+        onBlur={(event) => { if (!card.current?.contains(event.relatedTarget)) setOpen((now) => (now === 'sheet' ? now : null)) }}
+        onKeyDown={keys}
+        onClick={(event) => {
+          onLook?.()
+          clearTimeout(timer.current)
+          if (matchMedia('(max-width: 767px), (hover: none)').matches) return setOpen('sheet')
+          if (open === 'kept') return setOpen(null)
+          setOpen('kept')
+          // From the keyboard: on into the preview.
+          if (event.detail === 0) requestAnimationFrame(() => card.current?.querySelector('button')?.focus())
+        }}
+        className={`${TAG} pl-1.5 text-left ${warning ? 'border-hairline bg-zinc-100 text-ink-muted' : own ? 'border-accent/30 bg-accent-soft text-accent-deep' : 'border-hairline bg-white text-ink hover:border-zinc-400'}`}
+      >
+        {image}
+        <span className="min-w-0 truncate">
+          {kind && <span className={own && !warning ? undefined : 'text-ink-muted'}>{kind}{name && ' · '}</span>}
+          {name && <span className="font-semibold">{name}</span>}
+        </span>
+        {warning ? <span className="shrink-0 text-ink-muted">{warning.short}</span> : !own && <span className="hidden shrink-0 text-ink-muted md:inline">{t('auto')}</span>}
+      </button>
+      {floating && (
+        <div
+          ref={card}
+          popover="manual"
+          role="dialog"
+          aria-label={label}
+          onPointerEnter={(event) => enter(event.pointerType)}
+          onPointerLeave={(event) => leave(event.pointerType)}
+          onKeyDown={keys}
+          onBlur={(event) => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget) && event.relatedTarget !== tag.current) setOpen(null) }}
+          style={{ width: WIDTH }}
+          className="fixed m-0 rounded-2xl border border-hairline bg-white p-3 text-left shadow-[0_12px_32px_rgba(20,21,31,0.16)]"
+        >
+          {content}
+        </div>
+      )}
+      <SheetDialog open={open === 'sheet'} wide={false} title={title} closeLabel={t('close')} onClose={() => setOpen(null)}>{content}</SheetDialog>
+    </>
+  )
+}

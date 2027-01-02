@@ -33,6 +33,8 @@ export interface Asset {
   isActive: boolean
   /** Keyword tags from AI or the owner: they say which slide of a post shows this photo (slide-photos.ts). */
   tags: string[]
+  /** What it is called where it is picked for a slide: its group's (only from /api/content/assets). */
+  group?: { title: string; category: AssetCategory }
 }
 
 export interface AssetGroup {
@@ -206,6 +208,15 @@ export async function loadAssetsByIds(userId: string, ids: string[]): Promise<As
   const ordered = ids.flatMap((id) => byId.get(id) ?? [])
   const urls = await signMediaUrls(ordered.map((row) => row.storage_path))
   return ordered.map((row, index) => toAsset(row, urls[index]))
+}
+
+/** The photos with the name and kind of the group they are in. */
+export async function withGroupNames(userId: string, assets: Asset[]): Promise<Asset[]> {
+  const ids = [...new Set(assets.flatMap((asset) => asset.groupId ?? []))]
+  if (ids.length === 0) return assets
+  const rows: { id: string; title: string; category: AssetCategory }[] = unwrap(await db().from('asset_groups').select('id, title, category').in('id', ids).eq('user_id', userId))
+  const byId = new Map(rows.map(({ id, ...group }) => [id, group]))
+  return assets.map((asset) => ({ ...asset, group: byId.get(asset.groupId ?? '') }))
 }
 
 /** What Aset shows. Own photos and AI results are read apart, so a pile of slides can't push the owner's photos out. */
