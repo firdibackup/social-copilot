@@ -217,6 +217,8 @@ export function DesignRow({ onChange, disabled, tabs, costs, onAll, onExamples, 
 
   return (
     <section data-tour="desain" aria-labelledby={id} className={`min-w-0 rounded-2xl border border-hairline bg-white pt-2 pb-4 ${className}`}>
+      {/* The tour lights the title and the tabs together: a hole around the tabs alone ran over the title. */}
+      <div data-tour="desain-tab">
       <div className="flex items-center gap-1 px-4">
         <h2 id={id} className="min-w-0 flex-1 text-base font-semibold text-ink">{t('choose')}</h2>
         <DifferenceButton tabs={tabs} id={id} />
@@ -224,7 +226,8 @@ export function DesignRow({ onChange, disabled, tabs, costs, onAll, onExamples, 
           {t('seeAll')}<ChevronRight size={15} aria-hidden="true" />
         </button>
       </div>
-      <div data-tour="desain-tab" className="px-4 pt-0.5"><DesignTabs id={id} tabs={tabs} mode={choice.mode} used={used} costs={costs} disabled={disabled} /></div>
+      <div className="px-4 pt-0.5"><DesignTabs id={id} tabs={tabs} mode={choice.mode} used={used} costs={costs} disabled={disabled} /></div>
+      </div>
       <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${viewed}`}>
         <div role="radiogroup" aria-labelledby={`${id}-tab-${viewed}`} onKeyDown={onArrows}>
           <div className="relative">

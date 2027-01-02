@@ -4,14 +4,14 @@ import { ArrowRight, X } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import Link from 'next/link'
 import { useEffect, useRef, useState } from 'react'
-import { tourKeys } from '@/lib/tour'
+import { guidedThisVisit, noteGuide, tourKeys } from '@/lib/tour'
 import { TutorialVideo } from './tutorial-video'
 
 const seenKey = (userId: string) => `carousely:video-sambutan:${userId}`
 
 /**
  * The tutorial video once per account and device, for whoever is new: the app tour has not been finished or closed
- * yet. It opens before the tour starts by itself, which waits while a dialog is open (occupied() in product-tour).
+ * yet. It opens before a tour starts by itself; the tours then wait for the next visit (guidedThisVisit).
  */
 export function WelcomeVideo({ userId }: { userId: string }) {
   const t = useTranslations('common.welcomeVideo')
@@ -25,7 +25,10 @@ export function WelcomeVideo({ userId }: { userId: string }) {
       if (storage.getItem(seenKey(userId)) || storage.getItem(tourKeys(storage, userId).done) === '1') return
       // A tour asked for by link goes first; the video waits for the next visit.
       if (new URLSearchParams(window.location.search).has('tur')) return
+      // One guide a visit: a tour that came first leaves the video for the next one, and the tours wait after the video.
+      if (guidedThisVisit(storage, userId, Date.now())) return
       storage.setItem(seenKey(userId), '1')
+      noteGuide(storage, userId, Date.now())
     } catch {
       return
     }

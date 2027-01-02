@@ -69,6 +69,10 @@ export function DesignTabs({ tabs, mode, used, costs, disabled, id }: {
   const t = useTranslations('editor.design.tabs')
   const { viewed, view } = tabs
   const note = useRef<HTMLDivElement>(null)
+  // Opened near the bottom of a phone's page, it would end under the bar with the main button.
+  useEffect(() => {
+    if (tabs.explained) note.current?.scrollIntoView({ block: 'nearest' })
+  }, [tabs.explained])
   const bold = (chunks: ReactNode) => <b className="font-semibold text-ink">{chunks}</b>
 
   function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
@@ -110,7 +114,7 @@ export function DesignTabs({ tabs, mode, used, costs, disabled, id }: {
       </div>
       <div id={`${id}-penjelasan`}>
         {tabs.explained ? (
-          <div ref={note} role="region" aria-label={t('difference')} className="relative mt-2.5 rounded-xl bg-accent-soft p-3 pr-11 md:p-4 md:pr-12">
+          <div ref={note} role="region" aria-label={t('difference')} className="relative mt-2.5 scroll-my-4 rounded-xl bg-accent-soft p-3 pr-11 md:p-4 md:pr-12">
             <dl className="grid grid-cols-2 gap-3 text-[13px] leading-snug md:gap-5">
               {MODES.map((key) => (
                 <div key={key} className={`min-w-0 ${key === 'template' ? 'border-l border-accent/20 pl-3 md:pl-5' : ''}`}>

@@ -20,7 +20,6 @@ import { AdminSection, Sidebar, VideoSection } from '@/components/sidebar'
 import { CreditMeter, RenewalBanner, TrialBanner } from '@/components/subscription-status'
 import { WorkspaceBadge } from '@/components/workspace-badge'
 import { currentUser, isAdmin } from '@/lib/auth'
-import { getConnection } from '@/lib/connection'
 import { canUseVideo } from '@/lib/video/access'
 
 interface AppLayoutProps {
@@ -137,9 +136,7 @@ async function AdminNav() {
 async function Tour() {
   const user = await currentUser()
   if (!user) return null
-  const connection = await getConnection(user.id).catch(() => null)
-  const instagramConnected = Boolean(connection && !connection.provisional)
-  return <IntlMessages namespaces={['common', 'guide']}><WelcomeVideo userId={user.id} /><ProductTour userId={user.id} instagramConnected={instagramConnected} /></IntlMessages>
+  return <IntlMessages namespaces={['common', 'guide']}><WelcomeVideo userId={user.id} /><ProductTour userId={user.id} /></IntlMessages>
 }
 
 /** The header's tour menu (top right), one tour per tutorial in the guide. */

@@ -41,8 +41,6 @@ export interface Tour {
 
 /** The tour of the menus: started once on a first visit, and by older ?tur=1 links. */
 export const APP_TOUR = 'kenali-layar-utama'
-/** Where the app tour leads when it ends and Instagram isn't connected yet: connecting it, on Pengaturan. */
-export const APP_TOUR_NEXT = 'hubungkan-instagram'
 /** The window event that starts a tour on the page that is open; detail = the tour's slug, or none for APP_TOUR. */
 export const TOUR_EVENT = 'carousely:tour'
 
@@ -67,7 +65,8 @@ const PAGE_TOURS: Record<string, TourContent & PageTour> = pageTours
 const TOURS: Record<string, TourContent> = { [APP_TOUR]: { page: '/kalender', ...appTour }, ...PAGE_TOURS, ...articleTours }
 
 /**
- * The tours that start by themselves on each page, each once, after the app tour; the first that fits now goes first.
+ * The tours that start by themselves on each page, each once, one guide a visit (guidedThisVisit); the first that fits
+ * now goes first. On Buat they go before the app tour: how to design is what its visitor needs (owner, 2 Jan 2027).
  * Buat has two moments: a story brought from Boost FYP, and the empty composer. A finished carousel's tour (hasil-carousel)
  * covered the work, so it only starts from the tour menu.
  */
@@ -143,12 +142,6 @@ const ARTICLE_PAGE_TOURS: Record<string, string> = {
   'kelola-foto-di-aset': 'kenali-aset',
   'baca-analitik-instagram': 'kenali-analitik',
   'ubah-berita-jadi-carousel': 'kenali-boost',
-}
-
-/** Which page is open, for holding page tours after the app tour: a post, an idea and Buat's composer are pages of their own. */
-export function tourPageKey(pathname: string, search: string): string {
-  const params = new URLSearchParams(search)
-  return [pathname, ...['id', 'ide', 'baru'].map((name) => params.get(name) ?? '')].join('|')
 }
 
 /** The link that opens a tour's page and starts it there; null when the article has no tour. */

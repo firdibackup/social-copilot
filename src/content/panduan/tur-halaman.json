@@ -22,14 +22,8 @@
       {
         "target": "tombol-buat",
         "title": "Lanjut untuk cek isi",
-        "body": "Kamu cek teks dan petunjuk gambarnya dulu, baru tekan **Buat carousel**. Paket gratis langsung **Buat carousel**.",
+        "body": "Kamu cek teks dan petunjuk gambarnya dulu, baru tekan **Buat carousel**. Paket gratis langsung **Buat carousel**. Sekarang giliranmu: tulis satu topik. Tur ini bisa diulang dari ikon kompas di atas.",
         "fallback": "topik"
-      },
-      {
-        "target": "pratinjau",
-        "title": "Hasilnya muncul di sini",
-        "body": "Ada yang kurang pas? Minta Mimo mengubahnya, lalu jadwalkan. Sekarang giliranmu: tulis satu topik. Tur ini bisa diulang dari ikon kompas di atas.",
-        "fallback": ""
       }
     ],
     "en": [
@@ -47,14 +41,8 @@
       {
         "target": "tombol-buat",
         "title": "Next: check the text",
-        "body": "You check the text and picture instructions first, then press **Create carousel**. The free plan goes straight to **Create carousel**.",
+        "body": "You check the text and picture instructions first, then press **Create carousel**. The free plan goes straight to **Create carousel**. Your turn: write one topic. Replay this tour from the compass icon at the top.",
         "fallback": "topik"
-      },
-      {
-        "target": "pratinjau",
-        "title": "Your result shows up here",
-        "body": "Something off? Ask Mimo to change it, then schedule. Your turn: write one topic. Replay this tour from the compass icon at the top.",
-        "fallback": ""
       }
     ]
   },

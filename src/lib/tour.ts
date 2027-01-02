@@ -59,6 +59,23 @@ export function tourKeys(storage: Pick<Storage, 'getItem' | 'setItem' | 'removeI
   return keys
 }
 
+/** A visit ends after this long, as in web statistics: the next guide that opens by itself waits for the next one. */
+export const VISIT_MS = 30 * 60_000
+
+const visitKey = (userId: string) => `carousely:panduan-terakhir:${userId}`
+
+/**
+ * One guide per visit (QA, 2 Jan 2027: a first visit stacked the welcome video and two tours). Whatever guide opens is
+ * noted here, in every tab; true while the visit already had one. What the owner asks for (the menu, Panduan, a link)
+ * never waits for it.
+ */
+export function guidedThisVisit(storage: Pick<Storage, 'getItem'>, userId: string, now: number): boolean {
+  const ago = now - Number(storage.getItem(visitKey(userId)) ?? NaN)
+  return ago >= 0 && ago < VISIT_MS
+}
+
+export const noteGuide = (storage: Pick<Storage, 'setItem'>, userId: string, now: number) => storage.setItem(visitKey(userId), String(now))
+
 /**
  * The highlighted hole: the element with a margin around it, kept inside the screen's sides so an element at the edge
  * (Kalender, first in a phone's bottom bar) keeps its whole outline. A viewport not measured yet (0) doesn't clip.
