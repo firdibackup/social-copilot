@@ -22,8 +22,8 @@ function without(nodes: DesignNode[], ids: ReadonlySet<string>): DesignNode[] {
 }
 
 /**
- * `page` as a text card: the photo slots `slotIds` taken out, a shape that starts inside a slot and runs below it
- * (the panel under the photo) grown to the slot's top, the shade that only darkened the photo for the words taken out
+ * `page` as a text card: the photo slots `slotIds` taken out, a shape about as wide as a slot that starts inside it and
+ * runs below it (the panel under the photo) grown to the slot's top, the shade that only darkened the photo for the words taken out
  * too, and every node but the page-wide ones and the footers moved as one block to the middle of the space above the
  * footers.
  */
@@ -37,7 +37,7 @@ export function textCardPage(page: DesignPage, slotIds: readonly string[]): Desi
   const grown = without(page.children, ids).filter(node => !shade(node)).map(node => {
     if (node.type !== 'shape') return node
     const box = boxOf(node)
-    const slot = slots.find(rect => box.y >= rect.y && box.y < rect.y + rect.height && box.y + box.height > rect.y + rect.height)
+    const slot = slots.find(rect => box.width >= rect.width * 0.8 && box.y >= rect.y && box.y < rect.y + rect.height && box.y + box.height > rect.y + rect.height)
     if (!slot) return node
     const top = Math.max(0, slot.y)
     return moved(node, top, box.y + box.height - top)

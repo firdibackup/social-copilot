@@ -1,19 +1,55 @@
 import { describe, expect, it } from 'vitest'
-import type { DesignDoc } from './design-doc'
-import { templateSet } from '@/content/templates'
-import { coverTakesPhoto, pickSlotPhotos, settledSlotPhotos } from './template-photos'
+import { walkNodes, type DesignDoc } from './design-doc'
+import { TEMPLATE_SETS, templateSet } from '@/content/templates'
+import { withoutPhotos } from './empty-photo'
+import { coverTakesPhoto, fillSpots, photoSpots, pickSlotPhotos, placeOwnPhotos, settledPhotos } from './template-photos'
 
 const text = (id: string, words: string) => ({ id, type: 'text', content: [{ runs: [{ text: words }] }] })
-const slot = (id: string, kind = 'rect') => ({ id, type: 'shape', kind, data: { carousely: { role: 'photo' } } })
+const slot = (id: string, kind = 'rect') => ({ id, type: 'shape', kind, size: { width: 100, height: 100 }, data: { carousely: { role: 'photo' } } })
 // Only what the pick reads: pages, their nodes, text runs and photo roles.
-const doc = (...pages: unknown[][]) => ({ pages: pages.map((children) => ({ children })) }) as unknown as DesignDoc
+const doc = (...pages: unknown[][]) => ({ pages: pages.map((children) => ({ width: 1080, height: 1350, children })) }) as unknown as DesignDoc
 
-describe('settledSlotPhotos', () => {
+describe('settledPhotos', () => {
   const photos = (by: 'owner' | 'auto', ...ids: string[]) => ({ photos: { by, list: ids.map((id) => ({ id, use: 'original' as const })) } })
 
-  it("puts a slide's own photos in its page's places, and leaves a page without a choice open", () => {
-    const script = [photos('owner', 'a', 'b'), photos('auto', 'c'), photos('auto'), photos('owner'), {}]
-    expect(settledSlotPhotos(script, [['s1'], ['s2', 's3'], ['s4'], ['s5'], ['s6']])).toEqual([{ s1: 'a' }, { s2: 'c' }, null, {}, null])
+  it("gives a slide's own photos, and leaves a page without a choice open", () => {
+    expect([photos('owner', 'a', 'b'), photos('auto', 'c'), photos('auto'), photos('owner'), {}].map(settledPhotos)).toEqual([['a', 'b'], ['c'], null, [], null])
+  })
+})
+
+describe('every photo spot of every template', () => {
+  const pages = TEMPLATE_SETS.flatMap((set) => set.doc.pages.map((page, index) => ({ name: `${set.slug} ${index + 1}`, page, spots: photoSpots(set.doc, index), fills: (doc: Pick<DesignDoc, 'pages'>) =>
+    walkNodes(doc.pages[0].children).filter((node) => node.type === 'shape' && node.data?.carousely?.role === 'photo').map((node) => node.type === 'shape' ? node.fill : null) })))
+
+  it.each(pages.filter(({ spots }) => spots.places.length > 0))('$name: one photo leaves none empty, and the first is on the main one', ({ page, spots, fills }) => {
+    for (const photos of [['a'], ['a', 'b'], ['a', 'b', 'c']]) {
+      const own = fillSpots(spots, photos)
+      const filled = fills(placeOwnPhotos({ pages: [page], assets: [], fonts: [] } as unknown as DesignDoc, own))
+      expect(filled).toHaveLength(spots.places.length + spots.echoes.length)
+      expect(filled.every((fill) => fill?.type === 'image')).toBe(true)
+      expect(own[spots.places[0]]).toBe('a')
+      expect(spots.echoes.map((id) => own[id])).toEqual(spots.echoes.map(() => 'a'))
+    }
+  })
+
+  it.each(pages.filter(({ spots }) => spots.places.length > 0))('$name: without a photo no empty slot is left', ({ page, fills }) => {
+    const before = fills({ pages: [page] })
+    for (const fill of fills({ pages: [withoutPhotos(page)] })) {
+      expect(fill?.type).toBe('solid')
+      expect(before).not.toContainEqual(fill)
+    }
+  })
+
+  it('the first photo goes to the sharp picture, not to the blurred one behind it', () => {
+    const named = (slug: string, page: number) => {
+      const { doc } = templateSet(slug)!
+      const name = (id: string) => walkNodes(doc.pages[page].children).find((node) => node.id === id)!.name
+      const { places, echoes } = photoSpots(doc, page)
+      return { places: places.map(name), echoes: echoes.map(name) }
+    }
+    expect(named('kartu-kaca', 0)).toEqual({ places: ['Foto'], echoes: ['Latar blur'] })
+    expect(named('sorot-navy', 0)).toEqual({ places: ['Foto: panggung'], echoes: ['Foto: sorot'] })
+    expect(named('garis-jingga', 3)).toEqual({ places: ['Foto: unit a', 'Foto: unit b'], echoes: [] })
   })
 })
 
@@ -33,11 +69,11 @@ describe('pickSlotPhotos', () => {
     expect(pickSlotPhotos(filled, photos, 'Menu sarapan')).toEqual([{ a: 'eskopi' }, { b: 'croissant' }, { c: 'interior' }])
   })
 
-  it('leaves a slot empty rather than use a photo that matches nothing, or once the photos run out', () => {
+  it('leaves a slot empty rather than use a photo that matches nothing, and repeats the one it has', () => {
     const news = doc([slot('a'), text('t', 'WhatsApp sempat gangguan pagi ini')])
     expect(pickSlotPhotos(news, photos, 'Pengguna WhatsApp tidak bisa kirim pesan')).toEqual([{}])
     const kopi = doc([slot('a'), slot('b'), text('t', 'kopi')])
-    expect(pickSlotPhotos(kopi, photos, '')).toEqual([{ a: 'eskopi' }])
+    expect(pickSlotPhotos(kopi, photos, '')).toEqual([{ a: 'eskopi', b: 'eskopi' }])
     expect(pickSlotPhotos(kopi, [], 'kopi')).toEqual([{}])
   })
 

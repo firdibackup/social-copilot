@@ -2,7 +2,7 @@ import type { TemplateSet } from '@/content/templates'
 import type { Asset } from '@/lib/assets'
 import type { ScriptSlide } from '@/lib/script-options'
 import { plainPages, planTemplateFill } from '@/lib/template-fill'
-import { photoSlotIds } from '@/lib/template-photos'
+import { photoSpots } from '@/lib/template-photos'
 import { matchScriptPhotos, type PhotoGroup } from '@/lib/slide-photos'
 import { isBlankSlide } from './script-text'
 
@@ -59,5 +59,5 @@ export function photoPlaces(slides: readonly ScriptSlide[], set: TemplateSet): (
   if (made.length === 0) return []
   const owner = { handle: '', brand: '', website: '' }
   const { pages } = planTemplateFill(set.doc, made.length, owner, made, plainPages(set.doc, set.fit), set.spare?.length ?? 0)
-  return slides.map((slide) => (made.includes(slide) ? photoSlotIds(set.doc, pages[made.indexOf(slide)]).length : undefined))
+  return slides.map((slide) => (made.includes(slide) ? photoSpots(set.doc, pages[made.indexOf(slide)]).places.length : undefined))
 }

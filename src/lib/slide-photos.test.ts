@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
-  ATTACHED_PHOTO, assignPhotos, betterPhoto, carryOwnerPhotos, composeScene, listPhotos, matchScriptPhotos, openAutoPhotos, parseScene, photoCodes, photoForScene, photoScore, placeAttachedPhoto,
+  ATTACHED_PHOTO, assignPhotos, betterPhoto, carryOwnerPhotos, composeScene, fillPhotoPlaces, listPhotos, matchScriptPhotos, openAutoPhotos, parseScene, photoCodes, photoForScene, photoScore, placeAttachedPhoto,
   readPhotoIds, readScriptPhotos, slidePhotoPlan, usablePhotos, type ScriptPhotos, withAttachment } from './slide-photos'
 
 const id = (number: number) => `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`
@@ -166,5 +166,28 @@ describe('withAttachment', () => {
     const read = withAttachment(shown, false)
     expect(read.flatMap((slide) => slide.photos!.list.map((photo) => photo.id))).not.toContain('attachment')
     expect(withAttachment(read, false)).toBe(read)
+  })
+})
+
+describe('fillPhotoPlaces', () => {
+  const library = [
+    { id: 'beras', tags: ['beras'], title: 'Beras' },
+    { id: 'kopi', tags: ['kopi susu'], title: 'Kopi' },
+    { id: 'biji', tags: ['biji kopi'], title: 'Kopi' },
+    { id: 'roti', tags: ['roti'], title: 'Roti kedai' },
+  ]
+  const slide = (by: 'owner' | 'auto', ...ids: string[]) => ({ photos: { by, list: ids.map((id) => ({ id, use: 'original' as const })) } })
+  const filled = (slides: Parameters<typeof fillPhotoPlaces>[0], places: number[]) =>
+    fillPhotoPlaces(slides, places, library, 'kedai').map((item) => item.photos?.list.map((photo) => photo.id))
+
+  it('menambah foto lain yang sejenis di tempat kedua, tanpa mengulang foto slide lain', () => {
+    expect(filled([slide('auto', 'kopi')], [2])).toEqual([['kopi', 'biji']])
+    expect(filled([slide('auto', 'kopi'), slide('auto', 'biji')], [2, 1])).toEqual([['kopi', 'roti'], ['biji']])
+  })
+  it('membiarkan pilihan pemilik, slide tanpa foto, dan slide yang fotonya cukup', () => {
+    expect(filled([slide('owner', 'kopi'), slide('auto'), slide('auto', 'roti')], [2, 2, 1])).toEqual([['kopi'], [], ['roti']])
+  })
+  it('tidak memakai foto yang tidak nyambung', () => {
+    expect(fillPhotoPlaces([slide('auto', 'kopi')], [2], [library[0], library[1]], 'kedai')[0].photos?.list).toHaveLength(1)
   })
 })

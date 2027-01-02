@@ -1458,7 +1458,7 @@
     "boostOpinion": "Slide {slide} \"Menurut kami\": Ini draf pendapat dari AI. Baca dan sesuaikan sebelum posting.",
     "photoCover": "Gambar ini jadi foto di slide sampul.",
     "photoNoSlot": "Sampul template ini tidak punya tempat foto, jadi gambar ini tidak dipakai. Pilih template lain.",
-    "photoEmpty": "{count} slot foto masih kosong. Di Edit desain, pilih slotnya lalu Isi gambar, atau seret foto ke dalamnya.",
+    "photoEmpty": "{count} slide kami susun tanpa foto karena fotonya belum ada. Mau pakai foto? Buka slidenya, lalu Edit desain.",
     "next": "Contoh berikutnya",
     "tabs": {
       "label": "Cara mendesain",

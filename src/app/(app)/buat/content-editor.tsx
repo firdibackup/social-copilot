@@ -1380,7 +1380,7 @@ export function ContentEditor({
               {designInUse}
               {/* On a wide screen Mimo beside the slides asks it, where the picture is. */}
               {picture.image && (picture.role === null || askedHere) && <div className="lg:hidden">{question}</div>}
-              <SlideCards callout={callout} photos={slidePhotos} slides={slidePhotos.slides ?? cards} onChange={draft.setSlides} readOnly={busy !== null || mimoWorking} changed={mimoChanged} before={lastTurn?.slides?.before ?? cards} target={target} onTarget={setTouched} />
+              <SlideCards callout={callout} photos={slidePhotos} slides={slidePhotos.slides ?? cards} onChange={slidePhotos.change} readOnly={busy !== null || mimoWorking} changed={mimoChanged} before={lastTurn?.slides?.before ?? cards} target={target} onTarget={setTouched} />
             </>
           ) : (
             <>

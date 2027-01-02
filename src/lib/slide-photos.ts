@@ -106,7 +106,7 @@ const things = (text: string) => new Set(SAME_THING.flatMap((names, index) => (n
 const words = (text: string) => new Set(plain(text).trim().split(' ').filter((word) => word.length >= 4))
 
 /** How well a photo's tags fit what the slide shows; 0 when nothing of it is named. */
-export function photoScore(tags: string[], scene: string): number {
+export function photoScore(tags: readonly string[], scene: string): number {
   const wanted = things(scene)
   const shown = things(tags.join(' , '))
   const named = words(scene)
@@ -261,6 +261,30 @@ export function matchScriptPhotos<T extends MatchableSlide>(slides: T[], groups:
     const { photoIds } = matched[index]
     if (photoIds.length === 0 && !written) return slide
     return { ...slide, photos: { by: 'auto' as const, list: photoIds.map((id) => ({ id, use: 'original' as const })) } }
+  })
+}
+
+/** A photo of the library as fillPhotoPlaces reads it: its tags and the name of its group say what it shows. */
+export interface LibraryPhoto { id: string; tags: readonly string[]; title: string | null }
+
+/**
+ * A slide whose design shows more photos than were chosen for it automatically takes the next ones from the library:
+ * those closest to the topic and the photo it has, not to the slide's words, so typing never swaps them. What the owner
+ * chose stays as it is; its photos are repeated in the design (spreadPhotos).
+ */
+export function fillPhotoPlaces<T extends { photos?: ScriptPhotos }>(slides: T[], places: readonly (number | undefined)[], library: readonly LibraryPhoto[], topic: string): T[] {
+  const says = (photo: LibraryPhoto) => [...photo.tags, photo.title ?? '']
+  const used = new Set(slides.flatMap((slide) => slide.photos?.list.map((photo) => photo.id) ?? []))
+  return slides.map((slide, index) => {
+    const list = slide.photos?.list ?? []
+    const open = Math.min(MAX_SLIDE_PHOTOS, places[index] ?? 0) - list.length
+    if (slide.photos?.by !== 'auto' || list.length === 0 || open < 1) return slide
+    const shown = `${topic} ${library.filter((photo) => list.some((item) => item.id === photo.id)).flatMap(says).join(' ')}`
+    const more = library.filter((photo) => !used.has(photo.id))
+      .map((photo) => ({ id: photo.id, fit: photoScore(says(photo), shown) }))
+      .filter((photo) => photo.fit > 0).sort((one, other) => other.fit - one.fit).slice(0, open)
+    more.forEach((photo) => used.add(photo.id))
+    return more.length === 0 ? slide : { ...slide, photos: { ...slide.photos, list: [...list, ...more.map(({ id }) => ({ id, use: 'original' as const }))] } }
   })
 }
 

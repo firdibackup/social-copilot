@@ -61,7 +61,7 @@ import { templateHug, templateTextRole, type TemplateSet } from '@/content/templ
 import { countTemplateSwapAction, templateSlidesAction } from './template-actions'
 import { brandedSet, TemplateSets, type TemplateBrand } from './template-picker'
 import { swapTemplatePage } from '@/lib/template-fill'
-import { photoSlotIds, placeOwnPhotos } from '@/lib/template-photos'
+import { fillSpots, photoSpots, placeOwnPhotos } from '@/lib/template-photos'
 import { slideTextBlocks } from '@/lib/template-slides'
 import { applyBrandColors } from '@/lib/template-brand'
 import { LayerToolbar } from './layer-editor-toolbar'
@@ -632,8 +632,8 @@ export function LayerEditor({ postId, media, slide, slides, onSlideChange, onSli
     const blocks = slideTextBlocks(current).map(block => ({ text: block.text, role: templateTextRole(block.id) }))
     const swapped = swapTemplatePage(set.doc, pageIndex, blocks, owner)
     const tinted = brand?.tint ? applyBrandColors(swapped, set.slug, brand.tint).doc : swapped
-    const photos = current.layers.flatMap(layer => layer.kind === 'frame' && layer.assetId && !layer.hidden ? [layer.assetId] : [])
-    const own = Object.fromEntries(photoSlotIds(tinted).slice(0, photos.length).map((id, index) => [id, photos[index]]))
+    const photos = [...new Set(current.layers.flatMap(layer => layer.kind === 'frame' && layer.assetId && !layer.hidden ? [layer.assetId] : []))]
+    const own = fillSpots(photoSpots(tinted), photos)
     return templateSlides({ ...set, slug: `${set.slug}:ganti`, photos: {}, doc: placeOwnPhotos(tinted, own) }, [0], own)
   }
 

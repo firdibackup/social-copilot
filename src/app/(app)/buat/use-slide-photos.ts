@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import type { Asset } from '@/lib/assets'
 import { editAllowed, type PhotoEditGroup } from '@/lib/photo-edit-options'
 import type { ScriptSlide } from '@/lib/script-options'
-import { ATTACHED_PHOTO, betterPhoto, MAX_SLIDE_PHOTOS, slideSays, type ScriptPhoto, type ScriptPhotos } from '@/lib/slide-photos'
+import { ATTACHED_PHOTO, betterPhoto, fillPhotoPlaces, MAX_SLIDE_PHOTOS, slideSays, type ScriptPhoto, type ScriptPhotos } from '@/lib/slide-photos'
 import { libraryGroups, photoName, settlePhotos, withShownPhotos } from './slide-photo-options'
 
 interface SlidePhotosInput {
@@ -34,7 +34,16 @@ const original = (id: string): ScriptPhoto => ({ id, use: 'original' })
 export function useSlidePhotos({ slides, onChange, topic, writing, library, ready, onLoad, attachment, onSaved, places, edits }: SlidePhotosInput) {
   const groups = useMemo(() => libraryGroups(library), [library])
   const byId = useMemo(() => new Map(library.map((asset) => [asset.id, asset])), [library])
-  const shown = useMemo(() => (slides && ready ? withShownPhotos(slides, groups, topic) : slides), [slides, ready, groups, topic])
+  const matched = useMemo(() => (slides && ready ? withShownPhotos(slides, groups, topic) : slides), [slides, ready, groups, topic])
+  const shown = matched && ready && places
+    ? fillPhotoPlaces(matched, places, library.filter((asset) => asset.origin !== 'ai' && asset.isActive && asset.group?.category !== 'logo')
+      .map((asset) => ({ id: asset.id, tags: asset.tags, title: asset.group?.title ?? null })), topic)
+    : matched
+  /** Keeps a change on the cards. The photos the template's extra places took go with the template, not with the script. */
+  const change = (next: ScriptSlide[]) => {
+    const kept = new Map(shown?.map((slide, index) => [slide.photos, matched?.[index]?.photos]))
+    onChange(next.map((slide) => (kept.has(slide.photos) ? { ...slide, photos: kept.get(slide.photos) } : slide)))
+  }
 
   // A photo that is not among the newest ones is asked for once; only then does a missing one count as deleted.
   const [asked, setAsked] = useState<ReadonlySet<string>>(new Set())
@@ -57,7 +66,7 @@ export function useSlidePhotos({ slides, onChange, topic, writing, library, read
 
   const put = (index: number, list: ScriptPhoto[]) => {
     if (!shown) return
-    onChange(shown.map((slide, at) => (at === index ? { ...slide, photos: { by: 'owner', list } } : slide)))
+    change(shown.map((slide, at) => (at === index ? { ...slide, photos: { by: 'owner', list } } : slide)))
   }
   const settleText = (index: number) => {
     const slide = shown?.[index]
@@ -65,11 +74,13 @@ export function useSlidePhotos({ slides, onChange, topic, writing, library, read
   }
   const allowed = (photos: ScriptPhotos | undefined) =>
     photos && { ...photos, list: photos.list.map((photo) => (photo.use === 'ai' && !editAllowed(photo.note ?? '', edits) ? original(photo.id) : photo)) }
+  const stored = (index: number) => matched?.[index]?.photos ?? { by: 'auto', list: [] } satisfies ScriptPhotos
   const used = new Set((shown ?? []).flatMap((slide) => ids(slide.photos)))
 
   return {
     /** The slides with their photos, for every change made on the cards. */
     slides: shown,
+    change,
     ready,
     photo: (id: string) => byId.get(id) ?? null,
     name: (asset: Asset) => photoName(asset, groups),
@@ -89,9 +100,9 @@ export function useSlidePhotos({ slides, onChange, topic, writing, library, read
       if (!shown || !before) return
       // Still the automatic choice: the next change of the text may offer another.
       const photos: ScriptPhotos = { by: 'auto', list: [original(id)] }
-      setLast({ did: 'put', index, before, after: JSON.stringify(photos) })
+      setLast({ did: 'put', index, before: stored(index), after: JSON.stringify(photos) })
       settleText(index)
-      onChange(shown.map((slide, at) => (at === index ? { ...slide, photos } : slide)))
+      change(shown.map((slide, at) => (at === index ? { ...slide, photos } : slide)))
     },
     /** The offer is turned down; another change of this text may bring the next one. */
     keep: (index: number) => settleText(index),
@@ -100,7 +111,7 @@ export function useSlidePhotos({ slides, onChange, topic, writing, library, read
       const before = shown?.[index]?.photos
       if (!before) return
       const list = before.list.filter((photo) => photo.id !== id)
-      setLast({ did: 'remove', index, before, after: JSON.stringify({ by: 'owner', list }) })
+      setLast({ did: 'remove', index, before: stored(index), after: JSON.stringify({ by: 'owner', list }) })
       put(index, list)
     },
     /** What the AI may change in this photo; none in a finished slide, a logo, or where the photo is placed as it is. */
@@ -113,7 +124,7 @@ export function useSlidePhotos({ slides, onChange, topic, writing, library, read
       const before = shown?.[index]?.photos
       if (!before) return
       const list = before.list.map((photo): ScriptPhoto => (photo.id !== id ? photo : note === null ? original(id) : { id, use: 'ai', note }))
-      setLast({ did: note === null ? 'original' : 'edit', index, before, after: JSON.stringify({ by: 'owner', list }) })
+      setLast({ did: note === null ? 'original' : 'edit', index, before: stored(index), after: JSON.stringify({ by: 'owner', list }) })
       put(index, list)
     },
     /**
@@ -127,18 +138,18 @@ export function useSlidePhotos({ slides, onChange, topic, writing, library, read
       const here = before.list.some((photo) => photo.id === id)
       const kept = before.by === 'auto' ? [] : before.list.slice(0, room - 1)
       const photos: ScriptPhotos = here ? before : { by: 'owner', list: [...kept, original(id)] }
-      setLast(here ? null : { did: 'put', index, before, after: JSON.stringify(photos) })
-      onChange(shown.map((slide, at) => (at === index ? { ...slide, ...patch, photos } : slide)))
+      setLast(here ? null : { did: 'put', index, before: stored(index), after: JSON.stringify(photos) })
+      change(shown.map((slide, at) => (at === index ? { ...slide, ...patch, photos } : slide)))
     },
     /** The last photo taken off this slide, or exchanged on it, can still come back. */
     undo: (index: number): { did: 'put' | 'remove' | 'edit' | 'original'; first: boolean; run: () => void } | null => {
-      if (!shown || last?.index !== index || JSON.stringify(shown[index]?.photos) !== last.after) return null
+      if (!shown || last?.index !== index || JSON.stringify(matched?.[index]?.photos) !== last.after) return null
       return {
         did: last.did,
         first: last.before.list.length === 0,
         run: () => {
           setLast(null)
-          onChange(shown.map((slide, at) => (at === index ? { ...slide, photos: last.before } : slide)))
+          change(shown.map((slide, at) => (at === index ? { ...slide, photos: last.before } : slide)))
         },
       }
     },
