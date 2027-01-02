@@ -33,6 +33,8 @@ interface PhotoTagProps {
   readOnly: boolean
   releaseLabel: string
   releaseNote: string
+  /** What else can be done with this picture. */
+  more?: ReactNode
   onLook?: () => void
   onChange: () => void
   onRelease: () => void
@@ -42,7 +44,7 @@ interface PhotoTagProps {
  * A photo on a slide, by name. Pointing at it or tabbing to it shows the picture beside it; a click or Enter keeps that
  * open and moves into it; on a phone a tap opens it from the bottom. Esc closes it and goes back to the tag.
  */
-export function PhotoTag({ kind, name, image, large, number, own, reason, warning, readOnly, releaseLabel, releaseNote, onLook, onChange, onRelease }: PhotoTagProps) {
+export function PhotoTag({ kind, name, image, large, number, own, reason, warning, readOnly, releaseLabel, releaseNote, more, onLook, onChange, onRelease }: PhotoTagProps) {
   const t = useTranslations('editor.slidePhotos')
   const [open, setOpen] = useState<'peek' | 'kept' | 'sheet' | null>(null)
   const tag = useRef<HTMLButtonElement>(null)
@@ -136,6 +138,7 @@ export function PhotoTag({ kind, name, image, large, number, own, reason, warnin
             </button>
           </div>
           <p className="mt-2 text-xs text-ink-muted">{releaseNote}</p>
+          {more}
         </>
       )}
     </>

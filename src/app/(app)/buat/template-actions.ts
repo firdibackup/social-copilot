@@ -5,6 +5,7 @@ import { revalidatePath } from 'next/cache'
 import { trialCredits } from '@/lib/ai'
 import { createAsset, InvalidImageError } from '@/lib/assets'
 import { requireAccount } from '@/lib/auth'
+import { readAttachmentRole } from '@/lib/attachment-options'
 import { readPhotoAttachment, removeAttachment, saveAttachment } from '@/lib/attachments'
 import { trialLimitMessage } from '@/lib/billing-options'
 import { isProvisionalAccount } from '@/lib/connection'
@@ -130,6 +131,8 @@ export async function startTemplateAction(input: {
   pickedBy?: unknown; creditsShown?: unknown
   /** The composer's image (a data URL): the photo of the template's cover. */
   attachment?: unknown
+  /** What the owner said that image is for. */
+  attachmentRole?: unknown
 }): Promise<{ postId: string } | { error: string }> {
   const t = await getTranslations('editor.templates')
   const locale = await getLocale()
@@ -160,7 +163,7 @@ export async function startTemplateAction(input: {
       const title = clip(text.split('\n', 1)[0].trim(), IDEA_MAX_LENGTH)
       ideaId = await addBriefedIdea(userId, accountId, title, text === title ? '' : clip(text, 2000))
     }
-    const attachmentRole = photo ? (await getIdea(userId, ideaId))?.attachment?.role ?? null : null
+    const attachmentRole = photo ? readAttachmentRole(input.attachmentRole) ?? (await getIdea(userId, ideaId))?.attachment?.role ?? null : null
     const attachmentPath = photo ? await saveAttachment(userId, photo) : null
     const postId = await enqueueContentJob(userId, accountId, requestKey, ideaId, 'content',
       { template, script: scripted?.script, density, ...(attachmentPath ? { attachmentPath, attachmentRole } : {}) }, locale)

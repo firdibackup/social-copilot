@@ -17,7 +17,8 @@ import { InstagramIcon, ThreadsIcon } from '@/components/platform-icons'
 import { PostStatusBadge } from '@/components/post-status-badge'
 import { isStorageFull, STORAGE_CLEANUP_HREF, useStorageFull } from '@/components/storage-full'
 import type { Asset } from '@/lib/assets'
-import { PICTURE_UNREADABLE } from '@/lib/attachment-options'
+import { PICTURE_UNREADABLE, type AttachmentRole } from '@/lib/attachment-options'
+import { withAttachment } from '@/lib/slide-photos'
 import type { BrandColor } from '@/lib/brand-options'
 import { aiTemplateCost, contentCost as totalContentCost, formatCreditShare } from '@/lib/billing-options'
 import type { BillingCatalog } from '@/lib/billing-catalog-options'
@@ -46,11 +47,13 @@ import { BoostSourceLink, BoostStory } from './boost-story'
 import { Composer } from './composer'
 import { CreateBar } from './create-bar'
 import { useFirstSlideInSight } from './first-slide'
-import { useImageAttachment } from './image-attachment'
+import { AttachmentQuestion } from './attachment-question'
+import { useImageAttachment, type ImageAttachment } from './image-attachment'
 import { LastChange, MimoPanel, MimoSheet, useMimoChat } from './mimo-panel'
 import { SlideCards } from './slide-cards'
 import { photoPlaces } from './slide-photo-options'
 import { SlidePhotoPicker } from './slide-photo-picker'
+import { PhotoHelp, usePhotoCallout } from './slide-photo-help'
 import { useSlidePhotos } from './use-slide-photos'
 import { DeleteDraftButton } from './delete-draft-button'
 import { cancelGeneration, type CancelTarget } from './cancel-generation'
@@ -72,7 +75,7 @@ import { PhotoPicker } from './photo-picker'
 import { brandedPreview, TemplateCover, TemplateStart } from './template-picker'
 import { startTemplateAction } from './template-actions'
 import { photoSlotIds } from '@/lib/template-photos'
-import { AUTO_TEMPLATE, chosenTemplate, designTint, keepDesign, rememberTemplate, useEditorDesign, useLastTemplate } from './design-panel'
+import { AUTO_STYLE, AUTO_TEMPLATE, chosenTemplate, COPIED_LOOK, designTint, keepDesign, rememberTemplate, useEditorDesign, useLastTemplate } from './design-panel'
 import { aiTile, DesignDialog, DesignInUse, DesignRow, readyExamples } from './design-picker'
 import { useDesignTabs } from './design-tabs'
 import { IdeaChoice } from './idea-choice'
@@ -106,7 +109,7 @@ const READY_IDEAS_ID = 'ide-siap-pakai'
 /** sessionStorage, by post id: how many photo slots of a carousel just made from a template are still empty. */
 const EMPTY_PHOTOS_KEY = 'carousely:foto-kosong:'
 /** An image attached to a topic, by the post or idea its slides open as: it waits there for Buat carousel. */
-const carriedImages = new Map<string, string>()
+const carriedImages = new Map<string, { image: string; role: AttachmentRole | null }>()
 
 const CHIP = 'inline-flex items-center gap-1.5 rounded-lg border border-hairline bg-zinc-50 px-2 py-1 text-xs text-ink-muted'
 const CHIP_SELECT = 'bg-transparent font-medium text-ink focus:outline-none'
@@ -351,8 +354,15 @@ export function ContentEditor({
   // The image that goes along: a template puts it on its cover, Desain AI and a slide change follow it.
   // It stays with an idea until its carousel is made, so it is still here after a reload.
   const pictureOf = post ? null : idea?.id ?? null
-  const picture = useImageAttachment(carriedImages.get(job?.post_id ?? '') ?? carriedImages.get(idea?.id ?? '') ?? null, {
+  const [carried] = useState(() => carriedImages.get(job?.post_id ?? '') ?? carriedImages.get(idea?.id ?? '') ?? null)
+  const attached = useImageAttachment(carried?.image ?? null, {
     stored: pictureOf && idea?.attachment ? `/api/content/idea-picture?id=${pictureOf}` : null,
+    role: carried?.role ?? idea?.attachment?.role ?? null,
+    onRole: (role) => {
+      if (!pictureOf) return
+      carriedImages.clear()
+      void setIdeaPictureAction({ ideaId: pictureOf, role }).catch(() => FAILED).then((error) => { if (error) setNotice({ tone: 'error', text: error }) })
+    },
     onChange: (image) => {
       if (!pictureOf) return
       carriedImages.clear()
@@ -363,7 +373,9 @@ export function ContentEditor({
   })
   const tint = useMemo(() => brandTint(brandColors), [brandColors])
   // A new Instagram post is drawn from a Carousely template unless the owner chose Desain AI.
-  const templateMode = showAcuan && design.mode === 'template'
+  // A picture to copy is the design of every slide, until another one is picked.
+  const copying = showAcuan && attached.image !== null && attached.role === 'design'
+  const templateMode = showAcuan && design.mode === 'template' && !copying
   // On when the brand has a logo: it is stamped at the place and size of Brand › Logo, the same on every slide.
   const [includeLogo, setIncludeLogo] = useState(hasLogo)
   const pickerRef = useRef<HTMLDialogElement>(null)
@@ -380,6 +392,26 @@ export function ContentEditor({
     window.addEventListener('pagehide', keep)
     return () => window.removeEventListener('pagehide', keep)
   }, [])
+  /** The slides follow what the attached picture is for: shown it has a slide, else no slide names it. */
+  const showAttached = (shown: boolean) => {
+    if (!draft.slides) return
+    const next = withAttachment(draft.slides, shown)
+    if (next !== draft.slides) draft.setSlides(next)
+  }
+  const picture: ImageAttachment = {
+    ...attached,
+    setRole: (role) => {
+      attached.setRole(role)
+      showAttached(role === 'show')
+    },
+    clear: (taken) => {
+      attached.clear(taken)
+      if (taken === undefined) showAttached(false)
+    },
+  }
+  // Nothing is made while nobody said what the picture is for: each press brings the question into sight.
+  const [missed, setMissed] = useState(0)
+  const unasked = picture.image !== null && picture.role === null
   const read = post ? null : draft.read
   const script = read && 'script' in read ? read : null
   const scriptError = read && 'error' in read ? read.error : null
@@ -387,7 +419,7 @@ export function ContentEditor({
   const newSlides = script?.script.length ?? (templateMode ? AUTO_SLIDES.max : DIRECT_SLIDES)
   const pickTemplate = (choice: typeof design) => boost && choice.slug === AUTO_TEMPLATE && !choice.kind
     ? templateSet(BOOST_TEMPLATE)!
-    : chosenTemplate(choice, shape, idea?.title ?? draft.topic, lastTemplate, picture.image !== null)
+    : chosenTemplate(choice, shape, idea?.title ?? draft.topic, lastTemplate, attached.image !== null && attached.role === 'show')
   const template = pickTemplate(design)
   const templateTint = designTint(design, tint)
   const owner = useMemo(() => ({ handle: account.username ?? '', brand: brandName, website: brandWebsite }), [account.username, brandName, brandWebsite])
@@ -757,6 +789,7 @@ export function ContentEditor({
       pickedBy: design.slug === AUTO_TEMPLATE ? 'ai' : 'user',
       creditsShown: templateCost,
       attachment,
+      attachmentRole: picture.role,
     }).catch(() => ({ error: FAILED }))
     setSubmitting(false)
     if ('error' in result) {
@@ -794,7 +827,7 @@ export function ContentEditor({
     const topic = script
       ? [idea?.title, script.intro].filter(Boolean).join('\n\n') || scriptHeadline(script.script[0])
       : text
-    const look = aiTile(design.style, groups)
+    const look = copying ? AUTO_STYLE : aiTile(design.style, groups)
     const result = await createContentAction({
       requestKey: submissionKey,
       topic,
@@ -814,6 +847,7 @@ export function ContentEditor({
       style: isDesignStyle(look) ? look : null,
       script: settledScript(),
       attachment,
+      attachmentRole: picture.role,
     }).catch(() => ({ error: FAILED }))
     setSubmitting(false)
     if ('error' in result) {
@@ -836,7 +870,13 @@ export function ContentEditor({
     return true
   }
 
-  const create = (text: string, attachment: string | null) => (templateMode ? sendTemplate(text, template, attachment) : sendDesign(text, attachment))
+  const create = async (text: string, attachment: string | null) => {
+    if (unasked) {
+      setMissed((times) => times + 1)
+      return false
+    }
+    return templateMode ? sendTemplate(text, template, attachment) : sendDesign(text, attachment)
+  }
 
   /** The slides are written, or read from a pasted script, for the owner to check before anything is drawn. */
   async function startScript(text: string, image: string | null): Promise<boolean> {
@@ -845,7 +885,7 @@ export function ContentEditor({
     const carry = (id: string) => {
       if (changedDesign) keepDesign(id, changedDesign)
       carriedImages.clear()
-      if (image) carriedImages.set(id, image)
+      if (image) carriedImages.set(id, { image, role: picture.role })
     }
     if (idea && script) {
       draft.setSlides(script.script)
@@ -857,7 +897,7 @@ export function ContentEditor({
       return false
     }
     setBusy(startText('writing'))
-    const result = await startScriptAction({ topic: text, script: script?.script ?? null, attachment: image }).catch(() => ({ error: FAILED }))
+    const result = await startScriptAction({ topic: text, script: script?.script ?? null, attachment: image, attachmentRole: picture.role }).catch(() => ({ error: FAILED }))
     setBusy(null)
     if ('error' in result) {
       if (!storageFull(result.error)) setNotice({ tone: 'error', text: result.error })
@@ -885,6 +925,10 @@ export function ContentEditor({
     if (!text || startLock.current || busy !== null || picture.reading) return
     if (!script && keptTopic.current !== text && ideaRequest(text)) {
       setAsking({ way, text })
+      return
+    }
+    if (unasked) {
+      setMissed((times) => times + 1)
       return
     }
     startLock.current = true
@@ -946,6 +990,7 @@ export function ContentEditor({
     ready: libraryRead,
     onLoad: (ids) => loadLibrary(ids),
     attachment: picture,
+    onSaved: (assets) => setLibrary((current) => [...assets, ...current]),
     places,
   })
   const settledScript = () => (script?.script ? slidePhotos.settle(script.script, (slide) => !isBlankSlide(slide)) : null)
@@ -955,6 +1000,10 @@ export function ContentEditor({
   const unwritten = composing && !cards && job?.kind === 'script' && !unreadable
   const starting = composing && !cards && !unwritten && !boost
 
+  // Asked again beside the slides for a picture attached there, and then it stays to be changed.
+  const [askedHere, setAskedHere] = useState(false)
+  if (cards && unasked && !askedHere) setAskedHere(true)
+  const callout = usePhotoCallout(scope, cards !== null && busy === null, designOpen || designTabs.explained)
   const { page, noticeScroll } = useFirstSlideInSight(draft.writing, cards !== null)
 
   const openImage = current?.kind === 'image' ? current.media : null
@@ -1033,7 +1082,7 @@ export function ContentEditor({
     <MimoPanel trial={trial !== null} chat={chat} mode="script" blocked={busy} slides={cards ?? []} attachment={picture} target={target} onUntarget={() => setTouched(null)} onSlides={draft.setSlides} onClose={sheet ? closeMimo : undefined} />
   )
 
-  const designLook = { choice: design, groups, ready, suggested: pickTemplate({ ...design, slug: AUTO_TEMPLATE }), brand: templateBrand }
+  const designLook = { choice: copying ? { ...design, mode: 'ai' as const, style: COPIED_LOOK } : design, groups, ready, suggested: pickTemplate({ ...design, slug: AUTO_TEMPLATE }), brand: templateBrand }
   const designOptions = (
         <div className="flex flex-wrap items-center gap-2">
           <label className={CHIP}>
@@ -1050,8 +1099,15 @@ export function ContentEditor({
           )}
         </div>
   )
-  const designProps = { ...designLook, acuan, instagramUsername: ownInstagram, tint, options: designOptions, onChange: setDesign, disabled: busy !== null || mimoWorking, tabs: designTabs, costs: designCosts }
-  const designInUse = <DesignInUse {...designLook} attached={null} disabled={busy !== null || mimoWorking} onClick={() => { designTabs.view(design.mode); setDesignOpen(true) }} />
+  /** Another design picked while a picture is copied takes its place; only its colours or size leave the picture. */
+  const pickDesign = (next: typeof design) => {
+    if (!copying) return setDesign(next)
+    if (next.mode === 'ai' && next.style === COPIED_LOOK) return setDesign({ ...next, mode: design.mode, style: design.style })
+    picture.setRole('read')
+    setDesign(next.style === COPIED_LOOK ? { ...next, style: design.style } : next)
+  }
+  const designProps = { ...designLook, acuan, instagramUsername: ownInstagram, tint, options: designOptions, onChange: pickDesign, disabled: busy !== null || mimoWorking, tabs: designTabs, costs: designCosts }
+  const designInUse = <DesignInUse {...designLook} choice={design} attached={copying && picture.image ? { cover: picture.image, onRemove: () => picture.setRole('read') } : null} help={cards ? <PhotoHelp /> : undefined} disabled={busy !== null || mimoWorking} onClick={() => { designTabs.view(copying ? 'ai' : design.mode); setDesignOpen(true) }} />
   const designDialog = composing && (
     <DesignDialog
       {...designProps}
@@ -1060,7 +1116,12 @@ export function ContentEditor({
       extraAction={starting && <TemplateStart brand={templateBrand} onError={storageFull} onCreated={(id, assetIds) => { setDesignOpen(false); openPost(id, assetIds[0]) }} />}
     />
   )
-  const photoNote = templateMode ? designText(photoSlotIds(template.doc).length ? 'photoCover' : 'photoNoSlot') : undefined
+  const attachText = useTranslations('editor.attach')
+  // Written from a picture that came along from the topic: only then Mimo has seen it for sure.
+  const seen = carried !== null && carried.image === picture.image && job?.kind === 'script' && job.status !== 'failed'
+  const photoNote = picture.role === 'show' && templateMode && !photoSlotIds(template.doc).length ? designText('photoNoSlot')
+    : [picture.role && attachText(`${picture.role}.name`), seen && attachText('seen')].filter(Boolean).join('. ')
+  const question = <AttachmentQuestion role={picture.role} missed={missed} disabled={busy !== null || mimoWorking} onRole={picture.setRole} />
   const writeCost = TASK_CREDITS.content_script
   // The start of a post from a news story; any other starts with TopicCard.
   const boostBox = (
@@ -1081,6 +1142,7 @@ export function ContentEditor({
       onSend={create}
       secondary={trial === null && !short(writeCost) ? { label: startText('writeFirst'), onSend: async () => { await draft.write(); return false } } : undefined}
     >
+      {picture.image && question}
       {designInUse}
     </Composer>
   )
@@ -1242,6 +1304,7 @@ export function ContentEditor({
                 busy={busy !== null}
                 picture={picture}
                 photoNote={photoNote}
+                question={question}
                 toMimo={askMimo}
                 onNoIdea={() => findIdeas(draft.topic.trim(), (href) => router.push(href))}
                 field={topicField}
@@ -1288,7 +1351,8 @@ export function ContentEditor({
               </div>
               {job?.status === 'failed' && job.error && <Notice tone="warning">{jobError(job.error)}</Notice>}
               {designInUse}
-              <SlideCards photos={slidePhotos} slides={slidePhotos.slides ?? cards} onChange={draft.setSlides} readOnly={busy !== null || mimoWorking} changed={mimoChanged} before={lastTurn?.slides?.before ?? cards} target={target} onTarget={setTouched} />
+              {picture.image && (picture.role === null || askedHere) && question}
+              <SlideCards callout={callout} photos={slidePhotos} slides={slidePhotos.slides ?? cards} onChange={draft.setSlides} readOnly={busy !== null || mimoWorking} changed={mimoChanged} before={lastTurn?.slides?.before ?? cards} target={target} onTarget={setTouched} />
             </>
           ) : (
             <>

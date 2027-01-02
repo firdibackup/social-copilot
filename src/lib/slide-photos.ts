@@ -342,6 +342,16 @@ export function placeAttachedPhoto<T extends { photos?: ScriptPhotos }>(slides: 
   return slides.map((slide, index) => (index === open ? { ...slide, photos: { by: 'auto' as const, list: [{ id: ATTACHED_PHOTO, use: 'original' as const }] } } : slide))
 }
 
+/** The cards once the owner said what the attached picture is for: shown it has its slide, else no slide names it. */
+export function withAttachment<T extends { photos?: ScriptPhotos }>(slides: T[], shown: boolean): T[] {
+  if (shown) return placeAttachedPhoto(slides)
+  if (!slides.some((slide) => slide.photos?.list.some((photo) => photo.id === ATTACHED_PHOTO))) return slides
+  return slides.map((slide) => {
+    const list = slide.photos?.list.filter((photo) => photo.id !== ATTACHED_PHOTO)
+    return list && slide.photos && list.length < slide.photos.list.length ? { ...slide, photos: { ...slide.photos, list } } : slide
+  })
+}
+
 /**
  * A script's automatic photos against what may be used now: only those of `groups` (the product the owner picked for
  * this post; none for "Tanpa"), and only photos that still exist. The owner's own choices are left alone. A slide

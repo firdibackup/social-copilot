@@ -18,6 +18,8 @@ interface SlidePhotosInput {
   onLoad: (ids: string[]) => Promise<boolean>
   /** The image attached to this content, for a slide that shows it. */
   attachment: { image: string | null; reading: boolean }
+  /** The attached picture was put in Aset. */
+  onSaved: (assets: Asset[]) => void
   /** How many photos the chosen template has room for, per slide; null when the AI lays the slides out. */
   places: (number | undefined)[] | null
 }
@@ -26,7 +28,7 @@ const ids = (photos: ScriptPhotos | undefined) => photos?.list.map((photo) => ph
 const original = (id: string): ScriptPhoto => ({ id, use: 'original' })
 
 /** The photo of every slide of a script: what each card shows, and what the owner can do with it. No AI call. */
-export function useSlidePhotos({ slides, onChange, topic, writing, library, ready, onLoad, attachment, places }: SlidePhotosInput) {
+export function useSlidePhotos({ slides, onChange, topic, writing, library, ready, onLoad, attachment, onSaved, places }: SlidePhotosInput) {
   const groups = useMemo(() => libraryGroups(library), [library])
   const byId = useMemo(() => new Map(library.map((asset) => [asset.id, asset])), [library])
   const shown = useMemo(() => (slides && ready ? withShownPhotos(slides, groups, topic) : slides), [slides, ready, groups, topic])
@@ -63,6 +65,7 @@ export function useSlidePhotos({ slides, onChange, topic, writing, library, read
     photo: (id: string) => byId.get(id) ?? null,
     isDeleted: (id: string) => (id === ATTACHED_PHOTO ? attachment.image === null && !attachment.reading : ready && !byId.has(id) && asked.has(id)),
     attachment: attachment.image,
+    onSaved,
     room: (index: number) => Math.min(MAX_SLIDE_PHOTOS, places?.[index] ?? MAX_SLIDE_PHOTOS),
     offer: (index: number): Asset | null => {
       const slide = shown?.[index]

@@ -42,7 +42,9 @@ export const groupReference = (id: string) => `ref:${id}` as const
  * What Desain AI follows: a style, Otomatis, one ready example (`pack:<id>`) or one of the brand's designs (`ref:<id>`).
  * One field, so the last thing tapped is the one in use; null is Otomatis too (a choice from before).
  */
-export type AiStyle = DesignStyleId | typeof AUTO_STYLE | `pack:${string}` | ReturnType<typeof groupReference> | null
+/** An attached picture is the design: no design of the list is in use. Never stored. */
+export const COPIED_LOOK = 'lampiran'
+export type AiStyle = DesignStyleId | typeof AUTO_STYLE | typeof COPIED_LOOK | `pack:${string}` | ReturnType<typeof groupReference> | null
 const isAiStyle = (value: unknown): value is AiStyle => isDesignStyle(value) || value === AUTO_STYLE || (typeof value === 'string' && (isPackReference(value) || /^ref:[0-9a-zA-Z_-]{1,64}$/.test(value)))
 
 const CHOICE_KEY = 'carousely:desain'

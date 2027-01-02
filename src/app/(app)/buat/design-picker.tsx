@@ -13,7 +13,7 @@ import { DESIGN_STYLE_IDS, DESIGN_STYLES, isDesignStyle, type DesignStyleId } fr
 import type { BrandTint } from '@/lib/template-brand'
 import { matchesPack } from '@/lib/template-search'
 import { AiDesigns } from './ai-designs'
-import { AUTO_STYLE, AUTO_TEMPLATE, DesignColors, groupReference, kindPatch, type AiStyle, type DesignChoice, type DesignMode } from './design-panel'
+import { AUTO_STYLE, AUTO_TEMPLATE, COPIED_LOOK, DesignColors, groupReference, kindPatch, type AiStyle, type DesignChoice, type DesignMode } from './design-panel'
 import { DesignTabs, DifferenceButton, type DesignCosts, type DesignTabsState } from './design-tabs'
 import type { AcuanState } from './reference-picker'
 import { brandedPreview, KindFilter, kindNames, TemplateThumb, type TemplateBrand } from './template-picker'
@@ -98,6 +98,7 @@ export function useLookText() {
         ? { name: set.name[locale], hint: kindNames(set, tk, locale) }
         : { name: t('autoTemplate'), hint: choice.kind ? tk(choice.kind) : t('autoHint') }
     }
+    if (look === COPIED_LOOK) return { name: t('attached'), hint: '' }
     const style = isDesignStyle(look) ? look : null
     if (style) return { name: t(`looks.${style}.name`), hint: t(`looks.${style}.hint`) }
     const group = groupOf(look, groups)
@@ -264,7 +265,7 @@ export function DesignInUse({ onClick, disabled, attached, help, ...source }: Lo
   const t = useTranslations('editor.design')
   const used = useUsedName(source)
   return (
-    <section data-tour="desain" aria-label={t('inUse')} className="flex items-center gap-3 rounded-2xl border border-hairline bg-white py-2 pr-2 pl-2.5">
+    <section data-tour="desain" aria-label={t('inUse')} className="flex scroll-mt-3 items-center gap-3 rounded-2xl border border-hairline bg-white py-2 pr-2 pl-2.5">
       <span className="block w-9 shrink-0 overflow-hidden rounded-md ring-1 ring-hairline">
         {/* eslint-disable-next-line @next/next/no-img-element -- a picture of this browser or a signed link */}
         {attached ? <img src={attached.cover} alt="" className="aspect-[4/5] w-full object-cover" /> : <LookCover mode={source.choice.mode} look={lookOf(source)} width={72} {...source} />}

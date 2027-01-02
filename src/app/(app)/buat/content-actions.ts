@@ -29,7 +29,7 @@ import { enqueueIdeaJob, getActiveIdeaJob, getIdeaJob, type IdeaJobState } from 
 import { instagramLoginMessage } from '@/lib/instagram-login'
 import { isUuid } from '@/lib/params'
 import { parseScript, scriptHeadline, type ScriptSlide } from '@/lib/script-options'
-import { matchScriptPhotos } from '@/lib/slide-photos'
+import { matchScriptPhotos, placeAttachedPhoto } from '@/lib/slide-photos'
 import {
   ContentError,
   deletePost,
@@ -366,13 +366,15 @@ export async function startScriptAction(input: unknown): Promise<{ postId: strin
   try {
     // The trial covers a finished carousel, not a script written on its own.
     if (!parsed && (await trialCredits(userId)) !== null) return { error: trialLimitMessage(locale) }
+    const role = readAttachmentRole(isObject(input) ? input.attachmentRole : null)
     const picture = await readPicture(isObject(input) ? input.attachment : null)
     if (picture && 'error' in picture) return picture
     path = picture ? await saveAttachment(userId, picture) : null
-    const ideaId = await addBriefedIdea(userId, accountId, title, parsed || topic === title ? '' : truncate(topic, IDEA_BRIEF_MAX), null, path ? { path, role: null } : null)
+    const ideaId = await addBriefedIdea(userId, accountId, title, parsed || topic === title ? '' : truncate(topic, IDEA_BRIEF_MAX), null, path ? { path, role } : null)
     path = null
     if (!parsed) return await generateScriptAction(ideaId)
-    await saveIdeaScript(userId, ideaId, await withMatchedPhotos(userId, accountId, parsed.script, title))
+    const shown = role === 'show' && picture ? placeAttachedPhoto(parsed.script) : parsed.script
+    await saveIdeaScript(userId, ideaId, await withMatchedPhotos(userId, accountId, shown, title))
     return { ideaId }
   } catch (error) {
     if (path) await removeAttachment(path)
@@ -393,18 +395,24 @@ async function withMatchedPhotos(userId: string, accountId: string, script: Scri
   }
 }
 
-/** The picture beside an idea that has no carousel yet: kept with it, so the script and Mimo see it after a reload too. */
+/** The picture beside an idea that has no carousel yet, kept with it so the script and Mimo see it after a reload too; without `image` only what it is for changes. */
 export async function setIdeaPictureAction(input: unknown): Promise<ActionError> {
   const t = await getTranslations('editor.contentActions')
   const { userId } = await requireAccount()
-  const { ideaId, image } = isObject(input) ? input : {}
+  const { ideaId, image, role: asked } = isObject(input) ? input : {}
+  const role = readAttachmentRole(asked)
   if (!isUuid(ideaId)) return t('message14')
   let path: string | null = null
   try {
+    if (image === undefined) {
+      const kept = (await getIdea(userId, ideaId))?.attachment
+      if (kept && role) await setIdeaAttachment(userId, ideaId, { path: kept.path, role })
+      return null
+    }
     const picture = await readPicture(image)
     if (picture && 'error' in picture) return picture.error
     path = picture ? await saveAttachment(userId, picture) : null
-    await setIdeaAttachment(userId, ideaId, path ? { path, role: null } : null)
+    await setIdeaAttachment(userId, ideaId, path ? { path, role } : null)
     return null
   } catch (error) {
     if (path) await removeAttachment(path)

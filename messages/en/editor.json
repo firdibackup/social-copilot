@@ -1821,7 +1821,41 @@
     "closing": "Call to action",
     "blank": "An empty slide is left out."
   },
+  "attach": {
+    "title": "What is this image for?",
+    "show": {
+      "name": "Show this image",
+      "hint": "The image appears on a slide. Example: a photo of a Kopi Senja drink you want to show."
+    },
+    "design": {
+      "name": "Copy its design",
+      "hint": "The AI follows its style and layout on all slides. Example: a screenshot of a cafe post you like. Words, photos, and logos in that image do not come along."
+    },
+    "read": {
+      "name": "Just let Mimo read it",
+      "hint": "Mimo writes from what it says, and the image is not shown. Example: a photo of a price list."
+    },
+    "back": "Back to {name}",
+    "seen": "Mimo has read this image."
+  },
   "slidePhotos": {
+    "save": "Save to Assets",
+    "saving": "Saving…",
+    "saved": "Saved to Assets.",
+    "saveHint": "If you don't save it, this image is used in this content only.",
+    "callout": {
+      "photo": "This photo will appear on the slide. Click to view or change it.",
+      "photoTouch": "This photo will appear on the slide. Tap to view or change it.",
+      "ai": "This slide is drawn by AI. Have your own photo? Tap + Photo.",
+      "ok": "Got it"
+    },
+    "help": {
+      "button": "Help with slide photos",
+      "title": "Photos on each slide",
+      "look": "Each slide has one photo row. Tap it to view, change, or remove the photo.",
+      "add": "Want to add a photo? Tap + Photo.",
+      "leave": "Don't want the hassle? Leave it. The photo is picked for you."
+    },
     "auto": "auto",
     "ai": "Drawn by AI",
     "aiHint": "This slide is drawn by AI, with no photo.",

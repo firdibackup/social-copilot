@@ -7,6 +7,7 @@ import enMessages from '@/../messages/en/editor.json'
 import idMessages from '@/../messages/id/editor.json'
 import { MediaImage } from '@/components/media-image'
 import type { Locale } from '@/i18n/locale-config'
+import type { AttachmentRole } from '@/lib/attachment-options'
 import { toReferenceJpeg } from '@/lib/image'
 
 const ATTACHMENT_MAX_EDGE = 1600
@@ -28,6 +29,9 @@ const toDataUrl = (blob: Blob, failure = 'unreadable') => new Promise<string>((r
 
 export interface ImageAttachment {
   image: string | null
+  /** What the owner said it is for; null while they haven't. */
+  role: AttachmentRole | null
+  setRole: (role: AttachmentRole) => void
   reading: boolean
   error: string | null
   attach: (file: File | undefined) => Promise<void>
@@ -39,15 +43,18 @@ export interface ImageAttachment {
 interface KeptImage {
   /** Where the image that was kept earlier is read from, after a reload. */
   stored?: string | null
+  role?: AttachmentRole | null
   /** The owner attached another image, or took it away. */
   onChange?: (image: string | null) => void
+  onRole?: (role: AttachmentRole) => void
 }
 
 /** The one image that can go along with a request to the AI. */
-export function useImageAttachment(initial: string | null = null, { stored = null, onChange }: KeptImage = {}): ImageAttachment {
+export function useImageAttachment(initial: string | null = null, { stored = null, role: keptRole = null, onChange, onRole }: KeptImage = {}): ImageAttachment {
   const t = useTranslations('editor.composer')
   const locale = useLocale()
   const [image, setImage] = useState(initial)
+  const [role, setRole] = useState(keptRole)
   const [reading, setReading] = useState(initial === null && stored !== null)
   const [error, setError] = useState<string | null>(null)
   // What the owner does here wins over the stored image still on its way.
@@ -57,6 +64,8 @@ export function useImageAttachment(initial: string | null = null, { stored = nul
     shown.current = next
     settled.current = true
     setImage(next)
+    // Another picture is asked about again.
+    setRole(null)
   }
   useEffect(() => {
     if (!stored || settled.current) return
@@ -103,6 +112,11 @@ export function useImageAttachment(initial: string | null = null, { stored = nul
 
   return {
     image,
+    role,
+    setRole: (next) => {
+      setRole(next)
+      onRole?.(next)
+    },
     reading,
     error,
     attach,

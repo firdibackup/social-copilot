@@ -1821,7 +1821,41 @@
     "closing": "Ajakan",
     "blank": "Slide kosong tidak ikut dibuat."
   },
+  "attach": {
+    "title": "Gambar ini untuk apa?",
+    "show": {
+      "name": "Tampilkan gambar ini",
+      "hint": "Gambarnya tampil di slide. Contoh: foto menu Kopi Senja yang mau kamu pasang."
+    },
+    "design": {
+      "name": "Tiru desainnya",
+      "hint": "AI mengikuti gaya dan tata letaknya di semua slide. Contoh: tangkapan layar postingan kafe yang kamu suka. Kata, foto, dan logo di gambar itu tidak ikut."
+    },
+    "read": {
+      "name": "Cukup dibaca Mimo",
+      "hint": "Isinya jadi bahan tulisan, gambarnya tidak tampil. Contoh: foto daftar harga."
+    },
+    "back": "Kembali ke {name}",
+    "seen": "Mimo sudah membaca gambar ini."
+  },
   "slidePhotos": {
+    "save": "Simpan ke Aset",
+    "saving": "Menyimpan…",
+    "saved": "Tersimpan di Aset.",
+    "saveHint": "Tanpa disimpan, gambar ini hanya dipakai di konten ini.",
+    "callout": {
+      "photo": "Ini foto yang akan tampil di slide. Klik untuk melihat atau mengganti.",
+      "photoTouch": "Ini foto yang akan tampil di slide. Ketuk untuk melihat atau mengganti.",
+      "ai": "Slide ini digambar AI. Punya foto sendiri? Ketuk + Foto.",
+      "ok": "Mengerti"
+    },
+    "help": {
+      "button": "Bantuan foto slide",
+      "title": "Foto di tiap slide",
+      "look": "Tiap slide punya satu baris foto. Ketuk untuk melihat, mengganti, atau melepasnya.",
+      "add": "Mau menambah foto? Ketuk + Foto.",
+      "leave": "Tidak mau repot? Biarkan saja. Fotonya dipilihkan otomatis."
+    },
     "auto": "otomatis",
     "ai": "Digambar AI",
     "aiHint": "Slide ini digambar AI, tanpa foto.",

@@ -8,6 +8,7 @@ import type { ChatTarget } from '@/lib/buat-chat-options'
 import { slideProblem, type ScriptSlide } from '@/lib/script-options'
 import { FIRST_SLIDE } from './first-slide'
 import { isBlankSlide } from './script-text'
+import { PhotoCallout } from './slide-photo-help'
 import { SlidePhotoRow } from './slide-photo-row'
 import type { SlidePhotos } from './use-slide-photos'
 
@@ -25,10 +26,12 @@ interface SlideCardsProps {
   onTarget: (target: ChatTarget) => void
   /** The photo each slide shows, and what the owner can do with it. */
   photos: SlidePhotos
+  /** Closes the one explanation under Slide 1's photo; null while there is none. */
+  callout: (() => void) | null
 }
 
 /** The carousel before it is drawn: per slide what it says and what its picture shows, both the owner's to change. */
-export function SlideCards({ slides, onChange, readOnly, changed, before, target, onTarget, photos }: SlideCardsProps) {
+export function SlideCards({ slides, onChange, readOnly, changed, before, target, onTarget, photos, callout }: SlideCardsProps) {
   const t = useTranslations('editor.slideCards')
   const locale = useLocale()
   const list = useRef<HTMLOListElement>(null)
@@ -111,7 +114,8 @@ export function SlideCards({ slides, onChange, readOnly, changed, before, target
                     className={`${FIELD} mt-0.5 text-ink ${mark(index, 'visual')}`}
                   />
                   </label>
-                  <SlidePhotoRow tools={photos} index={index} readOnly={readOnly} />
+                  <SlidePhotoRow tools={photos} index={index} readOnly={readOnly} onLook={callout ?? undefined} />
+                  {index === 0 && callout && <PhotoCallout ai={!slide.photos?.list.length} onClose={callout} />}
                 </div>
               </div>
               {(problem || (blank && slides.length > 1)) && (

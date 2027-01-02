@@ -1,7 +1,6 @@
 'use client'
 
 import { LoaderCircle } from 'lucide-react'
-import { useTranslations } from 'next-intl'
 import type { ReactNode } from 'react'
 import { CancelGenerationButton } from '@/components/cancel-generation-button'
 import { AttachedImage, AttachImageButton, type ImageAttachment } from './image-attachment'
@@ -28,12 +27,11 @@ interface CreateBarProps {
 
 /** Under the slides: everything that is left to choose before they are drawn. */
 export function CreateBar({ mimo, picture, photoNote, hint, label, blocked, busyLabel, waiting, onCancel, cancelling, onCreate }: CreateBarProps) {
-  const t = useTranslations('editor.composer')
   const problem = picture.error ?? blocked
   return (
     <div className="shrink-0 border-t border-hairline bg-white px-4 pt-3 pb-3 md:px-8 md:pb-4">
       <div className="mx-auto max-w-[680px]">
-        <AttachedImage attachment={picture} note={photoNote ?? t('message8')} />
+        <AttachedImage attachment={picture} note={photoNote ?? ''} />
         {problem && !busyLabel && <p role="alert" className="mb-2 text-xs text-red-700">{problem}</p>}
         {hint && !busyLabel && <p className="mb-2 text-xs text-ink-muted">{hint}</p>}
         <div className="flex flex-wrap items-center gap-2">

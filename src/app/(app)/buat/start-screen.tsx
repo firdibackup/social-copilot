@@ -53,22 +53,23 @@ interface TopicCardProps {
   busy: boolean
   picture: ImageAttachment
   photoNote?: string
+  /** What the attached picture is for; asked while there is one. */
+  question: ReactNode
   /** Mimo Chat can be used; else the way out is the ready ideas on this page. */
   toMimo: boolean
   onNoIdea: () => void
   field: Ref<HTMLTextAreaElement>
 }
 
-export function TopicCard({ text, onText, onSend, format, busy, picture, photoNote, toMimo, onNoIdea, field }: TopicCardProps) {
+export function TopicCard({ text, onText, onSend, format, busy, picture, photoNote, question, toMimo, onNoIdea, field }: TopicCardProps) {
   const t = useTranslations('editor.start')
-  const composer = useTranslations('editor.composer')
   return (
     <section data-tour="topik" className="rounded-2xl border border-hairline bg-white p-4">
       <p className="text-sm text-ink-muted"><span className="mr-2 font-semibold text-ink">{t('topic')}</span>{t('topicHint')}</p>
       <div data-tour="tulis-topik" className="mt-2 max-h-[30vh] overflow-y-auto overscroll-contain rounded-xl border border-zinc-300 bg-white px-3 py-2.5 transition-[border-color,box-shadow] [scrollbar-width:thin] focus-within:border-accent focus-within:ring-3 focus-within:ring-accent/15 md:max-h-[40vh]">
         <TopicText text={text} onText={onText} onSend={onSend} format={format} readOnly={busy} placeholder={t('placeholder')} label={t('topicLabel')} picture={picture} className="min-h-[56px] text-base md:min-h-[46px] md:text-sm" field={field} />
       </div>
-      {picture.image && <div className="mt-2"><AttachedImage attachment={picture} note={photoNote ?? composer('message8')} /></div>}
+      {picture.image && <div className="mt-2"><AttachedImage attachment={picture} note={photoNote ?? ''} />{question}</div>}
       <div className="mt-1 -mb-2 -ml-2 flex flex-wrap items-center justify-between">
         <AttachImageButton attachment={picture} disabled={busy} label={t('attach')} short={t('attachShort')} />
         <button type="button" onClick={onNoIdea} disabled={busy} className="inline-flex min-h-11 items-center gap-1.5 rounded-full px-2 text-sm font-semibold text-accent-deep transition-colors hover:underline disabled:opacity-60">

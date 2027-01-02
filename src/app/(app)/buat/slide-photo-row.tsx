@@ -2,6 +2,7 @@ import { ImageOff, LoaderCircle, Sparkles, TriangleAlert } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useRef } from 'react'
 import { photoKind, photoName } from './slide-photo-options'
+import { SaveAttachment } from './save-attachment'
 import { PhotoTag, TAG, TagImage } from './slide-photo-tag'
 import type { SlidePhotos } from './use-slide-photos'
 
@@ -54,6 +55,7 @@ export function SlidePhotoRow({ tools, index, readOnly, onLook }: { tools: Slide
               readOnly={readOnly}
               releaseLabel={t(list.length === 1 ? 'letAi' : 'remove')}
               releaseNote={t(list.length === 1 ? 'removeNote' : 'removeOneNote')}
+              more={attached && tools.attachment ? <SaveAttachment src={tools.attachment} onSaved={tools.onSaved} /> : null}
               onLook={onLook}
               onChange={() => tools.pick(index, photo.id)}
               onRelease={() => {

@@ -29,7 +29,9 @@ export function useFirstSlideInSight(writing: boolean, ready: boolean) {
       const seen = box.getBoundingClientRect()
       const at = slide.getBoundingClientRect()
       if (at.top >= seen.top && at.bottom <= seen.bottom) return
-      slide.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
+      // From the design of all slides, which stands right above Slide 1.
+      const top = box.querySelector('[data-tour=desain]') ?? slide
+      top.scrollIntoView({ block: 'start', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
     })
     return () => cancelAnimationFrame(frame)
   }, [writing, ready])

@@ -1,8 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   ATTACHED_PHOTO, assignPhotos, betterPhoto, carryOwnerPhotos, composeScene, listPhotos, matchScriptPhotos, openAutoPhotos, parseScene, photoCodes, photoForScene, photoScore, placeAttachedPhoto,
-  readPhotoIds, readScriptPhotos, slidePhotoPlan, usablePhotos, type ScriptPhotos,
-} from './slide-photos'
+  readPhotoIds, readScriptPhotos, slidePhotoPlan, usablePhotos, type ScriptPhotos, withAttachment } from './slide-photos'
 
 const id = (number: number) => `00000000-0000-4000-8000-${String(number).padStart(12, '0')}`
 const photo = (number: number, ...tags: string[]) => ({ id: id(number), tags })
@@ -153,5 +152,19 @@ describe("the photos on a script's slides", () => {
     expect(readScriptPhotos({ by: 'owner', list })?.list.map((one) => one.id)).not.toContain('x')
     expect(readScriptPhotos(undefined)).toBeUndefined()
     expect(readScriptPhotos({ by: 'robot', list })).toBeUndefined()
+  })
+})
+
+describe('withAttachment', () => {
+  const slides = [
+    { title: 'Sampul', photos: { by: 'auto' as const, list: [{ id: 'a', use: 'original' as const }] } },
+    { title: 'Isi', photos: { by: 'auto' as const, list: [] } },
+  ]
+  it('puts a picture that is shown on a slide, and takes it off every slide for any other use', () => {
+    const shown = withAttachment(slides, true)
+    expect(shown.flatMap((slide) => slide.photos!.list.map((photo) => photo.id))).toContain('attachment')
+    const read = withAttachment(shown, false)
+    expect(read.flatMap((slide) => slide.photos!.list.map((photo) => photo.id))).not.toContain('attachment')
+    expect(withAttachment(read, false)).toBe(read)
   })
 })
