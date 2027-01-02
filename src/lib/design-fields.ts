@@ -28,6 +28,9 @@ export function fieldReady(field: FieldConfig | undefined): boolean {
   return (field.mode === 'stock' ? field.stockQuery : field.prompt).trim().length > 0
 }
 
+/** The smallest text on a template's slide (the pages are 1080 wide): read on a phone (owner's QA, 2 Jan 2027). */
+export const MIN_TEXT = 32
+
 /** Capacity estimate; rendering performs the final fit with actual font metrics. */
 export function fieldMaxChars(width: number, height: number, size: number, lineHeight: number,
   length: 'auto' | 'short' | 'medium' | 'long'): number {

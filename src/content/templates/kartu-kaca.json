@@ -307,8 +307,8 @@
       "height": 66,
       "autoFit": {
        "enabled": true,
-       "min": 24,
-       "max": 30
+       "min": 32,
+       "max": 32
       },
       "verticalAlign": "middle"
      },
@@ -320,7 +320,7 @@
          "style": {
           "fontFamily": "Inter",
           "fontStyle": "Regular",
-          "fontSize": 30,
+          "fontSize": 32,
           "axes": {
            "wght": 700
           },
@@ -484,7 +484,7 @@
       "height": 120,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 34
       },
       "verticalAlign": "top"
@@ -554,8 +554,8 @@
       "height": 44,
       "autoFit": {
        "enabled": false,
-       "min": 24,
-       "max": 30
+       "min": 32,
+       "max": 32
       },
       "verticalAlign": "top"
      },
@@ -567,7 +567,7 @@
          "style": {
           "fontFamily": "Inter",
           "fontStyle": "Regular",
-          "fontSize": 30,
+          "fontSize": 32,
           "axes": {
            "wght": 600
           },
@@ -597,14 +597,14 @@
      "id": "392e70c3-d522-44a2-a7b9-d00405fead9a",
      "name": "Geser",
      "transform": {
-      "x": 684,
+      "x": 784,
       "y": 1256,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
      },
      "size": {
-      "width": 300,
+      "width": 200,
       "height": 44
      },
      "opacity": 1,
@@ -620,12 +620,12 @@
      "type": "text",
      "box": {
       "mode": "fixed",
-      "width": 300,
+      "width": 200,
       "height": 44,
       "autoFit": {
        "enabled": false,
-       "min": 24,
-       "max": 30
+       "min": 32,
+       "max": 32
       },
       "verticalAlign": "top"
      },
@@ -637,7 +637,7 @@
          "style": {
           "fontFamily": "Inter",
           "fontStyle": "Regular",
-          "fontSize": 30,
+          "fontSize": 32,
           "axes": {
            "wght": 700
           },
@@ -949,8 +949,8 @@
       "height": 66,
       "autoFit": {
        "enabled": true,
-       "min": 24,
-       "max": 30
+       "min": 32,
+       "max": 32
       },
       "verticalAlign": "middle"
      },
@@ -962,7 +962,7 @@
          "style": {
           "fontFamily": "Inter",
           "fontStyle": "Regular",
-          "fontSize": 30,
+          "fontSize": 32,
           "axes": {
            "wght": 700
           },
@@ -1126,7 +1126,7 @@
       "height": 160,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 34
       },
       "verticalAlign": "top"
@@ -1196,8 +1196,8 @@
       "height": 44,
       "autoFit": {
        "enabled": false,
-       "min": 24,
-       "max": 30
+       "min": 32,
+       "max": 32
       },
       "verticalAlign": "top"
      },
@@ -1209,7 +1209,7 @@
          "style": {
           "fontFamily": "Inter",
           "fontStyle": "Regular",
-          "fontSize": 30,
+          "fontSize": 32,
           "axes": {
            "wght": 600
           },
@@ -1574,8 +1574,8 @@
       "height": 88,
       "autoFit": {
        "enabled": true,
-       "min": 24,
-       "max": 30
+       "min": 32,
+       "max": 32
       },
       "verticalAlign": "middle"
      },
@@ -1587,7 +1587,7 @@
          "style": {
           "fontFamily": "Inter",
           "fontStyle": "Regular",
-          "fontSize": 30,
+          "fontSize": 32,
           "axes": {
            "wght": 700
           },
@@ -1644,8 +1644,8 @@
       "height": 44,
       "autoFit": {
        "enabled": false,
-       "min": 24,
-       "max": 30
+       "min": 32,
+       "max": 32
       },
       "verticalAlign": "top"
      },
@@ -1657,7 +1657,7 @@
          "style": {
           "fontFamily": "Inter",
           "fontStyle": "Regular",
-          "fontSize": 30,
+          "fontSize": 32,
           "axes": {
            "wght": 600
           },

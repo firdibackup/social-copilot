@@ -3,7 +3,8 @@ import { slidePhotos, TEMPLATE_SETS, templateSet } from '@/content/templates'
 import { textPieces } from './design-canvas'
 import type { DesignDoc, TextNode } from './design-doc'
 import { walkNodes } from './design-doc'
-import { applyTemplateFill, approvedText, dropEmptyBoxes, englishFixedWords, ownerText, ownHandles, plainPages, planPages, planTemplateFill, scriptFallback } from './template-fill'
+import { fitWords } from './template-fit'
+import { applyTemplateFill, approvedText, dropEmptyBoxes, englishFixedWords, ownerText, ownHandles, plainPages, planPages, planTemplateFill, scriptFallback, setText } from './template-fill'
 
 const texts = (doc: DesignDoc) => doc.pages.flatMap(page => walkNodes(page.children))
   .filter((node): node is TextNode => node.type === 'text')
@@ -202,19 +203,21 @@ describe('approvedText', () => {
   const body = 'Tunggu tiga puluh detik setelah mendidih\nTuang pelan dari tengah ke tepi\nAduk sekali saja lalu diamkan'
   const script = Array.from({ length: 5 }, (_, index) => ({ label: 'IN', title: `${long} ${index}`, body: `${body} ${index}` }))
 
-  it.each(TEMPLATE_SETS.map(set => [set.slug, set] as const))('%s shows every approved heading and body whole and inside its box', (_slug, set) => {
+  it.each(TEMPLATE_SETS.map(set => [set.slug, set] as const))('%s shows every approved heading, and its body up to the last sentence that fits, readable on a phone', (_slug, set) => {
     const plan = planTemplateFill(set.doc, 5, { handle: 'tokorina', brand: 'Toko Rina' }, script, plainPages(set.doc, set.fit))
     const ai = Object.fromEntries(plan.slots.map(slot => [slot.key, 'AI']))
     const filled = applyTemplateFill(set.doc, plan, approvedText(plan, ai, script))
-    filled.pages.forEach((page, index) => {
+    filled.pages.map(page => fitWords(ctx, page, name => name)).forEach((page, index) => {
       const nodes = walkNodes(page.children).filter((node): node is TextNode => node.type === 'text')
       const all = nodes.map(node => node.content.map(line => line.runs[0].text).join(' ')).join(' | ')
       expect(all).toContain(script[index].title)
-      expect(all).toContain(script[index].body.replaceAll('\n', ' '))
+      // A last page with room for a heading only keeps the heading whole; this one is far longer than a real one.
+      const room = plan.slots.filter(slot => slot.slide === index + 1 && ['judul', 'isi'].includes(slot.role)).length
+      if (room > 1) expect(all).toContain(script[index].body.split('\n')[0])
       for (const node of nodes.filter(item => /mendidih/.test(item.content.map(line => line.runs[0].text).join(' ')))) {
         const pieces = textPieces(ctx, node, name => name)
         expect(Math.max(...pieces.map(piece => piece.y + piece.h))).toBeLessThanOrEqual(node.box.height + 1)
-        expect(pieces[0].style.fontSize).toBeGreaterThanOrEqual(20)
+        expect(pieces[0].style.fontSize).toBeGreaterThanOrEqual(32)
       }
     })
   })
@@ -244,6 +247,36 @@ describe('approvedText', () => {
   })
 })
 
+describe('fitWords', () => {
+  const ctx = { font: '', letterSpacing: '', measureText(this: { font: string }, value: string) {
+    const size = Number(/([\d.]+)px/.exec(this.font)![1])
+    return { width: Array.from(value).length * size * 0.5, fontBoundingBoxAscent: size * 0.8, fontBoundingBoxDescent: size * 0.2 }
+  } } as unknown as CanvasRenderingContext2D
+  const { doc } = templateSet('kartu-kaca')!
+  const page = doc.pages[1]
+  const fitted = (text: string, width: number, height: number) => {
+    const from = page.children.find((node): node is TextNode => node.type === 'text')!
+    const base = { ...from, content: from.content.map(line => ({ ...line, style: { ...line.style, align: 'left' as const } })) }
+    const node = setText({ ...base, transform: { ...from.transform, x: 96, y: 600 }, size: { width, height }, box: { ...from.box, width, height, autoFit: { enabled: true, min: 32, max: 32 } } }, text)
+    return fitWords(ctx, { ...page, children: [node] }, name => name).children[0] as TextNode
+  }
+  const said = (node: TextNode) => node.content.map(line => line.runs[0].text).join('\n')
+
+  it('ends a text that is too long at a sentence, never with smaller type', () => {
+    const short = fitted('Seduh pelan saja. Airnya jangan mendidih supaya rasanya tidak pahit.', 300, 90)
+    expect(said(short)).toBe('Seduh pelan saja.')
+    expect(short.box.width).toBe(300)
+  })
+
+  it('gives one long name a wider box instead of cutting it', () => {
+    const wide = fitted('@sangat_panjang_sekali.namanya1', 300, 44)
+    expect(said(wide)).toBe('@sangat_panjang_sekali.namanya1')
+    expect(wide.box.width).toBeGreaterThanOrEqual(31 * 16)
+  })
+
+  it('leaves a text that fits alone', () => expect(fitted('Pas', 300, 44).box.width).toBe(300))
+})
+
 describe("Instagram's longest usernames", () => {
   const handle = 'sangat_panjang_sekali.namanya1'
   const owner = { handle, brand: 'Toko Rina' }
@@ -254,15 +287,15 @@ describe("Instagram's longest usernames", () => {
   const handleBoxes = (doc: DesignDoc) => doc.pages.flatMap(page => walkNodes(page.children))
     .filter((node): node is TextNode => node.type === 'text' && node.content.some(line => line.runs.some(run => run.text.includes(handle))))
 
-  it.each(TEMPLATE_SETS.map(set => [set.slug, set] as const))('%s keeps them on one line, in the carousel and its preview', (_slug, set) => {
+  it.each(TEMPLATE_SETS.map(set => [set.slug, set] as const))('%s keeps them whole and readable inside their box, in the carousel and its preview', (_slug, set) => {
     const plan = planTemplateFill(set.doc, set.doc.pages.length, owner)
-    for (const node of handleBoxes(applyTemplateFill(set.doc, plan, {}))) {
-      const [piece] = textPieces(ctx, node, name => name)
-      expect(piece.h).toBeCloseTo(piece.style.fontSize * piece.lineHeight)
-    }
-    for (const node of handleBoxes(ownerText(set.doc, owner))) {
-      const word = textPieces(ctx, node, name => name)[0]
-      expect((handle.length + 1) * word.style.fontSize * 0.62).toBeLessThanOrEqual(node.box.width)
+    for (const doc of [applyTemplateFill(set.doc, plan, {}), ownerText(set.doc, owner)]) {
+      for (const node of handleBoxes({ ...doc, pages: doc.pages.map(page => fitWords(ctx, page, name => name)) })) {
+        const pieces = textPieces(ctx, node, name => name)
+        expect(Math.min(...pieces.map(piece => piece.style.fontSize))).toBeGreaterThanOrEqual(32)
+        expect(pieces.reduce((sum, piece) => sum + piece.h, 0)).toBeLessThanOrEqual(Math.max(node.box.height + 1, pieces[0].style.fontSize * pieces[0].lineHeight))
+        expect(node.transform.x + node.box.width).toBeLessThanOrEqual(1080)
+      }
     }
   })
 
@@ -271,7 +304,7 @@ describe("Instagram's longest usernames", () => {
     const boxes = applyTemplateFill(set.doc, planTemplateFill(set.doc, 3, { handle: 'tokorina', brand: '' }), {})
     const sizes = boxes.pages.flatMap(page => walkNodes(page.children)).filter((node): node is TextNode => node.type === 'text' && node.content[0].runs[0].text === '@tokorina')
       .map(node => textPieces(ctx, node, name => name)[0].style.fontSize)
-    expect(sizes).toEqual([30, 30, 30])
+    expect(sizes).toEqual([32, 32, 32])
   })
 })
 

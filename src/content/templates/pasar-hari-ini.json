@@ -177,8 +177,8 @@
       "height": 50,
       "autoFit": {
        "enabled": true,
-       "min": 24,
-       "max": 30
+       "min": 32,
+       "max": 32
       },
       "verticalAlign": "middle"
      },
@@ -190,7 +190,7 @@
          "style": {
           "fontFamily": "IBM Plex Mono",
           "fontStyle": "Regular",
-          "fontSize": 30,
+          "fontSize": 32,
           "axes": {
            "wght": 500
           },
@@ -223,14 +223,14 @@
      "name": "Label siaran",
      "type": "shape",
      "transform": {
-      "x": 820,
+      "x": 800,
       "y": 64,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
      },
      "size": {
-      "width": 196,
+      "width": 216,
       "height": 50
      },
      "opacity": 1,
@@ -253,14 +253,14 @@
      "name": "Sesi",
      "type": "text",
      "transform": {
-      "x": 836,
+      "x": 816,
       "y": 64,
       "scaleX": 1,
       "scaleY": 1,
       "rotation": 0
      },
      "size": {
-      "width": 164,
+      "width": 184,
       "height": 50
      },
      "opacity": 1,
@@ -277,12 +277,12 @@
      },
      "box": {
       "mode": "fixed",
-      "width": 164,
+      "width": 184,
       "height": 50,
       "autoFit": {
        "enabled": true,
-       "min": 24,
-       "max": 30
+       "min": 32,
+       "max": 32
       },
       "verticalAlign": "middle"
      },
@@ -294,7 +294,7 @@
          "style": {
           "fontFamily": "IBM Plex Mono",
           "fontStyle": "Regular",
-          "fontSize": 30,
+          "fontSize": 32,
           "axes": {
            "wght": 500
           },
@@ -355,8 +355,8 @@
       "height": 50,
       "autoFit": {
        "enabled": true,
-       "min": 24,
-       "max": 30
+       "min": 32,
+       "max": 32
       },
       "verticalAlign": "middle"
      },
@@ -368,7 +368,7 @@
          "style": {
           "fontFamily": "IBM Plex Mono",
           "fontStyle": "Regular",
-          "fontSize": 30,
+          "fontSize": 32,
           "axes": {
            "wght": 500
           },
@@ -573,7 +573,7 @@
       "height": 130,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 34
       },
       "verticalAlign": "middle"
@@ -693,7 +693,7 @@
       "height": 130,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 34
       },
       "verticalAlign": "middle"
@@ -864,8 +864,8 @@
       "height": 50,
       "autoFit": {
        "enabled": true,
-       "min": 24,
-       "max": 30
+       "min": 32,
+       "max": 32
       },
       "verticalAlign": "middle"
      },
@@ -877,7 +877,7 @@
          "style": {
           "fontFamily": "IBM Plex Mono",
           "fontStyle": "Regular",
-          "fontSize": 30,
+          "fontSize": 32,
           "axes": {
            "wght": 500
           },
@@ -1090,7 +1090,7 @@
       "height": 560,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 44
       },
       "verticalAlign": "top"
@@ -1164,8 +1164,8 @@
       "height": 50,
       "autoFit": {
        "enabled": true,
-       "min": 24,
-       "max": 30
+       "min": 32,
+       "max": 32
       },
       "verticalAlign": "middle"
      },
@@ -1177,7 +1177,7 @@
          "style": {
           "fontFamily": "IBM Plex Mono",
           "fontStyle": "Regular",
-          "fontSize": 30,
+          "fontSize": 32,
           "axes": {
            "wght": 500
           },
@@ -1257,8 +1257,8 @@
       "height": 50,
       "autoFit": {
        "enabled": true,
-       "min": 24,
-       "max": 30
+       "min": 32,
+       "max": 32
       },
       "verticalAlign": "middle"
      },
@@ -1270,7 +1270,7 @@
          "style": {
           "fontFamily": "IBM Plex Mono",
           "fontStyle": "Regular",
-          "fontSize": 30,
+          "fontSize": 32,
           "axes": {
            "wght": 500
           },
@@ -1489,7 +1489,7 @@
       "height": 56,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 34
       },
       "verticalAlign": "middle"
@@ -1563,7 +1563,7 @@
       "height": 110,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 40
       },
       "verticalAlign": "top"
@@ -1667,7 +1667,7 @@
       "height": 56,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 34
       },
       "verticalAlign": "middle"
@@ -1741,7 +1741,7 @@
       "height": 110,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 40
       },
       "verticalAlign": "top"
@@ -1845,7 +1845,7 @@
       "height": 56,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 34
       },
       "verticalAlign": "middle"
@@ -1919,7 +1919,7 @@
       "height": 110,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 40
       },
       "verticalAlign": "top"
@@ -1993,8 +1993,8 @@
       "height": 50,
       "autoFit": {
        "enabled": true,
-       "min": 24,
-       "max": 30
+       "min": 32,
+       "max": 32
       },
       "verticalAlign": "middle"
      },
@@ -2006,7 +2006,7 @@
          "style": {
           "fontFamily": "IBM Plex Mono",
           "fontStyle": "Regular",
-          "fontSize": 30,
+          "fontSize": 32,
           "axes": {
            "wght": 500
           },
@@ -2086,8 +2086,8 @@
       "height": 50,
       "autoFit": {
        "enabled": true,
-       "min": 24,
-       "max": 30
+       "min": 32,
+       "max": 32
       },
       "verticalAlign": "middle"
      },
@@ -2099,7 +2099,7 @@
          "style": {
           "fontFamily": "IBM Plex Mono",
           "fontStyle": "Regular",
-          "fontSize": 30,
+          "fontSize": 32,
           "axes": {
            "wght": 500
           },
@@ -2282,8 +2282,8 @@
       "height": 50,
       "autoFit": {
        "enabled": true,
-       "min": 24,
-       "max": 30
+       "min": 32,
+       "max": 32
       },
       "verticalAlign": "middle"
      },
@@ -2295,7 +2295,7 @@
          "style": {
           "fontFamily": "IBM Plex Mono",
           "fontStyle": "Regular",
-          "fontSize": 30,
+          "fontSize": 32,
           "axes": {
            "wght": 500
           },
@@ -2391,7 +2391,7 @@
       "height": 112,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 40
       },
       "verticalAlign": "middle"
@@ -2465,7 +2465,7 @@
       "height": 112,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 40
       },
       "verticalAlign": "middle"
@@ -2574,7 +2574,7 @@
       "height": 112,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 40
       },
       "verticalAlign": "middle"
@@ -2648,7 +2648,7 @@
       "height": 112,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 40
       },
       "verticalAlign": "middle"
@@ -2757,7 +2757,7 @@
       "height": 112,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 40
       },
       "verticalAlign": "middle"
@@ -2831,7 +2831,7 @@
       "height": 112,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 40
       },
       "verticalAlign": "middle"
@@ -2905,8 +2905,8 @@
       "height": 50,
       "autoFit": {
        "enabled": true,
-       "min": 24,
-       "max": 30
+       "min": 32,
+       "max": 32
       },
       "verticalAlign": "middle"
      },
@@ -2918,7 +2918,7 @@
          "style": {
           "fontFamily": "IBM Plex Mono",
           "fontStyle": "Regular",
-          "fontSize": 30,
+          "fontSize": 32,
           "axes": {
            "wght": 500
           },
@@ -3014,7 +3014,7 @@
       "height": 112,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 40
       },
       "verticalAlign": "middle"
@@ -3088,7 +3088,7 @@
       "height": 112,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 40
       },
       "verticalAlign": "middle"
@@ -3197,7 +3197,7 @@
       "height": 112,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 40
       },
       "verticalAlign": "middle"
@@ -3271,7 +3271,7 @@
       "height": 112,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 40
       },
       "verticalAlign": "middle"
@@ -3380,7 +3380,7 @@
       "height": 112,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 40
       },
       "verticalAlign": "middle"
@@ -3454,7 +3454,7 @@
       "height": 112,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 40
       },
       "verticalAlign": "middle"
@@ -3528,8 +3528,8 @@
       "height": 50,
       "autoFit": {
        "enabled": true,
-       "min": 24,
-       "max": 30
+       "min": 32,
+       "max": 32
       },
       "verticalAlign": "middle"
      },
@@ -3541,7 +3541,7 @@
          "style": {
           "fontFamily": "IBM Plex Mono",
           "fontStyle": "Regular",
-          "fontSize": 30,
+          "fontSize": 32,
           "axes": {
            "wght": 500
           },
@@ -3697,8 +3697,8 @@
       "height": 50,
       "autoFit": {
        "enabled": true,
-       "min": 24,
-       "max": 30
+       "min": 32,
+       "max": 32
       },
       "verticalAlign": "middle"
      },
@@ -3710,7 +3710,7 @@
          "style": {
           "fontFamily": "IBM Plex Mono",
           "fontStyle": "Regular",
-          "fontSize": 30,
+          "fontSize": 32,
           "axes": {
            "wght": 500
           },
@@ -3899,7 +3899,7 @@
       "height": 104,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 36
       },
       "verticalAlign": "middle"
@@ -4003,8 +4003,8 @@
       "height": 150,
       "autoFit": {
        "enabled": true,
-       "min": 24,
-       "max": 30
+       "min": 32,
+       "max": 32
       },
       "verticalAlign": "top"
      },
@@ -4016,7 +4016,7 @@
          "style": {
           "fontFamily": "IBM Plex Sans",
           "fontStyle": "Regular",
-          "fontSize": 30,
+          "fontSize": 32,
           "axes": {
            "wght": 400
           },

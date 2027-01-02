@@ -7,7 +7,7 @@
  * the demo's (Kopi Senja, "Nama Brand", @brandkamu, coffee wording, "Contoh"), which is replaced by the owner's handle,
  * brand and website, or rewritten by the AI when it says more than that.
  */
-import { fieldMaxChars } from './design-fields'
+import { fieldMaxChars, MIN_TEXT } from './design-fields'
 import type { DesignDoc, DesignNode, DesignPage, TextNode } from './design-doc'
 import { walkNodes } from './design-doc'
 import type { ScriptSlide } from './script-options'
@@ -20,6 +20,8 @@ export interface FillSlot {
   prompt: string
   /** Characters the box holds at its designed size. */
   max: number
+  /** Characters it holds at MIN_TEXT. */
+  holds: number
 }
 
 export interface TemplateFillPlan {
@@ -170,11 +172,12 @@ export function planTemplateFill(doc: DesignDoc, slideCount: number, owner: Fill
       const style = node.content[0]?.runs[0]?.style
       const lineHeight = node.content[0]?.style.lineHeight ?? 1.2
       const original = textOf(node)
+      const holds = Math.max(fieldMaxChars(node.box.width, node.box.height, MIN_TEXT, lineHeight, 'auto'), 12)
       // A one-line label (a pill, a number) must stay one line: its box is about as wide as the demo text.
       const oneLine = style && !original.includes('\n') ? Math.max(Array.from(original).length, labelChars(node.box.width, style.fontSize)) : Infinity
       if (field?.kind === 'text' && field.mode === 'ai') {
         const max = style ? fieldMaxChars(node.box.width, node.box.height, style.fontSize, lineHeight, field.length) : 0
-        slots.push({ key, slide, role, prompt: field.prompt, max: field.length === 'short' ? Math.min(Math.max(12, max), oneLine) : Math.max(12, max) })
+        slots.push({ key, slide, role, prompt: field.prompt, holds, max: field.length === 'short' ? Math.min(Math.max(12, max), oneLine) : Math.max(12, max) })
         continue
       }
       const swapped = swapDemo(original, owner)
@@ -183,7 +186,7 @@ export function planTemplateFill(doc: DesignDoc, slideCount: number, owner: Fill
         fixed[key] = ''
       } else if (DEMO_WORDS.test(text) || HAS_DEMO_HANDLE.test(text)) {
         // Said more than a handle or a name: the AI writes words that do the same job for this brand.
-        slots.push({ key, slide, role, prompt: `Ganti teks contoh "${original}" dengan teks yang fungsinya sama untuk brand ini.`,
+        slots.push({ key, slide, role, prompt: `Ganti teks contoh "${original}" dengan teks yang fungsinya sama untuk brand ini.`, holds,
           max: Math.min(Math.max(12, Array.from(original).length + 8), oneLine) })
       } else if (swapped !== null) {
         fixed[key] = swapped
@@ -217,9 +220,6 @@ export function setText(node: TextNode, text: string): TextNode {
   }) }
 }
 
-/** The smallest an owner's name or handle is drawn (the pages are 1080 wide): 30 characters, Instagram's longest, still fit the narrowest box (260). */
-const OWNER_TEXT_MIN = 12
-
 /**
  * A box now holding the owner's words, allowed to shrink them: boxes sized for "@kopisenja.id" wrapped a long username
  * onto a second line. Left as designed when the words surely fit (≈0.72 em is wider than any handle's average letter).
@@ -230,11 +230,11 @@ function shrinkToFit(node: TextNode): TextNode {
   return longest * size * 0.72 <= node.box.width ? node : shrinking(node)
 }
 
-/** The box with its type free to shrink, down to OWNER_TEXT_MIN, until the words fit. */
+/** The box with its type free to shrink, down to MIN_TEXT; what still doesn't fit is widened or shortened when drawn (`fitWords`). */
 function shrinking(node: TextNode): TextNode {
   const size = Math.max(0, ...node.content.flatMap(paragraph => paragraph.runs.map(run => run.style.fontSize)))
   const { enabled, min, max } = node.box.autoFit
-  return { ...node, box: { ...node.box, autoFit: { enabled: true, min: Math.min(min, OWNER_TEXT_MIN), max: enabled ? max : Math.max(size, OWNER_TEXT_MIN) } } }
+  return { ...node, box: { ...node.box, autoFit: { enabled: true, min: enabled ? Math.min(min, MIN_TEXT) : MIN_TEXT, max: enabled ? max : Math.max(size, MIN_TEXT) } } }
 }
 
 /**
@@ -343,7 +343,8 @@ export function approvedText(plan: TemplateFillPlan, texts: Record<string, strin
     const title = slide.title.trim()
     const words = slide.body.trim()
     const place = widest('isi') ?? widest('subjudul') ?? slots.find(slot => slot.role === 'cta' && slot !== heading)
-    const body = place && (!heading || Array.from(words).length <= place.max * 1.5) ? place : undefined
+    const count = (value: string) => Array.from(value).length
+    const body = place && (!heading || count(words) <= place.holds || place.holds >= heading.holds - count(title)) ? place : undefined
     if (heading && title) next[heading.key] = title
     // The AI's own version of a body the owner did not write, or that stands under the heading, is not shown.
     if (place && place.role !== 'cta') next[place.key] = ''

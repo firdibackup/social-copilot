@@ -5,6 +5,7 @@
  */
 import type { Color, DesignNode, DesignPage, ShapeNode, TextNode } from './design-doc'
 import { walkNodes } from './design-doc'
+import { MIN_TEXT } from './design-fields'
 import { clip, type ScriptSlide } from './script-options'
 import type { TemplateFillPlan } from './template-fill'
 
@@ -56,8 +57,8 @@ export function textCardPage(page: DesignPage, slotIds: readonly string[]): Desi
 
 const WHITE: Color = { srgb: { r: 1, g: 1, b: 1, a: 1 } }
 const SHADE: Color = { srgb: { r: 0, g: 0, b: 0, a: 0.6 } }
-const BADGE_FONT = 24
-const BADGE_HEIGHT = 40
+const BADGE_FONT = MIN_TEXT
+const BADGE_HEIGHT = 52
 const BADGE_PAD = 16
 
 const base = (name: string, x: number, y: number, width: number, height: number) => ({
@@ -70,8 +71,8 @@ const base = (name: string, x: number, y: number, width: number, height: number)
 const badgeWidth = (text: string) => Math.ceil(Array.from(text).length * BADGE_FONT * 0.62) + BADGE_PAD * 2
 
 /**
- * A small dark pill with white words on top of `page`, at (x, y): "Foto: <kredit>" on a news photo. 24 px, the
- * smallest text Carousely puts on a slide. `fontFamily` is the page's own.
+ * A small dark pill with white words on top of `page`, at (x, y): "Foto: <kredit>" on a news photo, in the
+ * smallest type a slide may have. `fontFamily` is the page's own.
  */
 export function addBadge(page: DesignPage, text: string, x: number, y: number, fontFamily = 'Inter'): DesignPage {
   const width = Math.min(page.width - x - BADGE_PAD, badgeWidth(text))
@@ -80,7 +81,7 @@ export function addBadge(page: DesignPage, text: string, x: number, y: number, f
   const words: TextNode = {
     ...base(text, x, y, width, BADGE_HEIGHT), type: 'text',
     data: { carousely: { field: { kind: 'text', mode: 'static' } } },
-    box: { mode: 'fixed', width, height: BADGE_HEIGHT, autoFit: { enabled: false, min: BADGE_FONT, max: BADGE_FONT }, verticalAlign: 'middle' },
+    box: { mode: 'fixed', width, height: BADGE_HEIGHT, autoFit: { enabled: true, min: BADGE_FONT, max: BADGE_FONT }, verticalAlign: 'middle' },
     content: [{ runs: [{ text, style: { fontFamily, fontStyle: 'Regular', fontSize: BADGE_FONT, axes: { wght: 600 }, fill: { type: 'solid', color: WHITE } } }],
       style: { align: 'center', direction: 'auto', lineHeight: 1.2 } }],
   }

@@ -4,6 +4,7 @@ import { loadPageFonts, renderDesignCanvas } from '@/lib/design-browser'
 import type { DesignDoc } from '@/lib/design-doc'
 import { toInstagramJpeg, type PreparedImage } from '@/lib/image'
 import { layerImageUrl, type LayerDoc } from '@/lib/layer-doc'
+import { fitWords } from '@/lib/template-fit'
 import { pageBackground, templatePageLayers } from '@/lib/template-slides'
 import { uploadLayerImageAction } from './layer-actions'
 import { familyOf } from './layer-editor-canvas'
@@ -80,8 +81,8 @@ export async function templateSlides(set: TemplateSet, pages: number[], own: Rea
     const context = document.createElement('canvas').getContext('2d')
     if (!context) throw new Error('canvas_unavailable')
     // "Ganti slide ini" puts the slide's own words in the page, so its highlights are sized to them, as in the worker.
-    const page = hugShapes(context, designed, family)
-    const shown = hugShapes(context, preview.pages[index], family)
+    const page = hugShapes(context, fitWords(context, designed, family), family)
+    const shown = hugShapes(context, fitWords(context, preview.pages[index], family), family)
     const full = await renderDesignCanvas({ ...preview, pages: [shown] }, 0, family, 1, previewImageUrl)
     const background = await renderDesignCanvas({ ...preview, pages: [pageBackground(shown)] }, 0, family, 1, previewImageUrl)
     const doc = templatePageLayers(page, node => textPieces(context, node, family), nodeId => {

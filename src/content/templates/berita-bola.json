@@ -220,7 +220,7 @@
       "height": 64,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 34
       },
       "verticalAlign": "middle"
@@ -292,7 +292,7 @@
       "height": 80,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 32
       },
       "verticalAlign": "middle"
@@ -503,7 +503,7 @@
       "height": 60,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 34
       },
       "verticalAlign": "middle"
@@ -610,8 +610,8 @@
       "height": 56,
       "autoFit": {
        "enabled": true,
-       "min": 24,
-       "max": 30
+       "min": 32,
+       "max": 32
       },
       "verticalAlign": "middle"
      },
@@ -623,7 +623,7 @@
          "style": {
           "fontFamily": "Inter",
           "fontStyle": "Regular",
-          "fontSize": 30,
+          "fontSize": 32,
           "axes": {
            "wght": 500
           },
@@ -733,7 +733,7 @@
       "height": 64,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 34
       },
       "verticalAlign": "middle"
@@ -805,7 +805,7 @@
       "height": 80,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 32
       },
       "verticalAlign": "middle"
@@ -1069,7 +1069,7 @@
       "height": 310,
       "autoFit": {
        "enabled": true,
-       "min": 30,
+       "min": 32,
        "max": 40
       },
       "verticalAlign": "top"
@@ -1285,7 +1285,7 @@
       "height": 64,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 34
       },
       "verticalAlign": "middle"
@@ -1357,7 +1357,7 @@
       "height": 80,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 32
       },
       "verticalAlign": "middle"
@@ -1568,7 +1568,7 @@
       "height": 470,
       "autoFit": {
        "enabled": true,
-       "min": 30,
+       "min": 32,
        "max": 52
       },
       "verticalAlign": "top"
@@ -1691,7 +1691,7 @@
       "height": 64,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 34
       },
       "verticalAlign": "middle"
@@ -1763,7 +1763,7 @@
       "height": 80,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 32
       },
       "verticalAlign": "middle"
@@ -1977,7 +1977,7 @@
       "height": 96,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 48
       },
       "verticalAlign": "middle"
@@ -2051,7 +2051,7 @@
       "height": 220,
       "autoFit": {
        "enabled": true,
-       "min": 30,
+       "min": 32,
        "max": 46
       },
       "verticalAlign": "top"
@@ -2193,7 +2193,7 @@
       "height": 96,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 48
       },
       "verticalAlign": "middle"
@@ -2267,7 +2267,7 @@
       "height": 220,
       "autoFit": {
        "enabled": true,
-       "min": 30,
+       "min": 32,
        "max": 46
       },
       "verticalAlign": "top"
@@ -2409,7 +2409,7 @@
       "height": 96,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 48
       },
       "verticalAlign": "middle"
@@ -2483,7 +2483,7 @@
       "height": 220,
       "autoFit": {
        "enabled": true,
-       "min": 30,
+       "min": 32,
        "max": 46
       },
       "verticalAlign": "top"
@@ -2736,7 +2736,7 @@
       "height": 140,
       "autoFit": {
        "enabled": true,
-       "min": 30,
+       "min": 32,
        "max": 38
       },
       "verticalAlign": "top"
@@ -2840,7 +2840,7 @@
       "height": 100,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 38
       },
       "verticalAlign": "middle"
@@ -2912,7 +2912,7 @@
       "height": 100,
       "autoFit": {
        "enabled": true,
-       "min": 24,
+       "min": 32,
        "max": 32
       },
       "verticalAlign": "middle"

@@ -25,6 +25,14 @@ export function clip(value: string, max: number): string {
   return (space > 0 ? head.slice(0, space) : head).trimEnd()
 }
 
+/** `clip`, but a sentence cut in the middle ends at its last comma when half of it stands before: never "…, dan beri". */
+export function clipClause(value: string, max: number): string {
+  const cut = clip(value, max)
+  if (cut === value || /[.!?]$/.test(cut)) return cut
+  const comma = Math.max(...[', ', '; ', ': '].map((mark) => cut.lastIndexOf(mark)))
+  return comma >= cut.length / 2 ? cut.slice(0, comma) : cut
+}
+
 const oneLine = (value: unknown) => text(value).replace(/\s+/g, ' ')
 const withVisual = (slide: ScriptSlide, visual: string, asked = false): ScriptSlide => (visual ? { ...slide, visual, ...(asked && { visualAsked: true }) } : slide)
 

@@ -4,6 +4,7 @@ import { drawDesignPage, hugShapes, textPieces, type DesignImages } from './desi
 import { designAssetIds, walkNodes, type DesignDoc, type DesignPage } from './design-doc'
 import type { LayerDoc } from './layer-doc'
 import { MAX_STORED_BYTES } from './storage-quota-options'
+import { fitWords } from './template-fit'
 import { pageBackground, templatePageLayers } from './template-slides'
 
 /*
@@ -95,7 +96,7 @@ export async function renderTemplatePages(doc: DesignDoc, photos: readonly Reado
   for (const [index, designed] of doc.pages.entries()) {
     await loadFonts(designed)
     const measure = createCanvas(1, 1).getContext('2d') as unknown as CanvasRenderingContext2D
-    const page = hugShapes(measure, designed, family)
+    const page = hugShapes(measure, fitWords(measure, designed, family), family)
     slides.push({
       full: await jpeg(draw(page, images)),
       background: await jpeg(draw(pageBackground(page), images)),
