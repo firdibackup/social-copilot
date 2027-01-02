@@ -54,7 +54,7 @@ export function SlidePhotoRow({ tools, index, readOnly, onLook }: { tools: Slide
               warning={fits ? null : { short: t('noRoom'), text: t('noRoomHint', { number, count: room }) }}
               readOnly={readOnly}
               releaseLabel={t(list.length === 1 ? 'letAi' : 'remove')}
-              releaseNote={t(list.length === 1 ? 'removeNote' : 'removeOneNote')}
+              releaseNote={attached ? null : t(list.length === 1 ? 'removeNote' : 'removeOneNote')}
               more={attached && tools.attachment ? <SaveAttachment src={tools.attachment} onSaved={tools.onSaved} /> : null}
               onLook={onLook}
               onChange={() => tools.pick(index, photo.id)}

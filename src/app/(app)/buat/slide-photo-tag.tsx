@@ -32,7 +32,7 @@ interface PhotoTagProps {
   warning: { short: string; text: string } | null
   readOnly: boolean
   releaseLabel: string
-  releaseNote: string
+  releaseNote: string | null
   /** What else can be done with this picture. */
   more?: ReactNode
   onLook?: () => void
@@ -137,7 +137,7 @@ export function PhotoTag({ kind, name, image, large, number, own, reason, warnin
               {releaseLabel}
             </button>
           </div>
-          <p className="mt-2 text-xs text-ink-muted">{releaseNote}</p>
+          {releaseNote && <p className="mt-2 text-xs text-ink-muted">{releaseNote}</p>}
           {more}
         </>
       )}
