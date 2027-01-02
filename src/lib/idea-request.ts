@@ -1,7 +1,7 @@
 /**
- * Does the text in Buat's topic box ask for ideas or research instead of being a topic? Buat spends quota on one
- * carousel, so such a request is offered Mimo Chat first. Rules only, no AI, and a doubtful text is a topic: an owner
- * who typed a real topic must never be stopped, while one who is let through can still ask Mimo later.
+ * Does the text in Buat's topic box ask for ideas or research instead of being a topic? Buat spends quota on one post,
+ * so such a request is offered Mimo Chat first. Rules only, no AI. A doubtful text is a request (CEO after QA, 2 Jan
+ * 2027): a needless offer costs one tap, a missed one costs quota.
  */
 export type IdeaRequest = 'ideas' | 'competitors'
 
@@ -29,6 +29,8 @@ const IDEA = words('ide', 'idee', 'ide2', 'ide ide', 'ide2an', 'inspirasi', 'top
 const CONTENT = words('konten', 'kontn', 'content', 'posting', 'postingan', 'post', 'feed', 'feeds', 'reels', 'carousel', 'ngonten')
 const IDEA_TO_CONTENT = `(?:${words(NUMBER, 'baru', 'gak', 'ga', 'nggak', 'ngga', 'dong', 'buat', 'untuk', 'utk', 'bikin')} )*`
 const CONTENT_IDEAS_EN = '(?:(?:instagram|ig|social media|content|post|posts|carousel|reels?|feed) )+ideas?'
+const ADVICE = words('rekomendasi', 'rekomendasiin', 'rekomendasikan', 'rekomen', 'saran', 'saranin', 'sarankan', 'usul', 'usulan', 'usulkan', 'referensi', 'recommend', 'suggest')
+const POSTED = words('diposting', 'diposting(?:in|kan)', 'dipost', 'diupload', 'diunggah', 'dikontenin', '(?:di(?:bikin|buat|jadikan|jadiin)|jadi) (?:konten|postingan)')
 const IDEAS_FOR_CONTENT_EN = 'ideas? for (?:my |our )?(?:next )?(?:instagram|ig|content|posts?|carousels?|feed)'
 
 /** A text that teaches or tells something is a topic, whatever it is about: "cara cari ide konten". */
@@ -39,21 +41,26 @@ const TEACHES = new RegExp(`^(?:${NUMBER} )?${words(
 /** "Buatkan carousel 10 ide konten" says what to make. */
 const MAKES_ONE = new RegExp(`^${OPENING}(?:buat|buatin|buatkan|bikin|bikinin|bikinkan|make|create) (?:1 |satu |sebuah |a |an |one )?(?:konten|carousel|postingan|posting|post|slide)\\b(?! apa)`)
 /** "Cari ide konten itu susah? Ini caranya" goes on as an article does. */
-const TELLS = /\b(itu|ini|susah|sulit|caranya|begini|ternyata|is hard|here's|here is)\b/
+const TELLS = /\b(itu|ini|susah|sulit|caranya|begini|ternyata|bukan|is hard|are not|aren't|here's|here is)\b/
 
 const ASKS_IDEAS = [
   // cari 10 ide konten, kasih ide postingan dong, ada ide gak buat konten kopi, rekomendasi topik konten
   `^${OPENING}${ASK} ${BETWEEN}${IDEA} ${IDEA_TO_CONTENT}${CONTENT}\\b`,
   // kasih ide dong, minta 5 ide buat besok: nothing says what the ideas are of
   `^${OPENING}${ASK} ${BETWEEN}ide(?: (?:baru|dong|donk|ya|lagi))*(?: (?:buat|untuk) (?:hari ini|besok|minggu ini|minggu depan|bulan ini|bulan depan))?(?: (?:dong|donk|ya))*$`,
-  // ide konten apa ya yg bagus, idee postingan promo akhir bulan dong
-  `^(?:${NUMBER} )?${IDEA} ${IDEA_TO_CONTENT}${CONTENT} (?:apa|dong|donk)\\b`,
-  `^(?:${NUMBER} )?${IDEA} ${IDEA_TO_CONTENT}${CONTENT}\\b.* (?:dong|donk|pls|please)$`,
-  // 10 ide konten, and nothing else: as a topic it would be empty
-  `^(?:${NUMBER} )?${IDEA} ${IDEA_TO_CONTENT}${CONTENT}(?: (?:instagram|ig))?$`,
-  // 10 ide konten untuk cafe: a count of content ideas is a list, whatever follows (CEO, 2 Jan 2027)
-  `^${NUMBER} ${words('ide', 'idee', 'ide2')} ${IDEA_TO_CONTENT}(?:${CONTENT}|caption)\\b`,
-  `^${NUMBER} (?:${CONTENT_IDEAS_EN}|${IDEAS_FOR_CONTENT_EN}|caption ideas)\\b`,
+  // cari ide buat jualan, carikan aku ide untuk toko minggu ini; "kasih ide menu sarapan" says what it is about
+  `^${OPENING}${ASK} ${BETWEEN}${words('ide', 'idee', 'ide2', 'inspirasi')} (?:buat|untuk|utk) `,
+  `^${OPENING}${ASK} ${BETWEEN}ideas? for `,
+  // 10 ide konten, ide konten buat warung kopi, 7 ide caption jualan, whatever follows
+  `^(?:${NUMBER} )?${IDEA} ${IDEA_TO_CONTENT}(?:${CONTENT}|caption)\\b`,
+  `^(?:${NUMBER} )?(?:${CONTENT_IDEAS_EN}|${IDEAS_FOR_CONTENT_EN}|caption ideas)\\b`,
+  // minta rekomendasi konten buat warung kopi, saran postingan dong
+  `^${OPENING}(?:${ASK} )?${BETWEEN}${ADVICE} ${BETWEEN}${CONTENT}\\b`,
+  // cari konten buat minggu ini
+  `^${OPENING}${words('cari', 'cariin', 'carikan', 'nyari', 'mencari', 'find')} ${BETWEEN}${CONTENT}\\b`,
+  // apa ya yang bagus diposting, konten apa yang cocok buat cafe
+  `^${OPENING}apa\\b.* ${POSTED}\\b`,
+  `^${OPENING}${CONTENT} (?:apa|apaan)\\b`,
   // carikan topik yang lagi rame, riset tren konten minggu ini
   `^${OPENING}${ASK} ${BETWEEN}(?:ide|topik|tema) (?:yg|yang) (?:lagi |sedang )?(?:tren|trend|trending|viral|rame|ramai)\\b`,
   `^${OPENING}(?:riset|cari|cek) (?:tren|trend) (?:${CONTENT}|ig|instagram|tiktok)\\b`,
@@ -66,7 +73,6 @@ const ASKS_IDEAS = [
   // lihat konten saya yg paling ramai terus kasih ide baru
   `^${OPENING}(?:lihat|liat|cek|analisa|analisis) (?:konten|postingan|akun|insight) (?:saya|aku|gue|gw|kami|kita)\\b.*\\bide\\b`,
   `^${OPENING}${ASK} ${BETWEEN}(?:${CONTENT_IDEAS_EN}|${IDEAS_FOR_CONTENT_EN})\\b`,
-  `^(?:${NUMBER} )?${CONTENT_IDEAS_EN}$`,
   '\\bwhat (?:should|can|do) (?:i|we) post\\b',
   "^what(?:'s| is) trending on (?:ig|instagram|tiktok)\\b",
 ].map((source) => new RegExp(source))
