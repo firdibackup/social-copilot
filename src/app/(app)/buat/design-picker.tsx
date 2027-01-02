@@ -292,6 +292,7 @@ export function DesignDialog({ view, onView, onChange, disabled, tabs, costs, ti
   const t = useTranslations('editor.design')
   const id = useId()
   const dialog = useRef<HTMLDialogElement>(null)
+  const body = useRef<HTMLDivElement>(null)
   const open = view !== null
   const [allReady, setAllReady] = useState(false)
   useEffect(() => {
@@ -300,9 +301,11 @@ export function DesignDialog({ view, onView, onChange, disabled, tabs, costs, ti
   }, [open])
   const { choice, examples, ready } = source
   const { viewed } = tabs
-  // The picked design is what the dialog opens on, in the tab on show.
+  // The picked design is what the dialog opens on, in the tab on show; without one, its top.
   useEffect(() => {
-    if (view === 'all') dialog.current?.querySelector('[role=radio][aria-checked=true]')?.scrollIntoView({ block: 'nearest' })
+    if (view !== 'all') return
+    if (body.current) body.current.scrollTop = 0
+    dialog.current?.querySelector('[role=radio][aria-checked=true]')?.scrollIntoView({ block: 'nearest' })
   }, [view, viewed])
   const used = useUsedName(source)
   const look = viewed === choice.mode ? lookOf(source) : null
@@ -326,7 +329,7 @@ export function DesignDialog({ view, onView, onChange, disabled, tabs, costs, ti
         <button type="button" onClick={() => dialog.current?.close()} aria-label={t('close')} className="-mr-2 flex size-11 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-zinc-100 hover:text-ink"><X size={18} aria-hidden="true" /></button>
       </div>
       {view === 'all' && <div className="shrink-0 border-b border-hairline px-4 py-3 sm:px-6"><DesignTabs id={id} tabs={tabs} mode={choice.mode} used={used} costs={costs} disabled={disabled} /></div>}
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 [scrollbar-width:thin] sm:p-6">
+      <div ref={body} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 [scrollbar-width:thin] sm:p-6">
         {view === 'examples' && <div className="mx-auto max-w-md">{acuan}</div>}
         {view === 'all' && (
           <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${viewed}`} className="grid gap-6 md:grid-cols-[minmax(0,1fr)_15rem]">
