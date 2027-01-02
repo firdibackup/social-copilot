@@ -65,12 +65,12 @@ import { PhotoPicker } from './photo-picker'
 import { brandedPreview, TemplateCover, TemplateStart } from './template-picker'
 import { startTemplateAction } from './template-actions'
 import { photoSlotIds } from '@/lib/template-photos'
-import { AUTO_TEMPLATE, chosenTemplate, DesignPanel, designTint, rememberTemplate, useEditorDesign, useLastTemplate } from './design-panel'
+import { AUTO_TEMPLATE, chosenTemplate, designTint, keepDesign, rememberTemplate, useEditorDesign, useLastTemplate } from './design-panel'
+import { DesignButton, DesignDialog, DesignRow } from './design-picker'
 import { templateSet, type TemplateSet } from '@/content/templates'
 import { PlatformDialog, type ThreadsLink } from './platform-dialog'
 import { PostMockup, type SlideItem, type SlideView } from './post-mockup'
-import { AcuanPoolPanel, useAcuanPool, usePoolSummary } from './acuan-pool-panel'
-import { AcuanChip } from './reference-picker'
+import { AcuanPoolPanel, poolCover, useAcuanPool, usePoolSummary } from './acuan-pool-panel'
 import { ScheduleButton } from './schedule-button'
 import { removeTikTokAction, saveTikTokAction } from './tiktok-actions'
 import { TikTokDialog } from './tiktok-dialog'
@@ -213,7 +213,6 @@ export function ContentEditor({
 }: ContentEditorProps) {
   const t = useTranslations('editor.contentEditor')
   const designText = useTranslations('editor.design')
-  const kindText = useTranslations('editor.templates.kinds')
   const layerText = useTranslations('editor.layerEditor')
   const editText = useTranslations('editor.slideEdits')
   const startText = useTranslations('editor.start')
@@ -313,7 +312,8 @@ export function ContentEditor({
   const lastTemplate = useLastTemplate(scope)
   // Boost FYP: an idea made from a trend opens as a news template (AI's pick) that the worker writes from the article.
   const boost = post === null && Boolean(idea?.trendId)
-  const [design, setDesign] = useEditorDesign(boost ? idea?.id : undefined)
+  const [design, setDesign, changedDesign] = useEditorDesign(boost ? idea?.id : undefined, job?.post_id, idea?.id)
+  const [designOpen, setDesignOpen] = useState(false)
   // The image that goes along: a template puts it on its cover, Desain AI and a slide change follow it.
   const picture = useImageAttachment(carriedImages.get(job?.post_id ?? '') ?? carriedImages.get(idea?.id ?? '') ?? null)
   const tint = useMemo(() => brandTint(brandColors), [brandColors])
@@ -784,6 +784,7 @@ export function ContentEditor({
     if (jobPending || busy !== null || draft.writing) return false
     setNotice(null)
     const carry = (id: string) => {
+      if (changedDesign) keepDesign(id, changedDesign)
       carriedImages.clear()
       if (image) carriedImages.set(id, image)
     }
@@ -905,28 +906,22 @@ export function ContentEditor({
     <MimoPanel trial={trial !== null} chat={chat} mode="script" blocked={busy} slides={cards ?? []} target={target} onUntarget={() => setTouched(null)} onSlides={draft.setSlides} onClose={sheet ? closeMimo : undefined} />
   )
 
-  const designPanel = (
-    <DesignPanel
-      choice={design}
+  const designLook = { choice: design, aiCover: poolCover(acuanPool), suggested: pickTemplate({ ...design, slug: AUTO_TEMPLATE }), brand: templateBrand }
+  const designRow = { ...designLook, onChange: setDesign, disabled: busy !== null || mimoWorking, onAll: () => setDesignOpen(true) }
+  const designButton = <DesignButton {...designLook} disabled={busy !== null || mimoWorking} onClick={() => setDesignOpen(true)} />
+  const designDialog = composing && (
+    <DesignDialog
+      {...designLook}
+      open={designOpen}
+      onClose={() => setDesignOpen(false)}
       onChange={setDesign}
+      disabled={busy !== null || mimoWorking}
       tint={tint}
-      owner={owner}
-      suggested={pickTemplate({ ...design, slug: AUTO_TEMPLATE })}
       acuan={<AcuanPoolPanel {...acuanProps} />}
-      disabled={busy !== null}
-    />
-  )
-
-  const designChip = (
-    <AcuanChip
-      label={designText('chip')}
-      summary={design.mode === 'ai' ? (acuanPool.pool.length === 0 ? designText('autoLabel') : `${designText('ai.label')} · ${acuanSummary}`) : designText('chipTemplate', { name: design.slug === AUTO_TEMPLATE ? (design.kind ? `${designText('auto')} · ${kindText(design.kind)}` : designText('auto')) : template.name[locale === 'en' ? 'en' : 'id'] })}
-      tour="desain"
-      summaryTour={design.mode === 'template' ? 'desain-template' : undefined}
-    >
-      {designPanel}
-      {!templateMode && (
-        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-hairline pt-4">
+      acuanSummary={acuanPool.pool.length === 0 ? designText('examplesHint') : acuanSummary}
+      extraAction={starting && <TemplateStart brand={templateBrand} onError={storageFull} onCreated={(id, assetIds) => { setDesignOpen(false); openPost(id, assetIds[0]) }} />}
+      options={(
+        <div className="flex flex-wrap items-center gap-2">
           <label className={CHIP}>
             {startText('format')}
             <select value={format} onChange={(event) => isImageFormat(event.target.value) && setFormat(event.target.value)} className={CHIP_SELECT}>
@@ -941,7 +936,7 @@ export function ContentEditor({
           )}
         </div>
       )}
-    </AcuanChip>
+    />
   )
   const photoNote = templateMode ? designText(photoSlotIds(template.doc).length ? 'photoCover' : 'photoNoSlot') : undefined
   const writeCost = TASK_CREDITS.content_script
@@ -967,7 +962,7 @@ export function ContentEditor({
           : { sendLabel: startText('write'), onSend: startScript,
               ...(!short(createCost) && { secondary: { label: startText('direct', { cost: quota(createShare) }), onSend: create } }) })}
     >
-      {designChip}
+      {boost && designButton}
     </Composer>
   )
 
@@ -1098,12 +1093,12 @@ export function ContentEditor({
                 </div>
               </div>
               {topicBox}
+              <DesignRow {...designRow} />
               {busy === null && (
                 <div className="flex flex-wrap items-center gap-2">
                   <button type="button" onClick={openPicker} className="min-h-10 rounded-full px-3 text-sm font-medium text-ink-muted transition-colors hover:bg-zinc-100 hover:text-ink">
                     {t('message52')}
                   </button>
-                  {!templateMode && <TemplateStart brand={templateBrand} onError={storageFull} onCreated={(id, assetIds) => openPost(id, assetIds[0])} />}
                 </div>
               )}
             </div>
@@ -1138,6 +1133,8 @@ export function ContentEditor({
                 </div>
               </div>
               {job?.status === 'failed' && job.error && <Notice tone="warning">{job.error}</Notice>}
+              {/* A phone keeps its first slide in sight: there the bar below has the design. */}
+              <DesignRow {...designRow} compact className="hidden [@media(min-width:48rem)_and_(min-height:38rem)]:block" />
               <SlideCards slides={cards} onChange={draft.setSlides} readOnly={busy !== null || mimoWorking} changed={mimoChanged} before={lastTurn?.slides?.before ?? cards} target={target} onTarget={setTouched} />
             </>
           ) : (
@@ -1259,7 +1256,7 @@ export function ContentEditor({
         </div>
       ) : cards ? (
         <CreateBar
-          design={designChip}
+          design={designButton}
           mimo={(
             <>
               <LastChange chat={chat} slides={cards} onSlides={draft.setSlides} disabled={busy !== null} />
@@ -1287,6 +1284,7 @@ export function ContentEditor({
         </div>
       )}
 
+      {designDialog}
       <PhotoPicker
         dialogRef={pickerRef}
         library={library}

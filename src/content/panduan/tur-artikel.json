@@ -278,7 +278,7 @@
       {
         "target": "desain",
         "title": "Acuan untuk post baru",
-        "body": "Acuan dipakai untuk **Desain AI**. Klik **Desain** di sini, pilih **Desain AI**, lalu panel acuannya muncul di bawahnya.",
+        "body": "Acuan dipakai untuk **Desain AI**. Klik **Lihat semua** di sini, lalu buka **Pakai contoh sendiri**. Panel acuannya muncul di sana.",
         "fallback": ""
       },
       {
@@ -315,7 +315,7 @@
       {
         "target": "desain",
         "title": "References for new posts",
-        "body": "References are for **AI design**. Click **Design** here, choose **AI design**, and the reference panel shows below it.",
+        "body": "References are for **AI design**. Click **See all** here, then open **Use your own examples**. The reference panel shows there.",
         "fallback": ""
       },
       {

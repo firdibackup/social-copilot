@@ -16,13 +16,13 @@
       {
         "target": "desain",
         "title": "Pilih cara desainnya",
-        "body": "**Desain AI** sudah terpilih: tiap slide digambar dari nol. Mau lebih hemat kuota? Klik **Desain**, lalu pilih **Template Carousely**.",
+        "body": "**Desain AI** sudah terpilih: tiap slide digambar dari nol. Mau lebih hemat kuota? Ketuk salah satu **template** di sebelahnya. **Lihat semua** menampilkan pilihan lainnya, juga warnanya.",
         "fallback": ""
       },
       {
         "target": "desain-template",
         "title": "Bingung pilih template?",
-        "body": "Biarkan di **Biar AI pilih**. AI memilihkan yang cocok dengan topikmu.",
+        "body": "Ketuk **Template otomatis**. AI memilihkan yang cocok dengan topikmu.",
         "optional": true
       },
       {
@@ -47,13 +47,13 @@
       {
         "target": "desain",
         "title": "Pick how it is designed",
-        "body": "**AI design** is picked already: every slide is drawn from scratch. Want to use less quota? Click **Design**, then pick **Carousely template**.",
+        "body": "**AI design** is picked already: every slide is drawn from scratch. Want to use less quota? Tap one of the **templates** beside it. **See all** shows the rest, and their colours.",
         "fallback": ""
       },
       {
         "target": "desain-template",
         "title": "Not sure which template?",
-        "body": "Leave it on **Let AI pick**. The AI chooses one that fits your topic.",
+        "body": "Tap **Automatic template**. The AI chooses one that fits your topic.",
         "optional": true
       },
       {
@@ -174,7 +174,7 @@
       {
         "target": "acuan",
         "title": "Tiru gaya desain lain",
-        "body": "Klik **Desain**, pilih **Desain AI**, lalu pilih contoh yang gayanya mau ditiru. Ukuran gambar dan logo juga diatur di sana. Ambil dari galeri, unggah gambar, atau pakai desain Instagram-mu.",
+        "body": "Klik **Lihat semua** di **Pilih desain**, buka **Pakai contoh sendiri**, lalu pilih contoh yang gayanya mau ditiru. Ukuran gambar dan logo juga diatur di **Lihat semua**. Ambil dari galeri, unggah gambar, atau pakai desain Instagram-mu.",
         "fallback": "desain"
       },
       {
@@ -192,7 +192,7 @@
       {
         "target": "acuan",
         "title": "Copy the style of another design",
-        "body": "Click **Design**, choose **AI design**, then an example whose style you want. Picture size and logo are set there too. Take one from the gallery, upload a picture, or use your Instagram designs.",
+        "body": "Click **See all** in **Choose a design**, open **Use your own examples**, then pick an example whose style you want. Picture size and logo are set in **See all** too. Take one from the gallery, upload a picture, or use your Instagram designs.",
         "fallback": "desain"
       },
       {

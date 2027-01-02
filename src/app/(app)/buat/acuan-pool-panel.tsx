@@ -128,6 +128,14 @@ interface PoolPanelProps {
   labelCredits: number
 }
 
+/** A picture of what the pool follows, its first entry's cover; null without one. */
+export function poolCover(pool: AcuanPool): string | null {
+  const { data } = pool.acuan
+  const first = pool.pool[0]
+  const slides = first === OWN_INSTAGRAM ? data?.groups.find(isOwnCarousel)?.images : shownOf(data, first ?? '')?.slides
+  return slides?.[0]?.url ?? null
+}
+
 /** The chip's summary: one entry's name, or how many and how they are used. */
 export function usePoolSummary(pool: AcuanPool): string {
   const t = useTranslations('editor.acuan')
@@ -201,14 +209,14 @@ export function AcuanPoolPanel({ pool, instagramUsername, labelCredits }: PoolPa
         {adding && data && (
           <AddReferences room={MAX_REFERENCES - data.groups.length} permalinks={permalinks} instagramUsername={null} labelCredits={labelCredits} />
         )}
-        <button data-tour="acuan-galeri" type="button" disabled={!data} onClick={() => { setGalleryOpen(true); galleryRef.current?.showModal() }}
+        {data?.packs.length !== 0 && <button data-tour="acuan-galeri" type="button" disabled={!data} onClick={() => { setGalleryOpen(true); galleryRef.current?.showModal() }}
           className="flex w-full items-center gap-3 rounded-xl bg-ink p-3 text-left text-white transition-colors hover:bg-zinc-800 disabled:opacity-50">
           <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent"><LayoutGrid size={16} aria-hidden="true" /></span>
           <span className="min-w-0">
             <span className="block text-xs font-semibold">{t('gallery')}</span>
             {data && <span className="block text-[11px] text-zinc-300">{t('galleryHint', { count: data.packs.length })}</span>}
           </span>
-        </button>
+        </button>}
       </section>
 
       <dialog ref={galleryRef} onClose={() => setGalleryOpen(false)} aria-label={t('gallery')}
