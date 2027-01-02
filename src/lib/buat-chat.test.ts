@@ -77,6 +77,14 @@ describe('a picture the owner attached', () => {
     }
   })
 
+  it('is talked about as what its owner said it is for, and asked about while they have not', () => {
+    const told = (pictureRole: 'show' | 'design' | 'read' | null) => JSON.stringify(buildCarouselChatMessages({ idea: '', brief: '', story: null, brand: '', slides: SLIDES, picture, pictureRole }, [], 'perbaiki', 'id')[1].content)
+    expect(told('show')).toContain('gambar ini ditampilkan')
+    expect(told('design')).toContain('desainnya ditiru')
+    expect(told('read')).toContain('cukup dibaca isinya')
+    expect(told(null)).toContain('belum memilih untuk apa')
+  })
+
   it('is an error when it cannot be opened, never silently nothing', async () => {
     await expect(readPicture('data:image/jpeg;base64,cnVzYWs=')).resolves.toHaveProperty('error')
   })

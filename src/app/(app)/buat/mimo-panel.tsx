@@ -8,7 +8,6 @@ import { MimoMascot } from '@/components/mimo-mascot'
 import { CHAT_MESSAGE_MAX, changedSlides, changeUndone, readChatTurns, sameSlides, swapSlides, type ChatAnswer, type ChatTarget, type ChatTurn, type SlideWish } from '@/lib/buat-chat-options'
 import { MIMO_SENT_EVENT } from '@/lib/mascot-expression'
 import type { ScriptSlide } from '@/lib/script-options'
-import { pastedImage } from '@/lib/paste'
 import { AttachedImage, AttachImageButton, type ImageAttachment } from './image-attachment'
 import { MimoSuggestions } from './mimo-suggestions'
 import { slideCalled } from './photo-call'
@@ -155,6 +154,8 @@ interface MimoPanelProps {
   attachment?: ImageAttachment
   /** What the attached image is for; else that Mimo reads it. */
   attachmentNote?: string
+  /** Asks what the attached picture is for, where that matters. */
+  attachmentQuestion?: ReactNode
   /** The photos "@" calls, for a script's slides. */
   photos?: SlidePhotos
   /** The button of a proposed slide change: what it says, or why it is off. */
@@ -167,7 +168,7 @@ interface MimoPanelProps {
 }
 
 /** Saying what should change, instead of looking for the button that changes it. */
-export function MimoPanel({ trial, chat, mode, blocked, slides, caption, target, onUntarget, onSlides, onCaption, attachment, attachmentNote, photos, wish, onWish, direct, onClose }: MimoPanelProps) {
+export function MimoPanel({ trial, chat, mode, blocked, slides, caption, target, onUntarget, onSlides, onCaption, attachment, attachmentNote, attachmentQuestion, photos, wish, onWish, direct, onClose }: MimoPanelProps) {
   const t = useTranslations('editor.mimoChat')
   const photoText = useTranslations('editor.slidePhotos')
   const { turns, message, asked, error } = chat
@@ -263,7 +264,7 @@ export function MimoPanel({ trial, chat, mode, blocked, slides, caption, target,
         )}
         {attachment?.error && <p role="alert" className="text-xs text-red-700">{attachment.error}</p>}
         <div data-tour="topik" className="rounded-2xl border border-hairline bg-white p-2 focus-within:border-zinc-400">
-          {attachment?.image && <div className="px-1.5 pt-1.5"><AttachedImage attachment={attachment} note={attachmentNote || t(mode === 'script' ? 'attachNoteScript' : 'attachNote')} /></div>}
+          {attachment?.image && <div className="px-1.5 pt-1.5"><AttachedImage attachment={attachment} note={attachmentNote || t(mode === 'script' ? 'attachNoteScript' : 'attachNote')} />{attachmentQuestion && <div className={`mb-2 ${attachment.role ? TYPING_HIDDEN : ''}`}>{attachmentQuestion}</div>}</div>}
           {call.list}
           <GrowingTextarea
             value={message}
@@ -273,12 +274,7 @@ export function MimoPanel({ trial, chat, mode, blocked, slides, caption, target,
             onChange={(event) => { call.typed(event); chat.setMessage(event.target.value); chat.clearError() }}
             onKeyDown={onKeyDown}
             {...call.field}
-            onPaste={(event) => {
-              const image = attachment ? pastedImage(event) : null
-              if (!image) return
-              event.preventDefault()
-              void attachment?.attach(image)
-            }}
+            onPaste={attachment?.paste}
             placeholder={t(`${mode}.placeholder`)}
             aria-label={t('message')}
             data-mimo-field=""

@@ -122,7 +122,7 @@ export function useLookText() {
 const lookOf = ({ choice, groups }: Pick<LookSource, 'choice' | 'groups'>) => (choice.mode === 'ai' ? aiTile(choice.style, groups) : choice.slug)
 
 /** The name of the design in use. */
-function useUsedName(source: LookSource): string {
+export function useUsedName(source: LookSource): string {
   const { name, full } = useLookText()(source.choice.mode, lookOf(source), source)
   return full ?? name
 }

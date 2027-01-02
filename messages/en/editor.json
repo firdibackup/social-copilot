@@ -47,9 +47,12 @@
     "message7": "Remove attachment",
     "message8": "Image attached. Tell us how to use it.",
     "message9": "Attach image",
-    "message10": "Attach an image, or paste a screenshot into the text box",
+    "message10": "Attach an image, or copy one and paste it here",
     "message11": "Processing…",
-    "message12": "Send"
+    "message12": "Send",
+    "pasteLink": "The picture itself wasn't copied. Right-click or press and hold it, choose Copy image, then paste again here.",
+    "replaced": "The previous image was replaced.",
+    "undoReplace": "Undo"
   },
   "contentActions": {
     "topicMissing": "Write the topic first.",
@@ -1839,7 +1842,8 @@
     },
     "back": "Back to {name}",
     "seen": "Mimo has read this image.",
-    "missed": "Pick one first: what is this image for?"
+    "missed": "Pick one first: what is this image for?",
+    "replaces": "Replaces {name}."
   },
   "slidePhotos": {
     "save": "Save to Assets",
@@ -1944,7 +1948,7 @@
     "topic": "Topic",
     "topicHint": "one topic for one carousel",
     "topicLabel": "Topic, one topic for one carousel",
-    "attach": "Attach an image",
+    "attach": "Attach or paste an image",
     "attachShort": "Image",
     "noIdea": "No idea yet? Find one in Mimo Chat",
     "noIdeaShort": "No idea yet? Ask Mimo",

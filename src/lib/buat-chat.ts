@@ -1,4 +1,5 @@
 import 'server-only'
+import { readAttachmentRole, type AttachmentRole } from './attachment-options'
 import { readPicture, readsNoPictures } from './attachments'
 import { AiOutputError, loadAccountBrandContext, quote, runLogged, snippetOf } from './ai'
 import { languagePrompt, type ContentLanguage } from './ai-language'
@@ -101,13 +102,21 @@ const system = (prompt: string, language: ContentLanguage): ChatMessage =>
 const earlier = (turns: readonly ChatTurn[]): ChatMessage[] => turns.slice(-REMEMBERED).filter((turn) => turn.text)
   .map(({ from, text, picture }) => ({ role: from === 'owner' ? 'user' : 'assistant', content: from === 'owner' ? (picture ? `${text}\n(Pesan ini dikirim dengan gambar terlampir.)` : text) : `BALASAN: ${text}` }))
 
-export interface ScriptChat { idea: string; brief: string; story: BoostStory | null; brand: string; slides: ScriptSlide[]; target?: ChatTarget | null; /** What the owner attached, as a data URL. */ picture?: string | null }
+export interface ScriptChat { idea: string; brief: string; story: BoostStory | null; brand: string; slides: ScriptSlide[]; target?: ChatTarget | null; /** What the owner attached, as a data URL. */ picture?: string | null; pictureRole?: AttachmentRole | null }
+
+/** What the owner said the attached picture is for, so the chat and the slides agree on it. */
+const PICTURE_IS_FOR: Record<AttachmentRole | 'unsaid', string> = {
+  show: 'Dia memilih: gambar ini ditampilkan. Kalau dia mau gambar itu tampil di slide tertentu, tulis di baris "Gambar:" slide itu: "gambar terlampir, …".',
+  design: 'Dia memilih: desainnya ditiru untuk semua slide. Gambarnya sendiri tidak tampil, jadi jangan tulis "gambar terlampir" di baris "Gambar:".',
+  read: 'Dia memilih: cukup dibaca isinya. Gambarnya sendiri tidak tampil, jadi jangan tulis "gambar terlampir" di baris "Gambar:".',
+  unsaid: 'Dia belum memilih untuk apa gambar ini. Kalau pesannya juga tidak menyebutnya, jangan ditebak dan skrip tidak berubah: tanya di BALASAN gambar ini mau ditampilkan, ditiru desainnya, atau cukup dibaca, dan minta dia menekan pilihannya di atas kotak ketik.',
+}
 
 /** The words of a message, with the owner's picture beside them. */
 const seen = (text: string, picture?: string | null): ChatMessage['content'] =>
   (picture ? [{ type: 'text', text }, { type: 'image_url', image_url: { url: picture } }] : text)
 
-export function buildCarouselChatMessages({ idea, brief, story, brand, slides, target, picture }: ScriptChat, turns: readonly ChatTurn[], message: string, language: ContentLanguage): ChatMessage[] {
+export function buildCarouselChatMessages({ idea, brief, story, brand, slides, target, picture, pictureRole }: ScriptChat, turns: readonly ChatTurn[], message: string, language: ContentLanguage): ChatMessage[] {
   return [system(SCRIPT_EDITOR, language), ...earlier(turns), {
     role: 'user',
     content: seen([
@@ -116,7 +125,7 @@ export function buildCarouselChatMessages({ idea, brief, story, brand, slides, t
       story && `Berita (${story.source}${story.date ? `, ${story.date}` : ''}):\n${quote(`${story.title}\n${story.article || story.summary}`)}`,
       '', `SKRIP SEKARANG (${slides.length} slide)`, scriptToText(slides),
       ...(target && slides[target.slide] ? ['', `YANG SEDANG DIBUKA: ${target.part === 'picture' ? `baris "Gambar:" di Slide ${target.slide + 1}` : `Slide ${target.slide + 1}`}`] : []),
-      ...(picture ? ['', 'GAMBAR TERLAMPIR: satu gambar dari pemilik akun ada di pesan ini. Gambar itu ikut saat slidenya dibuat. Kalau dia mau gambar itu tampil di slide tertentu, tulis di baris "Gambar:" slide itu: "gambar terlampir, …". Jangan bilang sudah terpasang.'] : []),
+      ...(picture ? ['', 'GAMBAR TERLAMPIR: satu gambar dari pemilik akun ada di pesan ini. Gambar itu ikut saat slidenya dibuat. ' + PICTURE_IS_FOR[pictureRole ?? 'unsaid'] + ' Jangan bilang sudah terpasang.'] : []),
       '', 'PERMINTAAN PEMILIK AKUN', message,
     ].filter((line) => line || line === '').join('\n'), picture),
   }]
@@ -251,7 +260,7 @@ async function askAboutScript({ userId, accountId }: AccountScope, body: Record<
     const [language, brief, context] = await Promise.all([getContentLanguage(userId, accountId, locale), getIdeaBrief(userId, idea.id), loadAccountBrandContext(userId, accountId)])
     const story = await readStory(idea, language, AbortSignal.any([signal, AbortSignal.timeout(SOURCE_MS)]))
     const brand = context ? describeWritingBrand(context) : ''
-    const messages = buildCarouselChatMessages({ idea: idea.title, brief, story, brand, slides: before, target: readTarget(body.target), picture }, turns, message, language)
+    const messages = buildCarouselChatMessages({ idea: idea.title, brief, story, brand, slides: before, target: readTarget(body.target), picture, pictureRole: readAttachmentRole(body.pictureRole) }, turns, message, language)
     const known = [idea.title, brief, brand, story && `${story.title}\n${story.summary}\n${story.article}`, scriptToText(before), ...turns.filter((turn) => turn.from === 'owner').map((turn) => turn.text), message].filter(Boolean).join('\n')
     const read = (raw: string) => {
       const { reply, slides } = readCarouselAnswer(raw)

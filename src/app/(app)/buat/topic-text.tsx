@@ -1,7 +1,6 @@
 'use client'
 
 import type { ReactNode, Ref } from 'react'
-import { pastedImage } from '@/lib/paste'
 import type { ImageAttachment } from './image-attachment'
 
 interface TopicTextProps {
@@ -41,12 +40,7 @@ export function TopicText({ text, onText, onSend, format, readOnly = false, plac
           event.preventDefault()
           onSend()
         }}
-        onPaste={(event) => {
-          const image = picture && !readOnly ? pastedImage(event) : null
-          if (!image) return
-          event.preventDefault()
-          void picture?.attach(image)
-        }}
+        onPaste={readOnly ? undefined : picture?.paste}
         readOnly={readOnly}
         placeholder={placeholder}
         aria-label={label}

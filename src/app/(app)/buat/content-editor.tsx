@@ -35,6 +35,7 @@ import type { Idea } from '@/lib/ideas'
 import { carryToMimo, leaveTopic, topicOwner } from '@/lib/mimo-carry'
 import type { ContentJob } from '@/lib/content-jobs'
 import { IMAGE_FORMATS, isImageFormat, type ImageFormat } from '@/lib/image-options'
+import { usePagePaste } from '@/lib/paste'
 import { isEditable } from '@/lib/post-status'
 import type { PostTikTok } from '@/lib/post-tiktok'
 import type { Post, PostMedia } from '@/lib/posts'
@@ -78,7 +79,7 @@ import { brandedPreview, TemplateCover, TemplateStart } from './template-picker'
 import { startTemplateAction } from './template-actions'
 import { photoSlotIds } from '@/lib/template-photos'
 import { AUTO_STYLE, AUTO_TEMPLATE, chosenTemplate, COPIED_LOOK, designTint, groupReference, keepDesign, rememberTemplate, useEditorDesign, useLastTemplate } from './design-panel'
-import { aiTile, DesignDialog, DesignInUse, DesignRow, readyExamples } from './design-picker'
+import { aiTile, DesignDialog, DesignInUse, DesignRow, readyExamples, useUsedName } from './design-picker'
 import { useDesignTabs } from './design-tabs'
 import { IdeaChoice } from './idea-choice'
 import { ConnectLine, StartBar, StartHead, TopicCard } from './start-screen'
@@ -372,10 +373,10 @@ export function ContentEditor({
       carriedImages.clear()
       void setIdeaPictureAction({ ideaId: pictureOf, role }).catch(() => FAILED).then((error) => { if (error) setNotice({ tone: 'error', text: error }) })
     },
-    onChange: (image) => {
+    onChange: (image, role) => {
       if (!pictureOf) return
       carriedImages.clear()
-      void setIdeaPictureAction({ ideaId: pictureOf, image }).catch(() => FAILED).then((error) => {
+      void setIdeaPictureAction({ ideaId: pictureOf, image, role }).catch(() => FAILED).then((error) => {
         if (error && !storageFull(error)) setNotice({ tone: 'error', text: error })
       })
     },
@@ -1025,7 +1026,7 @@ export function ContentEditor({
     about: post?.id ?? idea?.id ?? 'baru',
     context: () => post
       ? { postId: post.id, caption, assetId: openImage?.assetId ?? null, reel: reel !== null }
-      : { ideaId: idea?.id ?? null, slides: draft.slides ?? [] },
+      : { ideaId: idea?.id ?? null, slides: draft.slides ?? [], pictureRole: picture.role },
     apply: (answer) => {
       if (!post) {
         if (!answer.slides || !draft.slides) return {}
@@ -1089,7 +1090,7 @@ export function ContentEditor({
       onClose={sheet ? closeMimo : undefined}
     />
   ) : (
-    <MimoPanel trial={trial !== null} chat={chat} mode="script" blocked={busy} slides={cards ?? []} attachment={picture} attachmentNote={photoNote} photos={slidePhotos} target={target} onUntarget={() => setTouched(null)} onSlides={draft.setSlides} onClose={sheet ? closeMimo : undefined} />
+    <MimoPanel trial={trial !== null} chat={chat} mode="script" blocked={busy} slides={cards ?? []} attachment={picture} attachmentNote={photoNote} attachmentQuestion={questionOf(true)} photos={slidePhotos} target={target} onUntarget={() => setTouched(null)} onSlides={draft.setSlides} onClose={sheet ? closeMimo : undefined} />
   )
 
   const designLook = { choice: copying ? { ...design, mode: 'ai' as const, style: COPIED_LOOK } : design, groups, ready, suggested: pickTemplate({ ...design, slug: AUTO_TEMPLATE }), brand: templateBrand }
@@ -1140,7 +1141,14 @@ export function ContentEditor({
   const seen = carried !== null && carried.image === picture.image && job?.kind === 'script' && job.status !== 'failed'
   const photoNote = picture.role === 'show' && templateMode && !photoSlotIds(template.doc).length ? designText('photoNoSlot')
     : [picture.role && attachText(`${picture.role}.name`), seen && attachText('seen')].filter(Boolean).join('. ')
-  const question = <AttachmentQuestion role={picture.role} missed={missed} disabled={busy !== null || mimoWorking} onRole={picture.setRole} />
+  // Copying the picture takes the place of a design picked by hand: said before it is chosen, not found out after.
+  const picked = design.mode === 'template' ? design.slug !== AUTO_TEMPLATE : aiTile(design.style, groups) !== AUTO_STYLE
+  const usedName = useUsedName({ ...designLook, choice: design })
+  const questionOf = (compact: boolean) => (
+    <AttachmentQuestion key={picture.image} role={picture.role} missed={missed} disabled={busy !== null || mimoWorking} replaces={picked ? usedName : null} compact={compact} onRole={picture.setRole} />
+  )
+  const question = questionOf(false)
+  usePagePaste(picture.paste, composing && busy === null && !mimoWorking && (starting || boost || cards !== null))
   const writeCost = TASK_CREDITS.content_script
   // The start of a post from a news story; any other starts with TopicCard.
   const boostBox = (
@@ -1370,7 +1378,8 @@ export function ContentEditor({
               </div>
               {job?.status === 'failed' && job.error && <Notice tone="warning">{jobError(job.error)}</Notice>}
               {designInUse}
-              {picture.image && (picture.role === null || askedHere) && question}
+              {/* On a wide screen Mimo beside the slides asks it, where the picture is. */}
+              {picture.image && (picture.role === null || askedHere) && <div className="lg:hidden">{question}</div>}
               <SlideCards callout={callout} photos={slidePhotos} slides={slidePhotos.slides ?? cards} onChange={draft.setSlides} readOnly={busy !== null || mimoWorking} changed={mimoChanged} before={lastTurn?.slides?.before ?? cards} target={target} onTarget={setTouched} />
             </>
           ) : (

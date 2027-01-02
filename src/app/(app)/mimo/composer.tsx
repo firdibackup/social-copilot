@@ -3,7 +3,7 @@
 import { useTranslations, useLocale } from 'next-intl'
 
 import { FileText, Lock, Paperclip, Send, X } from 'lucide-react'
-import { useEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type KeyboardEvent } from 'react'
+import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react'
 import {
   ATTACHMENT_ACCEPT,
   attachmentsProblem,
@@ -11,12 +11,13 @@ import {
   MESSAGE_MAX_LENGTH,
   type AttachmentKind,
 } from '@/lib/chat-options'
+import { ATTACHMENT_ROLES } from '@/lib/attachment-options'
 import { toReferenceJpeg } from '@/lib/image'
 import { MIMO_SENT_EVENT } from '@/lib/mascot-expression'
 import { joinCarried } from '@/lib/mimo-carry'
 import { GrowingTextarea } from '@/components/growing-textarea'
 import { MimoMascot } from '@/components/mimo-mascot'
-import { pastedImage } from '@/lib/paste'
+import { pastedImages, usePagePaste, type PasteEvent } from '@/lib/paste'
 import { formatBytes } from './cards'
 
 const ICON_BUTTON =
@@ -93,11 +94,13 @@ export function ChatComposer({ busy, deepSearch, researchDaily, onToggleDeepSear
     add(files)
   }
 
-  function onPaste(event: ClipboardEvent<HTMLTextAreaElement>) {
-    const image = pastedImage(event)
-    if (!image || disabled) return
-    event.preventDefault()
-    add([image])
+  /** What the picture is for, put into words in the box for the owner to finish. */
+  function say(words: string) {
+    setText(words)
+    const box = field.current
+    if (!box) return
+    box.focus()
+    requestAnimationFrame(() => box.setSelectionRange(box.value.length, box.value.length))
   }
 
   function remove(taken: Attachment) {
@@ -123,6 +126,15 @@ export function ChatComposer({ busy, deepSearch, researchDaily, onToggleDeepSear
     setProblem(null)
     setAttachments([...attachments, ...fresh.map((one) => ({ ...one, preview: one.kind === 'image' ? URL.createObjectURL(one.file) : null }))])
   }
+
+  function onPaste(event: PasteEvent) {
+    const images = pastedImages(event)
+    if (!images || disabled) return
+    event.preventDefault()
+    if (images.length > 0) add(images)
+    else setProblem(t('pasteLink'))
+  }
+  usePagePaste(onPaste)
 
   async function submit() {
     if (!canSend) return
@@ -170,6 +182,18 @@ export function ChatComposer({ busy, deepSearch, researchDaily, onToggleDeepSear
               <Attached key={`${attachment.file.name}-${index}`} attachment={attachment} onRemove={() => remove(attachment)} />
             ))}
           </ul>
+        )}
+        {text.trim() === '' && !disabled && attachments.some(({ kind }) => kind === 'image') && (
+          <div role="group" aria-label={t('use.title')} className="px-3 pt-3">
+            <p className="text-sm font-semibold text-ink">{t('use.title')}</p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {ATTACHMENT_ROLES.map((role) => (
+                <button key={role} type="button" onClick={() => say(t(`use.${role}.words`))} className="inline-flex min-h-10 items-center rounded-full border border-hairline bg-white px-3 text-[13px] font-semibold text-ink transition-colors hover:border-accent/30 hover:bg-zinc-50">
+                  {t(`use.${role}.name`)}
+                </button>
+              ))}
+            </div>
+          </div>
         )}
         <GrowingTextarea
           ref={field}

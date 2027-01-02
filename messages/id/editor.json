@@ -47,9 +47,12 @@
     "message7": "Hapus lampiran",
     "message8": "Gambar terlampir. Tulis mau dipakai untuk apa.",
     "message9": "Lampirkan gambar",
-    "message10": "Lampirkan gambar, atau tempel screenshot di kolom teks",
+    "message10": "Lampirkan gambar, atau salin gambar lalu tempel di sini",
     "message11": "Memproses…",
-    "message12": "Kirim"
+    "message12": "Kirim",
+    "pasteLink": "Gambarnya belum ikut tersalin. Klik kanan atau tekan lama gambarnya, pilih Salin gambar, lalu tempel lagi di sini.",
+    "replaced": "Gambar sebelumnya diganti.",
+    "undoReplace": "Urungkan"
   },
   "contentActions": {
     "topicMissing": "Tulis topiknya dulu.",
@@ -1839,7 +1842,8 @@
     },
     "back": "Kembali ke {name}",
     "seen": "Mimo sudah membaca gambar ini.",
-    "missed": "Pilih satu dulu: gambar ini untuk apa?"
+    "missed": "Pilih satu dulu: gambar ini untuk apa?",
+    "replaces": "Menggantikan {name}."
   },
   "slidePhotos": {
     "save": "Simpan ke Aset",
@@ -1944,7 +1948,7 @@
     "topic": "Topik",
     "topicHint": "satu topik untuk satu carousel",
     "topicLabel": "Topik, satu topik untuk satu carousel",
-    "attach": "Lampirkan gambar",
+    "attach": "Lampirkan atau tempel gambar",
     "attachShort": "Gambar",
     "noIdea": "Belum punya ide? Cari di Mimo Chat",
     "noIdeaShort": "Belum punya ide? Tanya Mimo",

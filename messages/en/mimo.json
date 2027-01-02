@@ -50,7 +50,9 @@
     "active": "On · {count} searches/day",
     "locked": "Not included in your plan",
     "remove": "Remove {name}",
-    "imageName": "image"
+    "imageName": "image",
+    "pasteLink": "The picture itself wasn't copied. Right-click or press and hold it, choose Copy image, then paste again here.",
+    "use": { "title": "What is this image for?", "show": { "name": "Show this image", "words": "Make a post that shows this image. The topic: " }, "design": { "name": "Copy its design", "words": "Make a post that copies the design of this image. The topic: " }, "read": { "name": "Just let Mimo read it", "words": "Read this image, then give me post ideas from what it says." } }
   },
   "sessions": {
     "label": "Chat history",

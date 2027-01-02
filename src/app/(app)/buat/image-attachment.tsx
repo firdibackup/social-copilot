@@ -9,6 +9,7 @@ import { MediaImage } from '@/components/media-image'
 import type { Locale } from '@/i18n/locale-config'
 import type { AttachmentRole } from '@/lib/attachment-options'
 import { toReferenceJpeg } from '@/lib/image'
+import { pastedImages, type PasteEvent } from '@/lib/paste'
 
 const ATTACHMENT_MAX_EDGE = 1600
 
@@ -35,6 +36,10 @@ export interface ImageAttachment {
   reading: boolean
   error: string | null
   attach: (file: File | undefined) => Promise<void>
+  /** Attaches the image in a paste; pasted text goes its own way. */
+  paste: (event: PasteEvent) => void
+  /** Brings back the image the last one took the place of; null when there was none, or the last one has its role. */
+  undo: (() => void) | null
   /** The owner takes the image away; with one given it was sent, and goes only while it is still that one. */
   clear: (image?: string) => void
   clearError: () => void
@@ -44,8 +49,8 @@ interface KeptImage {
   /** Where the image that was kept earlier is read from, after a reload. */
   stored?: string | null
   role?: AttachmentRole | null
-  /** The owner attached another image, or took it away. */
-  onChange?: (image: string | null) => void
+  /** The owner attached another image, took it away, or brought the earlier one back with what it was for. */
+  onChange?: (image: string | null, role?: AttachmentRole | null) => void
   onRole?: (role: AttachmentRole) => void
 }
 
@@ -57,6 +62,7 @@ export function useImageAttachment(initial: string | null = null, { stored = nul
   const [role, setRole] = useState(keptRole)
   const [reading, setReading] = useState(initial === null && stored !== null)
   const [error, setError] = useState<string | null>(null)
+  const [replaced, setReplaced] = useState<{ image: string; role: AttachmentRole | null } | null>(null)
   // What the owner does here wins over the stored image still on its way.
   const settled = useRef(initial !== null)
   const shown = useRef(initial)
@@ -66,6 +72,7 @@ export function useImageAttachment(initial: string | null = null, { stored = nul
     setImage(next)
     // Another picture is asked about again.
     setRole(null)
+    setReplaced(null)
   }
   useEffect(() => {
     if (!stored || settled.current) return
@@ -101,7 +108,11 @@ export function useImageAttachment(initial: string | null = null, { stored = nul
     setError(null)
     try {
       const next = await toAttachment(file, locale)
+      const before = shown.current
+      // The same one again: what it is for stays said.
+      if (next === before) return
       show(next)
+      if (before) setReplaced({ image: before, role })
       onChange?.(next)
     } catch {
       setError(t('message5'))
@@ -115,11 +126,25 @@ export function useImageAttachment(initial: string | null = null, { stored = nul
     role,
     setRole: (next) => {
       setRole(next)
+      setReplaced(null)
       onRole?.(next)
     },
     reading,
     error,
     attach,
+    paste: (event) => {
+      const images = pastedImages(event)
+      if (!images) return
+      event.preventDefault()
+      if (images.length > 0) void attach(images[0])
+      else setError(t('pasteLink'))
+    },
+    undo: replaced && (() => {
+      setError(null)
+      show(replaced.image)
+      setRole(replaced.role)
+      onChange?.(replaced.image, replaced.role)
+    }),
     clear: (taken) => {
       setError(null)
       if (taken !== undefined && shown.current !== taken) return
@@ -183,7 +208,14 @@ export function AttachedImage({ attachment, note }: { attachment: ImageAttachmen
           <X size={14} aria-hidden="true" />
         </button>
       </span>
-      <span className="text-xs text-ink-muted">{note}</span>
+      <span className="min-w-0 text-xs text-ink-muted">
+        {attachment.undo ? (
+          <span role="status">
+            {t('replaced')}{' '}
+            <button type="button" onClick={attachment.undo} className="-my-3 inline-flex min-h-11 items-center font-semibold text-accent hover:underline">{t('undoReplace')}</button>
+          </span>
+        ) : note}
+      </span>
     </div>
   )
 }

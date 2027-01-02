@@ -50,7 +50,9 @@
     "active": "Aktif · {count} riset/hari",
     "locked": "Belum termasuk di paketmu",
     "remove": "Hapus {name}",
-    "imageName": "gambar"
+    "imageName": "gambar",
+    "pasteLink": "Gambarnya belum ikut tersalin. Klik kanan atau tekan lama gambarnya, pilih Salin gambar, lalu tempel lagi di sini.",
+    "use": { "title": "Gambar ini untuk apa?", "show": { "name": "Tampilkan gambar ini", "words": "Buatkan konten yang menampilkan gambar ini. Topiknya: " }, "design": { "name": "Tiru desainnya", "words": "Buatkan konten yang meniru desain gambar ini. Topiknya: " }, "read": { "name": "Cukup dibaca Mimo", "words": "Baca gambar ini, lalu beri ide konten dari isinya." } }
   },
   "sessions": {
     "label": "Riwayat chat",
