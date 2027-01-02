@@ -18,7 +18,7 @@ import { getPost } from './posts'
 import { editTrail, isEditError, type EditErrorCode, type EditStep, type SlideEdit } from './slide-edit-options'
 import { isTransientSlideError, storeSlideImage } from './slide-generation'
 import { toReferenceDataUrl } from './slide-image'
-import { composeScene } from './slide-photos'
+import { composeScene, shownChanges } from './slide-photos'
 import { findSlideByAsset } from './slides'
 import { StorageFullError } from './storage-quota'
 import { db, unwrap } from './supabase'
@@ -329,7 +329,7 @@ async function makeRevision(job: SlideEditJobRow, watch: Awaited<ReturnType<type
       await watch.check()
       newAssetId = await storeSlideImage(userId, accountId, drawn, format, kept.includeLogo)
       answered(await db().rpc('finish_slide_edit', { p_user_id: userId, p_id: job.id, p_replacement: {
-        lease: job.lease, postId, oldAssetId: assetId, newAssetId, ...revised, scene: composeScene(revised.scene, photoIds, photoChanges), ...kept,
+        lease: job.lease, postId, oldAssetId: assetId, newAssetId, ...revised, scene: composeScene(revised.scene, photoIds, shownChanges(photoChanges, drawn.kept)), ...kept,
         productGroupId: productGroupIds[0] ?? null, productGroupIds,
       } }))
       newAssetId = null

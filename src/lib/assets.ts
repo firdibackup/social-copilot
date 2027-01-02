@@ -81,6 +81,8 @@ export interface SlidePhoto extends GroupPhoto {
   height: number
   /** Set when the owner lets the AI redraw it, with what to change ('' leaves that to the AI); otherwise it is shown as it is. */
   change?: string
+  /** The background the owner asked for was not put behind it: this is still the original. */
+  kept?: true
 }
 
 export interface WebsiteAssetMatch {

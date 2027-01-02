@@ -23,9 +23,13 @@ export const PHOTO_EDIT_GROUPS = Object.keys(PHOTO_EDITS) as PhotoEditGroup[]
 export const editCodes = (group: PhotoEditGroup): string[] => Object.keys(PHOTO_EDITS[group])
 export const editGroup = (note: string): PhotoEditGroup | null => PHOTO_EDIT_GROUPS.find((group) => note in PHOTO_EDITS[group]) ?? null
 
+/** Kept with a finished slide whose photo stayed as it was: its product could not be cut out whole. */
+export const EDIT_KEPT = 'asli:latar'
+
 /** The owner's own words may ask for anything, so they need every group in which the model draws the photo again. */
 export const ownWordsAllowed = (groups: readonly PhotoEditGroup[]) => groups.includes('sudut') && groups.includes('elemen')
 export const editAllowed = (note: string, groups: readonly PhotoEditGroup[]) => {
+  if (note === EDIT_KEPT) return false
   const group = editGroup(note)
   return group ? groups.includes(group) : ownWordsAllowed(groups)
 }

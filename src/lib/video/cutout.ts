@@ -97,14 +97,36 @@ export function keyFor({ color, apart }: Pick<Found, 'color' | 'apart'>): Chroma
   return { color, similarity: part(low / 0.6), smooth: part((apart * 0.8 - low) / 0.5), spill: 0.8, shadow: 0 }
 }
 
-/** `source` without its background, as `out` (PNG). */
-export async function cutPhoto(source: string, out: string, dir: string, signal: AbortSignal): Promise<void> {
+/** Masks of a picture and of its mirror image that agree less than this belong to a subject found only in part. */
+const LEAST_AGREED = 0.95
+
+/** How much of two masks is the same subject, 0 to 1. */
+export function agreement(one: Uint8Array, other: Uint8Array): number {
+  let [both, either] = [0, 0]
+  for (let at = 0; at < one.length; at++) {
+    const [a, b] = [one[at] > 127, other[at] > 127]
+    if (a && b) both++
+    if (a || b) either++
+  }
+  return either ? both / either : 0
+}
+
+/** `source` without its background, as `out` (PNG). `whole` refuses a subject that may have lost a part. */
+export async function cutPhoto(source: string, out: string, dir: string, signal: AbortSignal, { whole = false } = {}): Promise<void> {
   const picture = await sharp(source, { limitInputPixels: 120_000_000 }).rotate().resize(1920, 1920, { fit: 'inside', withoutEnlargement: true }).toColourspace('srgb').ensureAlpha().png({ compressionLevel: 1 }).toBuffer()
   const { width, height } = await sharp(picture).metadata()
   const [seen, masks] = [join(dir, 'seen.rgb'), join(dir, 'masks.gray')]
-  await writeFile(seen, await sharp(picture).flatten({ background: '#ffffff' }).resize(SIDE, SIDE, { fit: 'fill' }).removeAlpha().raw().toBuffer())
+  const small = await sharp(picture).flatten({ background: '#ffffff' }).resize(SIDE, SIDE, { fit: 'fill' }).removeAlpha().png().toBuffer()
+  await writeFile(seen, await sharp(small).raw().toBuffer())
   await findSubject(seen, masks, 1, signal)
-  const mask = await sharp(await sharp({ create: { width: SIDE, height: SIDE, channels: 3, background: '#000000' } }).joinChannel(await readFile(masks), { raw: { width: SIDE, height: SIDE, channels: 1 } }).png().toBuffer())
+  const found = await readFile(masks)
+  if (whole) {
+    await writeFile(seen, await sharp(small).flop().raw().toBuffer())
+    await findSubject(seen, masks, 1, signal)
+    const mirrored = await sharp(await readFile(masks), { raw: { width: SIDE, height: SIDE, channels: 1 } }).flop().extractChannel(0).raw().toBuffer()
+    if (agreement(found, mirrored) < LEAST_AGREED) throw new VideoError('no_subject')
+  }
+  const mask = await sharp(await sharp({ create: { width: SIDE, height: SIDE, channels: 3, background: '#000000' } }).joinChannel(found, { raw: { width: SIDE, height: SIDE, channels: 1 } }).png().toBuffer())
     .resize(width, height, { fit: 'fill', kernel: 'cubic' }).png().toBuffer()
   await sharp(picture).composite([{ input: mask, blend: 'dest-in' }]).png({ compressionLevel: 9 }).toFile(out)
 }

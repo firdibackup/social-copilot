@@ -15,6 +15,7 @@ import { ImageChannelsBusy, isRefusedPrompt, RouterApiError } from './nine-route
 import { POLA_LOGO_AREA } from './pola-gpt'
 import { getPost, type Post } from './posts'
 import { padToFormat, toReferenceDataUrl, toSlideJpeg, toSystemDataUrl } from './slide-image'
+import { composeScene, shownChanges } from './slide-photos'
 import { loadDesignSet, postDesignSlides } from './template-sets'
 import { parseSlots } from './template-system'
 import {
@@ -23,6 +24,7 @@ import {
   failSlide,
   findSlideAsset,
   findSlideAssetAt,
+  keepScene,
   listUnfinishedSlides,
   requeueSlide,
   SlideError,
@@ -174,6 +176,7 @@ export async function processSlide({ userId, accountId, attemptCount, slide, lea
         }, watch!.signal)
         await watch!.check()
         assetId = await storeSlideImage(userId, accountId, drawn, slide.format, slide.includeLogo)
+        if (drawn.kept.length > 0) await keepScene(slide.id, composeScene(slide.scene, slide.photoIds, shownChanges(slide.photoChanges, drawn.kept)), lease)
         await attachSlide(slide.id, assetId, lease)
         assetId = null
         return drawn

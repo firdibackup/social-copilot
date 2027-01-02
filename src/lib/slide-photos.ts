@@ -1,4 +1,4 @@
-import { editCommand } from './photo-edit-options'
+import { EDIT_KEPT, editCommand } from './photo-edit-options'
 
 /**
  * Which of the owner's photos a slide shows. The writer picks them by their tags (one or more photo ids); they travel
@@ -27,6 +27,10 @@ export const composeScene = (scene: string, photoIds: string[], changes: PhotoCh
     ...photoIds.filter((id) => id in changes).map((id) => `[ubah] ${id} ${changes[id].replace(/\s+/g, ' ').trim()}`.trimEnd()),
     scene,
   ].join('\n').slice(0, STORED_MAX)
+
+/** `changes` as the finished slide shows them: the photos in `kept` are still the originals. */
+export const shownChanges = (changes: PhotoChanges = {}, kept: readonly string[]): PhotoChanges =>
+  Object.fromEntries(Object.entries(changes).map(([id, note]) => [id, kept.includes(id) ? EDIT_KEPT : note]))
 
 export function parseScene(stored: string): { scene: string; photoIds: string[]; photoChanges?: PhotoChanges } {
   const mark = MARK.exec(stored)

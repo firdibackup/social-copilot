@@ -2,7 +2,8 @@ import sharp from 'sharp'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import type { SlidePhoto } from './assets'
 import { editedPhoto, layOnBackdrop, photoEditGroups } from './photo-edit'
-import { askedEdit, editAllowed, editCommand } from './photo-edit-options'
+import { EDIT_KEPT, askedEdit, editAllowed, editCommand } from './photo-edit-options'
+import { shownChanges } from './slide-photos'
 
 vi.mock('./video/cutout', () => ({ cutPhoto: vi.fn(async () => { throw new Error('no_subject') }) }))
 
@@ -33,8 +34,12 @@ describe('editedPhoto', () => {
     vi.stubEnv('PHOTO_EDIT_LATAR', 'semua')
     vi.spyOn(console, 'error').mockImplementation(() => {})
     const skipped: string[] = []
-    expect(await editedPhoto('satu', photo, 'latar:kayu', skipped)).toBe(photo)
+    expect(await editedPhoto('satu', photo, 'latar:kayu', skipped)).toEqual({ ...photo, kept: true })
     expect(skipped).toHaveLength(1)
+    // The slide says so, and a retry does not read it as the owner's own words.
+    const changes = shownChanges({ a: 'latar:kayu', b: 'sudut:atas' }, ['a'])
+    expect(changes).toEqual({ a: EDIT_KEPT, b: 'sudut:atas' })
+    expect(editAllowed(EDIT_KEPT, ['sudut', 'elemen', 'latar'])).toBe(false)
   })
 })
 

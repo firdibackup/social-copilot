@@ -189,6 +189,8 @@ async function slidePhotos(userId: string, accountId: string | null, input: Imag
     .map((photo) => (photo.id in changes ? editedPhoto(userId, photo, changes[photo.id], skipped, signal) : photo)))
 }
 
+const keptOf = (photos: readonly SlidePhoto[]) => photos.filter((photo) => photo.kept).map((photo) => photo.id)
+
 /** The picture the owner attached, shown like one of their own photos. */
 async function attachedPhoto(userId: string, path: string): Promise<SlidePhoto | null> {
   const dataUrl = await loadAttachment(userId, path)
@@ -676,6 +678,8 @@ export interface DrawnImage {
   prompt: string
   sent: InputImageKind[]
   skipped: string[]
+  /** Photos that were to get another background and did not. */
+  kept: string[]
   /** The template's small details to stamp on it (storeSlideImage), with what they show. */
   marks: { marks: TemplateMark[]; slide: { index: number; count: number } | null; handle: string | null }
   /** Fitted whole into the format, not cropped (storeSlideImage): a pola slide and a template slide. */
@@ -734,6 +738,7 @@ export async function drawImage(userId: string, accountId: string | null, given:
     prompt,
     sent: packed.described.map((image) => image.kind),
     skipped: packed.skipped,
+    kept: keptOf(photos),
     marks: { marks, slide: input.slide ? { index: input.slide.index, count: input.slide.count } : null, handle },
     pola: pola !== null,
   }
@@ -803,7 +808,8 @@ async function drawTemplateSlide(
   const photos: SlidePhoto[] = []
   const places: ReturnType<typeof placedPhotos> = []
   const redrawn: { name: string; note: string; change: string }[] = []
-  for (const photo of await slidePhotos(userId, accountId, input, skipped, signal)) {
+  const wanted = await slidePhotos(userId, accountId, input, skipped, signal)
+  for (const photo of wanted) {
     if (photo.change !== undefined) {
       const name = add(photo.dataUrl, 'product', SKIPPED_LABELS.product)
       if (name) redrawn.push({ name, note: photo.title, change: photo.change })
@@ -868,6 +874,7 @@ async function drawTemplateSlide(
     prompt: kept,
     sent,
     skipped,
+    kept: keptOf(wanted),
     marks: { marks, slide: input.slide ? { index: input.slide.index, count: input.slide.count } : null, handle },
     pola: true,
     logoArea: false,

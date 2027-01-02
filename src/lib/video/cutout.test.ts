@@ -73,8 +73,8 @@ it('keeps the subject of a photo in its own colours and size, and leaves the res
   const dir = await mkdtemp(join(tmpdir(), 'cutout-'))
   try {
     // The left half is the subject.
-    const see = (share: number) => vi.mocked(run).mockImplementationOnce(async (_, args, options) => {
-      await writeFile(args[5], Buffer.from(Array.from({ length: 320 * 320 }, (_, at) => at % 320 < 160 ? 255 : 0)))
+    const see = (share: number, left = true) => vi.mocked(run).mockImplementationOnce(async (_, args, options) => {
+      await writeFile(args[5], Buffer.from(Array.from({ length: 320 * 320 }, (_, at) => at % 320 < 160 === left ? 255 : 0)))
       options?.onStdout?.(Buffer.from(`P 1\n{"share": ${share}, "color": "#00ff00", "apart": 0.3}\n`))
       return Buffer.alloc(0)
     })
@@ -88,6 +88,13 @@ it('keeps the subject of a photo in its own colours and size, and leaves the res
     const at = (x: number, y: number) => [...data.subarray((y * info.width + x) * info.channels, (y * info.width + x + 1) * info.channels)]
     expect([info.width, info.height, info.channels]).toEqual([600, 400, 4])
     expect([at(50, 200), at(550, 200)[3]]).toEqual([[200, 60, 20, 255], 0])
+    // Mirrored, the same subject is on the right; one still found on the left was only half seen.
+    see(0.5)
+    see(0.5)
+    await expect(cutPhoto(source, out, dir, AbortSignal.timeout(5000), { whole: true })).rejects.toEqual(code('no_subject'))
+    see(0.5)
+    see(0.5, false)
+    await cutPhoto(source, out, dir, AbortSignal.timeout(5000), { whole: true })
   } finally {
     await rm(dir, { recursive: true, force: true })
   }

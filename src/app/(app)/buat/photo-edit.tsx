@@ -2,7 +2,7 @@ import { Sparkles } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useEffect, useId, useRef, useState } from 'react'
 import { MediaImage } from '@/components/media-image'
-import { editCodes, editGroup, ownWordsAllowed, type PhotoEdit, type PhotoEditGroup } from '@/lib/photo-edit-options'
+import { EDIT_KEPT, editCodes, editGroup, ownWordsAllowed, type PhotoEdit, type PhotoEditGroup } from '@/lib/photo-edit-options'
 import { PHOTO_NOTE_MAX_LENGTH } from '@/lib/slide-photos'
 
 const BUTTON = 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-4 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50 md:min-h-9'
@@ -112,14 +112,18 @@ interface PhotoEditedProps {
 export function PhotoEdited({ edits, image, cost, onBack }: PhotoEditedProps) {
   const t = useTranslations('editor.slidePhotos.edit')
   const nameOf = usePhotoEditName()
-  const redrawn = edits.some((edit) => editGroup(edit.note) !== 'latar')
-  const original = edits.find((edit) => edit.url)
+  const changed = edits.filter((edit) => edit.note !== EDIT_KEPT)
+  const redrawn = changed.some((edit) => editGroup(edit.note) !== 'latar')
+  const original = changed.find((edit) => edit.url)
+  const kept = changed.length < edits.length && <p className="text-xs text-pretty text-ink-muted">{t('kept')}</p>
+  if (changed.length === 0) return kept
   return (
     <section aria-label={t('compare')} className="rounded-xl border border-hairline bg-white p-3">
       <div className="flex gap-2">
         {original && <Side src={original.url!} label={t('before')} />}
-        <Side src={image} label={t('after', { change: nameOf(edits[0].note) })} />
+        <Side src={image} label={t('after', { change: nameOf(changed[0].note) })} />
       </div>
+      {kept && <div className="mt-2">{kept}</div>}
       {redrawn && <p className="mt-2 text-xs text-pretty text-ink-muted">{t('warn')}</p>}
       {onBack && (
         <>

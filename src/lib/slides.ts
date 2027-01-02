@@ -249,6 +249,12 @@ export async function attachSlide(slideId: string, assetId: string, lease: strin
   check(error)
 }
 
+/** What the slide says of its photos, once it is drawn. Only a slide still being made. */
+export async function keepScene(slideId: string, scene: string, lease: string): Promise<void> {
+  const { error } = await db().from('post_slides').update({ scene }).eq('id', slideId).eq('lease', lease)
+  check(error)
+}
+
 /** Failed with the reason, for the owner to try again. Only a slide still being made. */
 export async function failSlide(slideId: string, message: string, lease: string): Promise<void> {
   unwrap(

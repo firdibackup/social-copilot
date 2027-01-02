@@ -37,7 +37,7 @@ export async function editedPhoto(userId: string, photo: SlidePhoto, note: strin
     signal?.throwIfAborted()
     console.error('photo backdrop:', describeError(error))
     skipped.push('latar foto (foto asli dipakai)')
-    return photo
+    return { ...photo, kept: true }
   }
 }
 
@@ -57,7 +57,7 @@ export function onBackdrop(photo: Uint8Array, code: string, signal: AbortSignal 
     try {
       const [source, out] = [join(dir, 'foto'), join(dir, 'potong.png')]
       await writeFile(source, photo)
-      await cutPhoto(source, out, dir, signal)
+      await cutPhoto(source, out, dir, signal, { whole: true })
       return await layOnBackdrop(out, code)
     } finally {
       await rm(dir, { recursive: true, force: true })
