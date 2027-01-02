@@ -49,7 +49,7 @@ describe('app shell navigation', () => {
       expect(html).not.toContain('href="/video"')
       expect(render(locale, <Sidebar workspace={null} instagramStatus={null} threadsStatus={null} credits={null} account={null} admin={null} video={<VideoSection />} />)).toContain('href="/video"')
       // Labels truncate rather than wrap the 236px rail, in both languages.
-      expect(html).toContain('min-w-0 truncate')
+      expect(html).toContain('block truncate')
       expect(html).toMatch(/<button[^>]*data-logout[^>]*class="[^"]*min-h-11 min-w-11/)
       for (const link of html.matchAll(/<a\b[^>]*href="\/(?!pengaturan#)[^"]*"[^>]*>/g)) {
         expect(link[0]).toContain('min-h-11')
