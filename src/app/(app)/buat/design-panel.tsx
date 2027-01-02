@@ -35,6 +35,8 @@ const lastKey = (scope: string) => `carousely:template-terakhir:${scope}`
 
 // localStorage as an external store: every editor and tab sees a change at once, and the server renders the default.
 const listeners = new Set<() => void>()
+/** What the browser would not store (blocked or full): it lasts until the page closes. */
+const unstored = new Map<string, string>()
 function subscribe(listener: () => void) {
   listeners.add(listener)
   window.addEventListener('storage', listener)
@@ -45,7 +47,7 @@ function subscribe(listener: () => void) {
 }
 function readStored(key: string): string | null {
   try {
-    return window.localStorage.getItem(key)
+    return unstored.get(key) ?? window.localStorage.getItem(key)
   } catch {
     return null
   }
@@ -53,8 +55,9 @@ function readStored(key: string): string | null {
 function writeStored(key: string, value: string) {
   try {
     window.localStorage.setItem(key, value)
+    unstored.delete(key)
   } catch {
-    // Storage blocked: the choice lasts until the page closes.
+    unstored.set(key, value)
   }
   for (const listener of listeners) listener()
 }
@@ -81,35 +84,55 @@ function useDesignChoice(): [DesignChoice, (patch: Partial<DesignChoice>) => voi
 /** Onto what is stored now, not what was rendered: while the page hydrates that is still the server's default. */
 const patchChoice = (patch: Partial<DesignChoice>) => writeStored(CHOICE_KEY, JSON.stringify({ ...parseChoice(readStored(CHOICE_KEY)), ...patch }))
 
-/** What was picked per draft: each step of Buat (topic, slides) is an editor of its own. */
-const draftDesigns = new Map<string, Partial<DesignChoice>>()
-export const keepDesign = (draft: string, patch: Partial<DesignChoice>) => void draftDesigns.set(draft, patch)
+/** What was picked per draft, newest last: each step of Buat (topic, slides) is an editor of its own, and a reload keeps it. */
+const DRAFTS_KEY = 'carousely:desain-draft'
+const DRAFTS_KEPT = 50
+function parseDrafts(raw: string | null): Map<string, DesignChoice> {
+  const drafts = new Map<string, DesignChoice>()
+  try {
+    for (const [id, choice] of JSON.parse(raw ?? '[]')) if (typeof id === 'string') drafts.set(id, parseChoice(JSON.stringify(choice)))
+  } catch {
+    // Not ours to read: these drafts open as new content does.
+  }
+  return drafts
+}
+/** What was picked for the first of `ids` that has a choice of its own. */
+export function draftDesign(raw: string | null, ...ids: (string | undefined)[]): DesignChoice | undefined {
+  const drafts = parseDrafts(raw)
+  return drafts.get(ids.find((id) => id !== undefined && drafts.has(id)) ?? '')
+}
+export function withDraftDesign(raw: string | null, draft: string, choice: DesignChoice): string {
+  const drafts = parseDrafts(raw)
+  drafts.delete(draft)
+  return JSON.stringify([...drafts, [draft, choice]].slice(-DRAFTS_KEPT))
+}
+export const keepDesign = (draft: string, choice: DesignChoice) => writeStored(DRAFTS_KEY, withDraftDesign(readStored(DRAFTS_KEY), draft, choice))
 
 /**
  * The design of the editor on show. New content opens as Desain AI and a Boost FYP story (`boostId`) as a template
  * picked by AI, whatever was stored (the owner's decision of 2026-12-19): a mode the owner switches to lasts for this
- * content only. The rest of what they change (set, kind, colours) is remembered for the next. `drafts` are the post
- * and the idea its slides are written in, whose choice is kept while the page is open.
+ * content only. The rest of what they change (set, kind, colours) is remembered for the next. `post` and the
+ * idea its slides are `written` in are the draft, whose whole choice is kept in the browser.
  */
-export function useEditorDesign(boostId: string | undefined, ...drafts: (string | undefined)[]): [DesignChoice, (patch: Partial<DesignChoice>) => void, changed: Partial<DesignChoice> | undefined] {
+export function useEditorDesign(boostId: string | undefined, post: string | undefined, written: string | undefined): [DesignChoice, (patch: Partial<DesignChoice>) => void, changed: DesignChoice | undefined] {
   const [stored, store] = useDesignChoice()
   const scope = boostId ?? ''
-  const [changed, setChanged] = useState(() => {
-    const kept = drafts.map((id) => id && draftDesigns.get(id)).find(Boolean)
-    return kept ? { scope, patch: kept } : null
-  })
-  const patch = changed?.scope === scope ? changed.patch : undefined
-  const design = useMemo(() => editorChoice(stored, Boolean(boostId), patch), [boostId, stored, patch])
+  const drafts = useSyncExternalStore(subscribe, () => readStored(DRAFTS_KEY), () => null)
+  const [changed, setChanged] = useState<{ scope: string; choice: DesignChoice } | null>(null)
+  const kept = useMemo(() => draftDesign(drafts, post, written), [drafts, post, written])
+  const own = changed?.scope === scope ? changed.choice : kept
+  const design = useMemo(() => own ?? editorChoice(stored, Boolean(boostId)), [boostId, stored, own])
   const change = (next: Partial<DesignChoice>) => {
-    setChanged({ scope, patch: { ...patch, ...next } })
-    const draft = drafts.find(Boolean)
-    if (draft) keepDesign(draft, { ...patch, ...next })
+    const choice = { ...design, ...next }
+    setChanged({ scope, choice })
+    const draft = post ?? written
+    if (draft) keepDesign(draft, choice)
     store(next)
   }
-  return [design, change, patch]
+  return [design, change, own]
 }
-export const editorChoice = (stored: DesignChoice, boost: boolean, changed: Partial<DesignChoice> = {}): DesignChoice =>
-  boost ? { ...stored, mode: 'template', slug: AUTO_TEMPLATE, kind: null, ...changed } : { ...stored, mode: 'ai', ...changed }
+export const editorChoice = (stored: DesignChoice, boost: boolean): DesignChoice =>
+  boost ? { ...stored, mode: 'template', slug: AUTO_TEMPLATE, kind: null } : { ...stored, mode: 'ai' }
 
 /** The colours a template is filled in: its own, the picked palette's, or the brand's (null without brand colours). */
 export function designTint(choice: DesignChoice, tint: BrandTint | null): BrandTint | null {
