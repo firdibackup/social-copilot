@@ -147,7 +147,7 @@ export function AiDesigns({ acuan, instagramUsername, attachedCover, onChange, d
               : examples.map((item) => {
                 const on = item.reference === look
                 return (
-                  <button key={item.reference} type="button" aria-pressed={on} disabled={disabled} onClick={() => tap(item.reference)} className="group w-[84px] shrink-0 text-left focus-visible:outline-none disabled:opacity-60 md:w-[88px]">
+                  <button key={item.reference} type="button" aria-pressed={on} disabled={disabled} onClick={() => tap(item.reference)} className="group w-[84px] shrink-0 self-start text-left focus-visible:outline-none disabled:opacity-60 md:w-[88px]">
                     <span className={FRAME(on)}><MediaImage src={item.cover} className="aspect-[4/5] w-full bg-accent-soft object-cover" />{on && CHECK}</span>
                     <span className={`mt-1.5 line-clamp-2 text-[13px] leading-snug font-medium ${on ? 'text-accent-deep' : 'text-ink'}`}>{nameOf(item.reference)}</span>
                   </button>

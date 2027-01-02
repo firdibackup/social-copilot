@@ -136,7 +136,7 @@ function Tile({ mode, look, on, first, disabled, onPick, className = '', ...sour
   const { name, hint } = useLookText()(mode, look, source)
   return (
     <button type="button" role="radio" aria-checked={on} tabIndex={on || first ? 0 : -1} disabled={disabled} onClick={onPick}
-      className={`group min-w-0 text-left focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 ${className}`}>
+      className={`group min-w-0 self-start text-left focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60 ${className}`}>
       <span className={FRAME(on)}>
         <LookCover mode={mode} look={look} width={280} {...source} />
         {look === AUTO_TEMPLATE && (
