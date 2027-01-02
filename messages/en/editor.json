@@ -1722,7 +1722,7 @@
       "shorter": { "name": "Shorter", "request": "Shorten the text on the content slides. Keep the important points." },
       "example": { "name": "Add examples", "request": "Add one short everyday example to each content slide, so it is easy to picture. Don't add new numbers." },
       "noRepeat": { "name": "Cut repetition", "request": "Find points that repeat across the content slides and replace them with something important that is still missing." },
-      "keepSwiping": { "name": "Keep them swiping", "request": "Improve the order and the links between the content slides, so each one makes people want the next." },
+      "keepSwiping": { "name": "Keep swiping", "request": "Improve the order and the links between the content slides, so each one makes people want the next." },
       "casual": { "name": "More casual", "request": "Make the wording of all slides more casual, like talking to a friend." },
       "firm": { "name": "More direct", "request": "Make the wording of all slides firmer and straight to the point." },
       "story": { "name": "Like a story", "request": "Make all slides flow like a story, from the problem to the way out. Don't make up events or people." },
