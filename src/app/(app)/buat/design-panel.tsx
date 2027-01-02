@@ -114,7 +114,7 @@ export const keepDesign = (draft: string, choice: DesignChoice) => writeStored(D
  * content only. The rest of what they change (set, kind, colours) is remembered for the next. `post` and the
  * idea its slides are `written` in are the draft, whose whole choice is kept in the browser.
  */
-export function useEditorDesign(boostId: string | undefined, post: string | undefined, written: string | undefined): [DesignChoice, (patch: Partial<DesignChoice>) => void, changed: DesignChoice | undefined] {
+export function useEditorDesign(boostId?: string, post?: string, written?: string): [DesignChoice, (patch: Partial<DesignChoice>) => void, changed: DesignChoice | undefined] {
   const [stored, store] = useDesignChoice()
   const scope = boostId ?? ''
   const drafts = useSyncExternalStore(subscribe, () => readStored(DRAFTS_KEY), () => null)
