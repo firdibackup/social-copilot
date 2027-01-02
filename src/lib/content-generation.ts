@@ -74,6 +74,7 @@ export async function processContentJob(job: ContentJob): Promise<void> {
     if (request.productGroupId && request.productGroupId !== AUTO_PRODUCT && products.length === 0) {
       throw new ContentError('Produk tidak ditemukan.')
     }
+    if (attachment && role !== 'design' && !job.payload.script && readsNoPictures(job.user_id)) throw new PictureUnreadable()
     await watch.check()
     const used = job.payload.script ? usablePhotos(job.payload.script, products) : null
     const script = used && role === 'show' ? placeAttachedPhoto(used) : used

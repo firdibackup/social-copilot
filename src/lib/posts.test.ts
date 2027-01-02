@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { filtered, queryMock } from '@/test/query-mock'
 import { countScheduledPosts, getContentRevisions, getPost, listContentPosts, listPosts, postLabel, schedulePost, PostLockedError, retryPost, saveCaption, savePost } from './posts'
 import { signMediaUrls } from './assets'
+import { PICTURE_UNREADABLE } from './attachment-options'
 import { db } from './supabase'
 
 vi.mock('./supabase', async (importOriginal) => ({
@@ -98,6 +99,14 @@ describe('localized posts', () => {
     const { query } = queryMock({ data: [{ ...row, id: 'reel', post_videos: { post_id: 'reel' } }, { ...row, id: 'photos', post_videos: null }], error: null })
     vi.mocked(db).mockReturnValue(query as never)
     expect((await listContentPosts('user-1', 'ig-1')).map((post) => [post.id, post.reel])).toEqual([['reel', true], ['photos', false]])
+  })
+
+  it('lists no failed draft for a topic that waits for a readable picture', async () => {
+    const row = { title: 'Kopi', caption: '', status: 'draft', updated_at: '2026-01-01', scheduled_at: null, post_media: [], post_slides: [], post_threads: null, instagram_enabled: true, post_videos: null }
+    const failed = (error: string) => ({ kind: 'script', status: 'failed', error })
+    const { query } = queryMock({ data: [{ ...row, id: 'unread', content_jobs: failed(PICTURE_UNREADABLE) }, { ...row, id: 'broken', content_jobs: failed('AI gagal') }], error: null })
+    vi.mocked(db).mockReturnValue(query as never)
+    expect((await listContentPosts('user-1', 'ig-1')).map((post) => post.id)).toEqual(['broken'])
   })
 
   it('names the slides whose picture failed, for Coba lagi in the list', async () => {

@@ -19,13 +19,13 @@ import { CAPTION_MAX_LENGTH } from '@/lib/caption'
 import { isProvisionalAccount } from '@/lib/connection'
 import { truncate } from '@/lib/content-basics'
 import { editCaption, IDEA_MAX_LENGTH } from '@/lib/content-ai'
-import { enqueueContentJob, getContentJob } from '@/lib/content-jobs'
+import { enqueueContentJob, getContentJob, releaseFailedScript } from '@/lib/content-jobs'
 import { MAX_SLIDES, parseContentRequest, parseInstruction } from '@/lib/content-options'
 import { isTextDensity } from '@/lib/density-options'
 import { getDensityDefault } from '@/lib/density'
 import { describeError } from '@/lib/errors'
 import { GenerationCancelled } from '@/lib/generation-cancellation'
-import { addBriefedIdea, deleteIdea, getIdea, saveIdeaScript, setIdeaAttachment } from '@/lib/ideas'
+import { addBriefedIdea, deleteIdea, getIdea, IDEA_BRIEF_MAX, saveIdeaScript, setIdeaAttachment } from '@/lib/ideas'
 import { enqueueIdeaJob, getActiveIdeaJob, getIdeaJob, type IdeaJobState } from '@/lib/idea-jobs'
 import { instagramLoginMessage } from '@/lib/instagram-login'
 import { isUuid } from '@/lib/params'
@@ -75,7 +75,6 @@ const SCRIPT_TEXT_MAX_LENGTH = 10_000
 const isObject = (value: unknown): value is Json => typeof value === 'object' && value !== null
 const MAX_MEDIA = 10
 /** What of a long topic stays with the idea as its facts. */
-const IDEA_BRIEF_MAX = 2000
 
 /** Textareas submit CRLF; count newlines once, as the editor and Instagram do. */
 const captionOf = (value: unknown) => (typeof value === 'string' ? value.replace(/\r\n/g, '\n') : '')
@@ -120,6 +119,7 @@ export async function createContentAction(input: unknown): Promise<CreateResult>
     const attachmentRole = !attachment ? null : readAttachmentRole(isObject(input) ? input.attachmentRole : null)
       ?? (request.ideaId ? (await getIdea(userId, request.ideaId))?.attachment?.role : null) ?? null
     const attachmentPath = attachment ? await saveAttachment(userId, attachment) : null
+    if (request.ideaId) await releaseFailedScript(userId, accountId, request.ideaId)
     const postId = await enqueueContentJob(userId, accountId, requestKey, request.ideaId, 'content', {
       request, script, attachmentPath, attachmentRole,
     }, locale)

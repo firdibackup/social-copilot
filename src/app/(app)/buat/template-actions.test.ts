@@ -19,7 +19,7 @@ vi.mock('@/lib/assets', async original => ({ ...await original<typeof import('@/
 vi.mock('@/lib/posts', async original => ({ ...await original<typeof import('@/lib/posts')>(), getPost: vi.fn(), savePost: vi.fn() }))
 vi.mock('@/lib/slides', () => ({ hasSlidesInProgress: vi.fn() }))
 vi.mock('@/lib/ai', () => ({ trialCredits: vi.fn() }))
-vi.mock('@/lib/content-jobs', () => ({ enqueueContentJob: vi.fn(), getContentJob: vi.fn(), getContentJobByKey: vi.fn() }))
+vi.mock('@/lib/content-jobs', () => ({ enqueueContentJob: vi.fn(), getContentJob: vi.fn(), getContentJobByKey: vi.fn(), releaseFailedScript: vi.fn() }))
 vi.mock('@/lib/attachments', () => ({ readPhotoAttachment: vi.fn(async () => null), saveAttachment: vi.fn(), removeAttachment: vi.fn() }))
 vi.mock('@/lib/ideas', () => ({ addBriefedIdea: vi.fn(), getIdea: vi.fn(async () => null), setIdeaAttachment: vi.fn() }))
 vi.mock('@/lib/storage-quota', async original => ({ ...await original<typeof import('@/lib/storage-quota')>(), hasStorageRoom: vi.fn() }))

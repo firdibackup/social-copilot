@@ -6,6 +6,9 @@ import { describeError } from './errors'
 import { parseScript, type ScriptSlide } from './script-options'
 import { db, unwrap } from './supabase'
 
+/** What a topic longer than an idea's title keeps beside it. */
+export const IDEA_BRIEF_MAX = 2000
+
 // ponytail: the newest 30 ideas and 60 post titles; paginate if the list outgrows them.
 const LIST_LIMIT = 30
 const RECENT_POSTS = 60

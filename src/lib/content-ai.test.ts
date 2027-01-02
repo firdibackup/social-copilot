@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { AiOutputError } from './ai'
+import { AiOutputError, PictureUnreadable } from './ai'
 import { creditsUsed, getCurrentPeriod } from './billing'
 import { getBrandContext } from './brand'
 import type { BrandContext } from './brand-options'
@@ -753,6 +753,14 @@ describe('requests', () => {
       ])
       expect(rows()[0]).toMatchObject({ input: expect.objectContaining({ attachment: true }) })
       expect(JSON.stringify(rows())).not.toContain('AQI=')
+    })
+
+    it.each([false, true])('says the attached picture cannot be read instead of saving a made-up carousel (pola: %s)', async (pola) => {
+      vi.mocked(chatCompletion).mockResolvedValue('{"lampiran_terbaca": false, "slides": []}')
+      const save = vi.fn(async () => 'post-1')
+      await expect(planContent(USER, REQUEST, save, [], 'data:image/jpeg;base64,AQI=', null, undefined, undefined, 'id', pola, null, 'read')).rejects.toBeInstanceOf(PictureUnreadable)
+      expect(JSON.stringify(vi.mocked(chatCompletion).mock.calls[0][0])).toContain('lampiran_terbaca')
+      expect(save).not.toHaveBeenCalled()
     })
 
     it('charges the post and every slide once, saves the plan and logs it', async () => {

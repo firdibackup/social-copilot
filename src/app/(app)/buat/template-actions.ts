@@ -10,7 +10,7 @@ import { readPhotoAttachment, removeAttachment, saveAttachment } from '@/lib/att
 import { trialLimitMessage } from '@/lib/billing-options'
 import { isProvisionalAccount } from '@/lib/connection'
 import { IDEA_MAX_LENGTH } from '@/lib/content-ai'
-import { enqueueContentJob, getContentJob, getContentJobByKey } from '@/lib/content-jobs'
+import { enqueueContentJob, getContentJob, getContentJobByKey, releaseFailedScript } from '@/lib/content-jobs'
 import { isTextDensity } from '@/lib/density-options'
 import { describeError } from '@/lib/errors'
 import { addBriefedIdea, getIdea, setIdeaAttachment } from '@/lib/ideas'
@@ -165,6 +165,7 @@ export async function startTemplateAction(input: {
     }
     const attachmentRole = photo ? readAttachmentRole(input.attachmentRole) ?? (await getIdea(userId, ideaId))?.attachment?.role ?? null : null
     const attachmentPath = photo ? await saveAttachment(userId, photo) : null
+    await releaseFailedScript(userId, accountId, ideaId)
     const postId = await enqueueContentJob(userId, accountId, requestKey, ideaId, 'content',
       { template, script: scripted?.script, density, ...(attachmentPath ? { attachmentPath, attachmentRole } : {}) }, locale)
     // The same Buat sent twice at once keeps the first one's image; this one is unused.

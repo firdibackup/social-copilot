@@ -258,6 +258,7 @@ export function buildContentMessages(
           `Format JSON: {"title": "…", "caption": "…", "slides": [{"headline": "…", "scene": "…", ${productsField(products)}${attached}}]}`,
           ...(products.length > 0 ? ['', describeProducts(products)] : []),
           ...(attachment ? ['', role ? ATTACHMENT_GUIDES[role] : ATTACHMENT_GUIDE] : []),
+          ...(readsPicture(attachment, null, role) ? [UNREADABLE_PICTURE_RULE] : []),
           '',
           `Topik:\n${quote(topic)}`,
           '',
@@ -441,7 +442,7 @@ export function planContent<T>(
         if (plan) return { plan, saved: await save(plan) }
       }
       const plan = finish(parseContentPlan(
-        await chatCompletion(
+        readable(await chatCompletion(
           buildContentMessages(
             request.topic,
             request.slides,
@@ -458,7 +459,7 @@ export function planContent<T>(
           ),
           undefined,
           signal,
-        ),
+        )),
         request.slides,
         products,
         attachment !== null,
@@ -530,7 +531,7 @@ export function buildPolaMessages(
           ? ['', `Skrip yang disetujui owner:\n${describeScript(script, photoGroups(products))}`]
           : []),
         '',
-        ...(attachment && role ? [ATTACHMENT_GUIDES[role], ''] : []),
+        ...(attachment && role ? [ATTACHMENT_GUIDES[role], ...(readsPicture(attachment, script, role) ? [UNREADABLE_PICTURE_RULE] : []), ''] : []),
         `Hanya pakai fakta dari ${script ? 'topik, skrip' : 'topik'}${attachment ? ', isi gambar terlampir' : ''}${brand?.facts ? ', dan fakta brand' : ''} di atas. ${NO_INVENTED_CLAIMS}`,
       ].join('\n'), attachment),
     },
@@ -551,6 +552,12 @@ export function readParts(slide: Json): PolaParts {
     langkah: lines(slide.langkah).map((step) => step.replace(/^\d+[.)](\s+|$)/, '')).filter(Boolean),
     tombol: text(slide.tombol),
   }
+}
+
+/** The planner's answer, unless it says it can't read the picture the text was to come from. */
+function readable(content: string): string {
+  if (readJson(content)?.lampiran_terbaca === false) throw new PictureUnreadable()
+  return content
 }
 
 interface PolaDraft {
@@ -588,7 +595,7 @@ async function writePolaPlan(
   const density = request.density ?? DEFAULT_DENSITY
   const roles = slideRoles(request.slides).map((role) => role ?? 'isi')
   const messages = buildPolaMessages(request.topic, request.slides, brand, products, script, request.pillarId, density, language, hooks, attachment, role)
-  const first = await chatCompletion(messages, undefined, signal)
+  const first = readable(await chatCompletion(messages, undefined, signal))
   let draft = readPolaDraft(first, roles, density, script)
   if (!draft) throw new AiOutputError(snippetOf(first))
   if (draft.issues.length > 0) {
@@ -881,6 +888,13 @@ const SCRIPT_BODY: Record<TextDensity, string> = {
 
 /** The picture the owner attached to an idea, for its writer: a data URL, and what the picture is for. */
 export interface ScriptPicture { image: string; role: AttachmentRole | null }
+
+/** The same way out for a carousel made in one go, whose text is written from the picture too. */
+const UNREADABLE_PICTURE_RULE =
+  'lampiran_terbaca: HANYA kalau gambar terlampir kosong, rusak, atau terlalu buram atau gelap untuk dibaca padahal topiknya butuh isi gambar itu, jawab {"lampiran_terbaca": false, "slides": []} saja. Jangan menebak atau mengarang isinya.'
+/** Whether the plan's text rests on what the attached picture says. */
+const readsPicture = (attachment: string | null, script: ScriptSlide[] | null, role: AttachmentRole | null) =>
+  attachment !== null && !script && role !== null && role !== 'design'
 
 const ATTACHED_PHOTO_CODE = 'LAMPIRAN'
 const ATTACHED_PICTURE_RULE =

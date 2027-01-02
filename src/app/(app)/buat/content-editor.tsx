@@ -775,6 +775,9 @@ export function ContentEditor({
     if (error) setNotice({ tone: 'error', text: error })
   }
 
+  /** The idea a topic is made from; one typed anew after its script failed is a new idea, as in Lanjut. */
+  const ideaOf = (text: string) => idea && (script || text === idea.title) ? idea.id : null
+
   /**
    * Buat in Template mode: the draft and its job are saved, then the worker writes the script when there is none,
    * fills the template and draws its photos, so the owner may leave. A typed topic becomes an idea first.
@@ -789,7 +792,7 @@ export function ContentEditor({
     setBusy(t('message13'))
     const result = await startTemplateAction({
       requestKey: submissionKey,
-      ideaId: idea?.id ?? null,
+      ideaId: ideaOf(text),
       topic: text,
       slug: set.slug,
       original: design.original,
@@ -819,6 +822,7 @@ export function ContentEditor({
         return false
       }
     }
+    if (changedDesign) keepDesign(result.postId, changedDesign)
     openPost(result.postId)
     return true
   }
@@ -852,7 +856,7 @@ export function ContentEditor({
       pillarId: idea?.pillarId ?? null,
       includeLogo,
       density: defaultDensity,
-      ideaId: idea?.id ?? null,
+      ideaId: ideaOf(text),
       palette: design.palette,
       style: isDesignStyle(look) ? look : null,
       script: settledScript(),
@@ -876,6 +880,7 @@ export function ContentEditor({
         return false
       }
     }
+    if (changedDesign) keepDesign(result.postId, changedDesign)
     openPost(result.postId)
     return true
   }
