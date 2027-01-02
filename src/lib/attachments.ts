@@ -41,6 +41,9 @@ export async function readPicture(value: unknown): Promise<Attachment | { error:
   return decode(value, readableJpeg)
 }
 
+/** Test accounts on the test site for whom no model reads a picture (PICTURE_BLIND_USERS, empty everywhere else), to see what the app says then. */
+export const readsNoPictures = (userId: string): boolean => (process.env.PICTURE_BLIND_USERS ?? '').split(',').includes(userId)
+
 export const readableJpeg = (bytes: Uint8Array): Promise<Attachment> => encode(bytes, READING_WIDTH)
 
 /** The same image kept sharp, for a template that shows it as its cover photo. */

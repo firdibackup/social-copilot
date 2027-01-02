@@ -26,10 +26,14 @@ describe('foto slide di kartu', () => {
     expect(sent[0].photos).toEqual({ by: 'owner', list: [{ id: 'kopi', use: 'original' }] })
   })
   it('mencari di nama kelompok dan tag', () => {
-    expect(findPhotos(library, 'KOPI susu', null).map(photoName)).toEqual(['Es Kopi Susu'])
-    expect(findPhotos(library, 'bakar', null).map(photoName)).toEqual(['roti bakar'])
+    expect(findPhotos(library, 'KOPI susu', null).map((found) => photoName(found))).toEqual(['Es Kopi Susu'])
+    expect(findPhotos(library, 'bakar', null).map((found) => photoName(found))).toEqual(['roti bakar'])
     expect(findPhotos(library, 'teh', null)).toEqual([])
     expect(findPhotos(library, '', 'ai').map((found) => found.id)).toEqual(['ai'])
+  })
+  it('membedakan foto-foto dari satu kelompok dengan tagnya', () => {
+    const menu = [asset('a', 'Kopi', ['kopi', 'es kopi susu']), asset('b', 'Kopi', ['seduh manual']), asset('c', 'Kopi', []), asset('d', 'Roti', ['roti bakar'])]
+    expect(menu.map((item) => photoName(item, libraryGroups(menu)))).toEqual(['Kopi, es kopi susu', 'Kopi, seduh manual', 'Kopi', 'Roti'])
   })
   it('menghitung tempat foto per slide untuk tiap template, slide kosong dilewati', () => {
     const slides = [slide('Satu', { body: 'x' }), slide(''), slide('Dua', { body: 'y' }), slide('Tiga', { body: 'z' })]

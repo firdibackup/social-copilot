@@ -18,8 +18,14 @@ export function libraryGroups(library: readonly Asset[]): PhotoGroup[] {
   return [...groups.values()]
 }
 
-/** What a photo is called: its group, else its first tag. */
-export const photoName = (asset: Asset): string | null => asset.group?.title ?? asset.tags[0] ?? null
+/** What a photo is called: its group, else its first tag. Among several of one group, the tag says which one it is. */
+export function photoName(asset: Asset, groups: readonly PhotoGroup[] = []): string | null {
+  const title = asset.group?.title
+  if (!title) return asset.tags[0] ?? null
+  const several = (groups.find((group) => group.id === asset.groupId)?.photos.length ?? 0) > 1
+  const tag = several ? asset.tags.find((item) => item.toLowerCase() !== title.toLowerCase()) : undefined
+  return tag ? `${title}, ${tag}` : title
+}
 
 /** Every slide with its photos on it, so what the cards show is what there is to change. */
 export function withShownPhotos(slides: ScriptSlide[], groups: PhotoGroup[], topic: string): ScriptSlide[] {

@@ -115,7 +115,8 @@ export function ContentList({ posts, ideas, strategy }: ContentListProps) {
                     ) : (
                       <span className={`size-12 shrink-0 rounded-lg ${post.inProgress > 0 ? 'shimmer' : 'bg-zinc-100'}`} />
                     )}
-                    <span className="min-w-0">
+                    {/* A short title stays above the Coba lagi button, never under it. */}
+                    <span className={`min-w-0 ${post.failedSlides.length > 0 && post.inProgress === 0 ? 'flex min-h-14 flex-col justify-between' : ''}`}>
                       <span className="line-clamp-2 text-[14px] leading-snug font-semibold text-ink">{post.label}</span>
                       {post.failedSlides.length > 0 && post.inProgress === 0 ? (
                         <span className="mt-0.5 flex items-center gap-1 pr-24 text-xs font-medium text-red-700">

@@ -2,7 +2,7 @@ import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import type { Asset } from '@/lib/assets'
 import type { ScriptSlide } from '@/lib/script-options'
 import { ATTACHED_PHOTO, betterPhoto, MAX_SLIDE_PHOTOS, slideSays, type ScriptPhoto, type ScriptPhotos } from '@/lib/slide-photos'
-import { libraryGroups, settlePhotos, withShownPhotos } from './slide-photo-options'
+import { libraryGroups, photoName, settlePhotos, withShownPhotos } from './slide-photo-options'
 
 interface SlidePhotosInput {
   /** The slides on the screen; null while there are none to check. */
@@ -63,6 +63,7 @@ export function useSlidePhotos({ slides, onChange, topic, writing, library, read
     slides: shown,
     ready,
     photo: (id: string) => byId.get(id) ?? null,
+    name: (asset: Asset) => photoName(asset, groups),
     isDeleted: (id: string) => (id === ATTACHED_PHOTO ? attachment.image === null && !attachment.reading : ready && !byId.has(id) && asked.has(id)),
     attachment: attachment.image,
     onSaved,

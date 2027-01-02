@@ -1,7 +1,7 @@
 import sharp from 'sharp'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { dbMock } from '@/test/query-mock'
-import { ATTACHMENT_MAX_LENGTH, loadAttachment, readAttachment, readPhotoAttachment, removeAttachment, saveAttachment } from './attachments'
+import { ATTACHMENT_MAX_LENGTH, loadAttachment, readAttachment, readPhotoAttachment, readsNoPictures, removeAttachment, saveAttachment } from './attachments'
 import { db } from './supabase'
 
 vi.mock('./supabase', async (importOriginal) => ({
@@ -34,6 +34,15 @@ describe('readPhotoAttachment', () => {
     expect(await sharp(read.bytes).metadata()).toMatchObject({ format: 'jpeg', width: 1600, height: 800 })
     expect(await readPhotoAttachment(null)).toBeNull()
     expect(await readPhotoAttachment(dataUrl('image/png', Buffer.from('bukan')))).toEqual({ error: 'Gambar lampiran tidak bisa dibaca.' })
+  })
+})
+
+describe('readsNoPictures', () => {
+  it('is for the named test accounts only, and for nobody by default', () => {
+    expect(readsNoPictures('satu')).toBe(false)
+    vi.stubEnv('PICTURE_BLIND_USERS', 'satu,dua')
+    expect([readsNoPictures('dua'), readsNoPictures('tiga'), readsNoPictures('')]).toEqual([true, false, false])
+    vi.unstubAllEnvs()
   })
 })
 

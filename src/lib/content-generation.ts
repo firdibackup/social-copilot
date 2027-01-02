@@ -1,7 +1,7 @@
 import 'server-only'
-import { aiErrorMessage, loadAccountBrandContext, trialStatus } from './ai'
+import { aiErrorMessage, loadAccountBrandContext, PictureUnreadable, trialStatus } from './ai'
 import { listProductGroups } from './assets'
-import { loadAttachment } from './attachments'
+import { loadAttachment, readsNoPictures } from './attachments'
 import { loadBoostSource } from './boost-job'
 import { writeBoostScript } from './boost-script'
 import { listReferenceOptions, listReferencePool } from './brand'
@@ -106,6 +106,7 @@ export async function processContentJob(job: ContentJob): Promise<void> {
 /** The picture attached to an idea, for the writer of its script. One that can't be loaded is said, never written around. */
 export async function loadIdeaPicture(userId: string, idea: Idea): Promise<ScriptPicture | null> {
   if (!idea.attachment) return null
+  if (readsNoPictures(userId)) throw new PictureUnreadable()
   const image = await loadAttachment(userId, idea.attachment.path)
   if (!image) throw new ContentError('Gambar lampiran tidak bisa dibuka lagi. Lampirkan ulang gambarnya, lalu coba lagi. Kuota tidak berkurang.')
   return { image, role: idea.attachment.role }

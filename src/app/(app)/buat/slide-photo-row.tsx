@@ -1,7 +1,7 @@
 import { ImageOff, LoaderCircle, Sparkles, TriangleAlert } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useRef } from 'react'
-import { photoKind, photoName } from './slide-photo-options'
+import { photoKind } from './slide-photo-options'
 import { SaveAttachment } from './save-attachment'
 import { PhotoTag, TAG, TagImage } from './slide-photo-tag'
 import type { SlidePhotos } from './use-slide-photos'
@@ -45,7 +45,7 @@ export function SlidePhotoRow({ tools, index, readOnly, onLook }: { tools: Slide
           return (
             <PhotoTag key={photo.id}
               kind={attached ? t('attachment') : asset && (asset.group || asset.origin === 'ai') ? t(`kinds.${photoKind(asset)}`) : null}
-              name={attached ? null : (asset && photoName(asset)) ?? t('photo')}
+              name={attached ? null : (asset && tools.name(asset)) ?? t('photo')}
               image={<TagImage id={photo.id} src={attached ? tools.attachment : asset?.url ?? null} />}
               large={<TagImage large id={photo.id} src={attached ? tools.attachment : asset?.url ?? null} />}
               number={number}
@@ -79,7 +79,7 @@ export function SlidePhotoRow({ tools, index, readOnly, onLook }: { tools: Slide
       {list.length > 0 && alive.length === 0 && <p className="mt-1.5 text-xs text-ink-muted">{t('deletedNote')}</p>}
       {offer && (
         <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-ink-muted">
-          <span className="min-w-0">{t(list.length > 0 ? 'offer' : 'offerNew', { name: photoName(offer) ?? t('photo') })}</span>
+          <span className="min-w-0">{t(list.length > 0 ? 'offer' : 'offerNew', { name: tools.name(offer) ?? t('photo') })}</span>
           <button type="button" onClick={() => tools.takeOffer(index, offer.id)} className="min-h-11 font-semibold text-accent underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-accent md:min-h-8">
             {t(list.length > 0 ? 'offerYes' : 'offerNewYes')}
           </button>

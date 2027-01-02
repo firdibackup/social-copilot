@@ -1,5 +1,5 @@
 import 'server-only'
-import { readPicture } from './attachments'
+import { readPicture, readsNoPictures } from './attachments'
 import { AiOutputError, loadAccountBrandContext, quote, runLogged, snippetOf } from './ai'
 import { languagePrompt, type ContentLanguage } from './ai-language'
 import type { AccountScope } from './auth'
@@ -218,9 +218,9 @@ const ask = <T>(userId: string, input: Record<string, unknown>, signal: AbortSig
   })
 
 /** The attached picture, big enough to read small text in. One that can't be opened is said, never answered around. */
-async function pictureOf(value: unknown): Promise<string | null> {
+async function pictureOf(userId: string, value: unknown): Promise<string | null> {
   const picture = await readPicture(value)
-  if (picture && 'error' in picture) throw new ChatError('picture')
+  if (picture && ('error' in picture || readsNoPictures(userId))) throw new ChatError('picture')
   return picture?.dataUrl ?? null
 }
 
@@ -243,7 +243,7 @@ async function askAboutScript({ userId, accountId }: AccountScope, body: Record<
     ...(readScriptPhotos(slide.photos) && { photos: readScriptPhotos(slide.photos) }),
   }))
   if (!before.some((slide) => scriptHeadline(slide).trim())) throw new ChatError('script')
-  const picture = await pictureOf(body.picture)
+  const picture = await pictureOf(userId, body.picture)
   await assertRoomToday(userId)
 
   const signal = AbortSignal.timeout(ANSWER_MS)
@@ -296,7 +296,7 @@ async function askAboutPost({ userId, accountId }: AccountScope, body: Record<st
   if (!post) throw new ChatError('missing')
   if (!isEditable(post)) throw new ChatError('locked')
   const before = typeof body.caption === 'string' ? body.caption.slice(0, CAPTION_MAX_LENGTH * 2) : post.caption
-  const picture = await pictureOf(body.picture)
+  const picture = await pictureOf(userId, body.picture)
   await assertRoomToday(userId)
 
   const signal = AbortSignal.timeout(ANSWER_MS)

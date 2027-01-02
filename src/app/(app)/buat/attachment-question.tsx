@@ -18,10 +18,11 @@ export function AttachmentQuestion({ role, missed, disabled, onRole }: { role: A
   useEffect(() => {
     if (!missed) return
     box.current?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })
-    box.current?.querySelector('input')?.focus({ preventScroll: true })
+    // The question, not its first answer: a ring around one answer looks like a choice made for the owner.
+    box.current?.focus({ preventScroll: true })
   }, [missed])
   return (
-    <fieldset ref={box} disabled={disabled} className={`min-w-0 rounded-xl p-3 transition-shadow ${missed && !role ? 'bg-accent-soft ring-2 ring-accent' : 'bg-zinc-50'}`}>
+    <fieldset ref={box} tabIndex={-1} disabled={disabled} className={`min-w-0 rounded-xl p-3 transition-shadow outline-none ${missed && !role ? 'bg-accent-soft ring-2 ring-accent' : 'bg-zinc-50'}`}>
       <legend className="float-left mb-2 w-full text-sm font-semibold text-ink">{t('title')}</legend>
       <div className="clear-both grid gap-2 sm:grid-cols-3">
         {ATTACHMENT_ROLES.map((value) => {

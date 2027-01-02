@@ -50,7 +50,7 @@ function Choices({ picker, library, loading, error, onRetry, onUploaded }: Slide
   const grid = (assets: Asset[]): ReactNode => (
     <ul className="grid grid-cols-3 gap-2 sm:grid-cols-5">
       {assets.map((asset) => {
-        const name = photoName(asset) ?? t('photo')
+        const name = photoName(asset, groups) ?? (asset.origin === 'ai' ? t('kinds.ai') : t('photo'))
         return (
           <li key={asset.id} className="min-w-0">
             <button type="button" onClick={() => choose(asset.id)} title={name}

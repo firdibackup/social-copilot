@@ -1890,6 +1890,7 @@
     "reasonAuto": "Dipilihkan otomatis dari isi slide.",
     "reasonMine": "Kamu yang memilih foto ini.",
     "reasonAttachment": "Gambar yang kamu lampirkan.",
+    "sheetTitle": "Foto slide {number}",
     "labelAuto": "Foto slide {number}: {name}, dipilih otomatis",
     "labelMine": "Foto slide {number}: {name}, pilihanmu",
     "offer": "Isi slide berubah. Ganti ke {name}?",

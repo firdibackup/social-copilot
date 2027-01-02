@@ -15,9 +15,9 @@ const GAP = 8
 const EDGE = 12
 
 export function TagImage({ id, src, large = false }: { id: string; src: string | null; large?: boolean }) {
-  const size = large ? 'max-h-[46dvh] w-full rounded-xl bg-zinc-50 object-contain md:max-h-64' : 'size-[34px] shrink-0 rounded-full object-cover md:size-7'
+  const size = large ? 'max-h-[46dvh] min-h-56 w-full rounded-xl bg-zinc-50 object-contain md:max-h-64' : 'size-[34px] shrink-0 rounded-full object-cover md:size-7'
   if (id === 'attachment') return src ? <MediaImage src={src} alt="" className={size} /> : null
-  return <Thumbnail id={id} src={src ?? ''} size={large ? 256 : 96} className={size} />
+  return <Thumbnail id={id} src={src ?? ''} size={large ? 640 : 96} className={size} />
 }
 
 interface PhotoTagProps {
@@ -191,7 +191,7 @@ export function PhotoTag({ kind, name, image, large, number, own, reason, warnin
           {content}
         </div>
       )}
-      <SheetDialog open={open === 'sheet'} wide={false} title={title} closeLabel={t('close')} onClose={() => setOpen(null)}>{content}</SheetDialog>
+      <SheetDialog open={open === 'sheet'} wide={false} title={t('sheetTitle', { number })} closeLabel={t('close')} onClose={() => setOpen(null)}>{content}</SheetDialog>
     </>
   )
 }

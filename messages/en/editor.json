@@ -1890,6 +1890,7 @@
     "reasonAuto": "Picked for you from the slide text.",
     "reasonMine": "You picked this photo.",
     "reasonAttachment": "The image you attached.",
+    "sheetTitle": "Slide {number} photo",
     "labelAuto": "Slide {number} photo: {name}, picked automatically",
     "labelMine": "Slide {number} photo: {name}, your choice",
     "offer": "The slide text changed. Change to {name}?",
