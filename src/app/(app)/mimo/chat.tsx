@@ -103,6 +103,8 @@ export function MimoChat({ sessionId, messages, activeJob, products, defaultDens
   const [draft, setDraft] = useState<Draft | null>(null)
   const [deepSearch, setDeepSearch] = useState(false)
   const [openId, setOpenId] = useState(sessionId)
+  /** The conversation a first message just opened: its cards work before the page has loaded it. */
+  const [startedId, setStartedId] = useState<string | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
   const atBottom = useRef(true)
   /** Makes a repeated shortcut draft count again (Draft.at). */
@@ -121,6 +123,7 @@ export function MimoChat({ sessionId, messages, activeJob, products, defaultDens
   }, [sessionId])
   if (openId !== sessionId) {
     setOpenId(sessionId)
+    setStartedId(null)
     setReceived([])
     setPending(null)
     // The error stays when the first message just opened its conversation (its answer failed to save).
@@ -140,12 +143,13 @@ export function MimoChat({ sessionId, messages, activeJob, products, defaultDens
 
   useEffect(() => {
     const element = scroller.current
-    if (element) element.scrollTop = element.scrollHeight
+    // An empty chat starts at its greeting, not at the last shortcut.
+    if (element && (count > 0 || waiting)) element.scrollTop = element.scrollHeight
   }, [count, waiting])
 
   useEffect(() => {
     const element = scroller.current
-    if (element && atBottom.current) element.scrollTop = element.scrollHeight
+    if (element && progress && atBottom.current) element.scrollTop = element.scrollHeight
   }, [progress])
 
   /**
@@ -186,6 +190,7 @@ export function MimoChat({ sessionId, messages, activeJob, products, defaultDens
         } else if (event.type === 'done') {
           setReceived((current) => [...current, event.user, event.assistant])
           setPending(null)
+          if (event.created) setStartedId(event.sessionId)
           if (event.created) window.history.replaceState(null, '', `/mimo?sesi=${event.sessionId}`)
           router.refresh()
         } else {
@@ -322,8 +327,8 @@ export function MimoChat({ sessionId, messages, activeJob, products, defaultDens
   useLayoutEffect(() => { latestSend.current = send })
   const ask = useCallback((text: string) => void latestSend.current(text, []), [])
   const shared = useMemo(
-    () => ({ sessionId, ask: waiting ? null : ask, products, defaultDensity, references, brand }),
-    [sessionId, waiting, ask, products, defaultDensity, references, brand],
+    () => ({ sessionId: sessionId ?? startedId, ask: waiting ? null : ask, products, defaultDensity, references, brand }),
+    [sessionId, startedId, waiting, ask, products, defaultDensity, references, brand],
   )
 
   return (

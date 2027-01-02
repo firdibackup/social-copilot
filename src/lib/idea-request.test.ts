@@ -4,6 +4,7 @@ import { ideaRequest } from './idea-request'
 // Typed the way owners type, slips included (Writing Partner's list of 2 Jan 2027, and some of our own).
 const IDEAS = [
   'cari 10 ide konten',
+  'berikan ide 10 konten',
   'kasih ide postingan dong',
   'cri ide konten kopi senja',
   'bantuin cari ide konten buat minggu ini',

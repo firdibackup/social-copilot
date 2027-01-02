@@ -27,7 +27,7 @@ const BETWEEN = `(?:${words(
 )} )*`
 const IDEA = words('ide', 'idee', 'ide2', 'ide ide', 'ide2an', 'inspirasi', 'topik', 'tema')
 const CONTENT = words('konten', 'kontn', 'content', 'posting', 'postingan', 'post', 'feed', 'feeds', 'reels', 'carousel', 'ngonten')
-const IDEA_TO_CONTENT = `(?:${words('baru', 'gak', 'ga', 'nggak', 'ngga', 'dong', 'buat', 'untuk', 'utk', 'bikin')} )*`
+const IDEA_TO_CONTENT = `(?:${words(NUMBER, 'baru', 'gak', 'ga', 'nggak', 'ngga', 'dong', 'buat', 'untuk', 'utk', 'bikin')} )*`
 const CONTENT_IDEAS_EN = '(?:(?:instagram|ig|social media|content|post|posts|carousel|reels?|feed) )+ideas?'
 const IDEAS_FOR_CONTENT_EN = 'ideas? for (?:my |our )?(?:next )?(?:instagram|ig|content|posts?|carousels?|feed)'
 

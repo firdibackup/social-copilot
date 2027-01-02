@@ -343,7 +343,8 @@ export function ContentEditor({
   const short = (cost: number) => credits !== null && cost > credits
   // The trial covers only a new carousel: scripts, edits and captions open the upgrade dialog from the server's answer.
   // A Boost idea's script is written by the worker from the whole article, not here from the summary.
-  const draft = useScriptText(post ? null : idea, trial === null && !short(TASK_CREDITS.content_script) && !boost, defaultDensity, (text) => {
+  // One picked in Mimo Chat waits too: its owner first sees the topic and picks a design, and only then is quota used.
+  const draft = useScriptText(post ? null : idea, trial === null && !short(TASK_CREDITS.content_script) && !boost && !backTo, defaultDensity, (text) => {
     if (!storageFull(text)) setNotice({ tone: 'error', text: t('message5', { v0: text }) })
   },
     job,
