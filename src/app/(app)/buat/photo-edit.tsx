@@ -8,10 +8,13 @@ import { PHOTO_NOTE_MAX_LENGTH } from '@/lib/slide-photos'
 const BUTTON = 'inline-flex min-h-11 items-center justify-center gap-1.5 rounded-full px-4 text-sm transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent disabled:opacity-50 md:min-h-9'
 export const SECONDARY = `${BUTTON} border border-hairline bg-white font-medium text-ink hover:bg-zinc-50`
 
+/** `sudut:atas` as its place in the texts; typed as one of them, and a test checks that every code has its texts. */
+const key = (code: string) => code.replace(':', '.') as 'sudut.atas'
+
 /** A change by the name it has on its button, without its capital; the owner's own words as they are. */
 export function usePhotoEditName() {
   const t = useTranslations('editor.slidePhotos.edit')
-  return (note: string) => (editGroup(note) ? t(`options.${note.replace(':', '.')}.tag`) : note || t('changed'))
+  return (note: string) => (editGroup(note) ? t(`options.${key(note)}.tag`) : note || t('changed'))
 }
 
 interface PhotoEditPanelProps {
@@ -53,7 +56,7 @@ export function PhotoEditPanel({ name, note, groups, first, onApply, onCancel }:
             {editCodes(group).map((code) => (
               <label key={code} className="inline-flex min-h-11 cursor-pointer items-center rounded-full border border-hairline bg-white px-3.5 text-sm text-ink transition-colors hover:border-zinc-400 has-checked:border-accent has-checked:bg-accent-soft has-checked:font-semibold has-checked:text-accent-deep has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent md:min-h-9">
                 <input type="radio" name={id} value={code} checked={!own.trim() && picked === code} onChange={() => { setPicked(code); setOwn('') }} className="sr-only" />
-                {t(`options.${code.replace(':', '.')}.label`)}
+                {t(`options.${key(code)}.label`)}
               </label>
             ))}
           </div>

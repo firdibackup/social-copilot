@@ -1,8 +1,10 @@
 import sharp from 'sharp'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import en from '../../messages/en/editor.json'
+import id from '../../messages/id/editor.json'
 import type { SlidePhoto } from './assets'
 import { editedPhoto, layOnBackdrop, photoEditGroups } from './photo-edit'
-import { EDIT_KEPT, askedEdit, editAllowed, editCommand } from './photo-edit-options'
+import { EDIT_KEPT, PHOTO_EDIT_GROUPS, askedEdit, editAllowed, editCodes, editCommand } from './photo-edit-options'
 import { shownChanges } from './slide-photos'
 
 vi.mock('./video/cutout', () => ({ cutPhoto: vi.fn(async () => { throw new Error('no_subject') }) }))
@@ -69,4 +71,14 @@ describe('askedEdit', () => {
     expect(askedEdit('Gelas kopi dari atas', ['latar'])).toBeNull()
   })
   it('takes unknown words as the owner’s own', () => expect([editAllowed('elemen:emas', ['elemen']), editAllowed('elemen:es', ['elemen'])]).toEqual([false, true]))
+})
+
+describe('the names of the changes', () => {
+  it.each(Object.entries({ id, en }))('has a button and a tag for every change in %s', (_, texts) => {
+    const options: Record<string, Record<string, { label: string; tag: string }>> = texts.slidePhotos.edit.options
+    for (const code of PHOTO_EDIT_GROUPS.flatMap(editCodes)) {
+      const [group, change] = code.split(':')
+      expect(options[group][change], code).toEqual({ label: expect.stringMatching(/\S/), tag: expect.stringMatching(/\S/) })
+    }
+  })
 })

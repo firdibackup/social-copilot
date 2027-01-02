@@ -32,7 +32,7 @@ interface SlideCardsProps {
 }
 
 /** What the picture note says, and that the owner said it. */
-const asked = (visual: string) => ({ visual, visualAsked: visual.trim() ? true : undefined })
+const asked = (visual: string) => ({ visual, visualAsked: visual.trim() ? true as const : undefined })
 
 interface PictureNoteProps {
   index: number

@@ -1420,7 +1420,7 @@ export function ContentEditor({
                 ? (assetId, targetAssetId) => void restoreVersion(post.id, assetId, targetAssetId) : undefined}
               restoring={restoring}
               below={(item, working) => photoEdits[item.assetId] && (
-                <PhotoEdited edits={photoEdits[item.assetId]} image={item.url} cost={trial ? null : share(rates.slide_edit)}
+                <PhotoEdited edits={photoEdits[item.assetId]} image={item.url} cost={trial ? null : share(TASK_CREDITS.slide_edit)}
                   onBack={post && !reel && !locked && !editing && !working && busy === null && !mediaUnsaved
                     ? () => void reviseSlide(post.id, item.assetId, PHOTO_BACK[locale === 'en' ? 'en' : 'id'], null) : undefined} />
               )}

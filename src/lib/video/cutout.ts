@@ -1,7 +1,7 @@
 import 'server-only'
 import { readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import sharp from 'sharp'
+import sharp, { type Sharp } from 'sharp'
 import type { ChromaKey } from './doc'
 import { VideoError } from './error'
 import { ffmpeg, run, SAFE_INPUT, type Probe } from './ffmpeg'
@@ -101,7 +101,7 @@ export function keyFor({ color, apart }: Pick<Found, 'color' | 'apart'>): Chroma
 /** Ways to show the model one picture. A subject it has found whole is the same in most of them; one it lost a part of is not. */
 const EDGE = 32
 const maskOf = (mask: Buffer) => sharp(mask, { raw: { width: SIDE, height: SIDE, channels: 1 } })
-const VIEWS: { show: (picture: sharp.Sharp) => sharp.Sharp; back: (mask: Buffer) => sharp.Sharp }[] = [
+const VIEWS: { show: (picture: Sharp) => Sharp; back: (mask: Buffer) => Sharp }[] = [
   { show: (picture) => picture, back: maskOf },
   { show: (picture) => picture.linear(1.5, -64), back: maskOf },
   // From further away.
@@ -141,7 +141,7 @@ export async function cutPhoto(source: string, out: string, dir: string, signal:
   const { width, height } = await sharp(picture).metadata()
   const [seen, masks] = [join(dir, 'seen.rgb'), join(dir, 'masks.gray')]
   const small = await sharp(picture).flatten({ background: '#ffffff' }).resize(SIDE, SIDE, { fit: 'fill' }).removeAlpha().png().toBuffer()
-  const rgb = (view: sharp.Sharp) => view.removeAlpha().raw().toBuffer()
+  const rgb = (view: Sharp) => view.removeAlpha().raw().toBuffer()
   await writeFile(seen, whole ? Buffer.concat(await Promise.all(VIEWS.map((view) => rgb(view.show(sharp(small)))))) : await rgb(sharp(small)))
   await findSubject(seen, masks, 1, signal, undefined, whole)
   const found = whole ? await agreed(await readFile(masks)) : await readFile(masks)
