@@ -36,7 +36,11 @@ export function IdeaChoice({ text, toMimo, note, readyHint, onIdeas, onKeep, onC
     node?.showModal()
     // Its own step in the history, so Back ends the question and not the page.
     if (!window.history.state?.tanyaIde) window.history.pushState({ ...window.history.state, tanyaIde: true }, '')
-    const onBack = () => closed()
+    // Closed first: what comes next moves the focus, and the page can't take it under an open dialog.
+    const onBack = () => {
+      node?.close()
+      closed()
+    }
     window.addEventListener('popstate', onBack)
     return () => {
       window.removeEventListener('popstate', onBack)
