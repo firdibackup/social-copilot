@@ -52,7 +52,6 @@ async function drawPicture(job: ContentJob, input: { prompt: string; size: strin
   return Buffer.from(b64, 'base64')
 }
 
-/** The image the owner attached in Buat, as a layer picture of this post. */
 /** Which of `ids` still are the account's photos: most are in the library already read, an older one is looked up. */
 async function usableAssets(userId: string, ids: string[], library: readonly { id: string }[]): Promise<Set<string>> {
   const known = new Set(library.map(photo => photo.id))
@@ -60,6 +59,7 @@ async function usableAssets(userId: string, ids: string[], library: readonly { i
   return new Set([...known, ...(await loadAssetsByIds(userId, missing)).map(asset => asset.id)])
 }
 
+/** The image the owner attached in Buat, as a layer picture of this post. */
 async function storeAttached(job: ContentJob, dataUrl: string, locale: 'id' | 'en'): Promise<string> {
   const bytes = Buffer.from(dataUrl.slice(dataUrl.indexOf(',') + 1), 'base64')
   const { width, height } = await sharp(bytes).metadata()

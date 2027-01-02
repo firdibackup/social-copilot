@@ -364,8 +364,9 @@ export function dropEmptyBoxes(doc: DesignDoc): DesignDoc {
     const words = nodes.filter((node): node is TextNode => node.type === 'text')
     const empty = words.filter(node => !textOf(node).trim())
     // A photo or a shade behind the box is far larger than it, or holds other words too.
-    const plates = nodes.filter(node => node.type === 'shape' && empty.some(box => holds(node, box) && area(node) <= area(box) * 3)
-      && words.every(box => empty.includes(box) || !holds(node, box)))
+    // A button or a highlight names the words it hugs, and is narrower than their box.
+    const plates = nodes.filter(node => node.type === 'shape' && (empty.some(box => box.id === node.data?.carousely?.hug?.textId)
+      || (empty.some(box => holds(node, box) && area(node) <= area(box) * 3) && words.every(box => empty.includes(box) || !holds(node, box)))))
     return nodes.filter(node => !plates.includes(node) && !empty.some(box => box === node))
       .map(node => (node.type === 'group' ? { ...node, children: tidy(node.children) } : node))
   }

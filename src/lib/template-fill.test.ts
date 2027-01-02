@@ -238,6 +238,16 @@ describe('approvedText', () => {
     expect(['92%', '68%', '[harga]', 'Cara 3'].map(left)).toEqual(['92%', '', '', 'Cara 3'])
   })
 
+  it('takes the button away with its words', () => {
+    for (const slug of ['garis-jingga', 'kotak-kuning', 'pita-hijau']) {
+      const doc = templateSet(slug)!.doc
+      const plan = planTemplateFill(doc, 2, { handle: 'tokorina', brand: '' })
+      const without = (word: string) => dropEmptyBoxes(applyTemplateFill(doc, plan, Object.fromEntries(plan.slots.map(slot => [slot.key, slot.role === 'cta' ? word : 'Kata'])))).pages[1].children.map(node => node.name)
+      expect(without('Tulis')).toContain('Tombol')
+      expect(without('')).not.toContain('Tombol')
+    }
+  })
+
   it('leaves the body box empty rather than show a body the owner did not write', () => {
     const plan = planTemplateFill(templateSet('kabar-terkini')!.doc, 3, { handle: 'tokorina', brand: '' })
     const ai = Object.fromEntries(plan.slots.map(slot => [slot.key, 'AI']))
