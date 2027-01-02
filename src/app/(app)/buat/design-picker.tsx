@@ -137,8 +137,8 @@ function Tile({ mode, look, on, first, disabled, onPick, className = '', ...sour
         )}
         {on && PICKED}
       </span>
-      <span className={`mt-2 block truncate text-[13px] font-semibold ${on ? 'text-accent' : 'text-ink'}`}>{name}</span>
-      <span className="block truncate text-xs text-ink-muted">{hint}</span>
+      <span className={`mt-2 line-clamp-2 text-[13px] leading-snug font-semibold ${on ? 'text-accent' : 'text-ink'}`}>{name}</span>
+      <span className="line-clamp-2 text-xs text-ink-muted">{hint}</span>
     </button>
   )
 }
