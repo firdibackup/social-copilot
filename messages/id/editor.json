@@ -1711,10 +1711,10 @@
     "options": {
       "use": "Pakai nomor {number}",
       "more": "3 pilihan lain",
-      "moreRequest": "Kasih 3 pilihan lain yang beda dari tadi. Jangan ubah slidenya dulu."
+      "moreRequest": "Kasih 3 pilihan lain yang beda dari tadi."
     },
     "ask": {
-      "threeHooks": { "name": "3 pilihan hook", "request": "Kasih 3 pilihan judul slide 1 yang bikin orang berhenti scroll: satu peringatan yang menyapa \"kamu\", satu yang bikin penasaran tanpa membocorkan jawabannya, satu yang membantah anggapan umum. Jangan ubah slidenya dulu, aku pilih satu." },
+      "threeHooks": { "name": "3 pilihan hook", "request": "Kasih 3 pilihan hook buat slide 1, nanti aku pilih satu." },
       "warning": { "name": "Jadi peringatan", "request": "Ubah judul slide 1 jadi peringatan yang menyapa pembaca dengan \"kamu\". Sebut risiko nyata yang memang dibahas di isinya." },
       "curious": { "name": "Bikin penasaran", "request": "Ubah judul slide 1 supaya bikin penasaran. Sebut hal paling tak terduga dari isinya, tapi simpan jawabannya untuk slide berikutnya." },
       "hookNumber": { "name": "Pakai angka", "request": "Ubah judul slide 1 supaya menonjolkan angka paling kuat yang sudah ada di isinya. Jangan pakai angka baru." },

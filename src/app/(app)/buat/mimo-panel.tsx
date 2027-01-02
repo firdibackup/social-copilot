@@ -187,7 +187,7 @@ export function MimoPanel({ trial, chat, mode, blocked, slides, caption, target,
           <Owner key={at} about={turn.target && aboutTarget(turn.target)}>{turn.text}</Owner>
         ) : (
           <Mimo key={at}>
-            {turn.text && <p className="whitespace-pre-line">{turn.text}</p>}
+            {turn.text.split('\n').map((line, index) => line.trim() && <p key={index}>{line}</p>)}
             {at === lastChange && turn.slides && slides && onSlides && (
               <Change unsure={turn.unsure} disabled={off} undone={changeUndone(slides, turn.slides.before, turn.slides.after)}
                 text={t('slidesChanged', { count: changedSlides(turn.slides.before, turn.slides.after).size })}

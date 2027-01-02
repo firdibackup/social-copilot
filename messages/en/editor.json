@@ -1711,10 +1711,10 @@
     "options": {
       "use": "Use number {number}",
       "more": "3 other options",
-      "moreRequest": "Give me 3 other options, different from these. Don't change the slide yet."
+      "moreRequest": "Give me 3 other options, different from these."
     },
     "ask": {
-      "threeHooks": { "name": "3 hook options", "request": "Give me 3 options for the title of slide 1 that stop people scrolling: one warning that speaks to \"you\", one that sparks curiosity without giving the answer away, one that challenges a common belief. Don't change the slide yet, I'll pick one." },
+      "threeHooks": { "name": "3 hook options", "request": "Give me 3 hooks for slide 1 and I'll pick one." },
       "warning": { "name": "Make it a warning", "request": "Turn the title of slide 1 into a warning that speaks to the reader as \"you\". Name a real risk the slides actually cover." },
       "curious": { "name": "Spark curiosity", "request": "Change the title of slide 1 so people get curious. Use the most unexpected point from the slides, but keep the answer for the next slide." },
       "hookNumber": { "name": "Use a number", "request": "Change the title of slide 1 to lead with the strongest number already in the slides. Don't add new numbers." },
