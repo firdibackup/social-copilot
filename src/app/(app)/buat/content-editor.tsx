@@ -40,6 +40,7 @@ import type { PostTikTok } from '@/lib/post-tiktok'
 import type { Post, PostMedia } from '@/lib/posts'
 import { changedSlides, sameSlides, SLIDE_WISH_MAX, type ChatTarget } from '@/lib/buat-chat-options'
 import { scriptHeadline } from '@/lib/script-options'
+import { PHOTO_BACK, type PhotoEdit, type PhotoEditGroup } from '@/lib/photo-edit-options'
 import type { SlideEdit, SlideVersions } from '@/lib/slide-edit-options'
 import { brandTint } from '@/lib/template-brand'
 import { AUTO_SLIDES, BOOST_TEMPLATE, type IdeaShape } from '@/lib/template-pick'
@@ -48,6 +49,7 @@ import { Composer } from './composer'
 import { CreateBar } from './create-bar'
 import { useFirstSlideInSight } from './first-slide'
 import { AttachmentQuestion } from './attachment-question'
+import { PhotoEdited } from './photo-edit'
 import { useImageAttachment, type ImageAttachment } from './image-attachment'
 import { LastChange, MimoPanel, MimoSheet, useMimoChat } from './mimo-panel'
 import { SlideCards } from './slide-cards'
@@ -104,6 +106,7 @@ const MAX_MEDIA = 10
 /** Straight to a carousel: as many slides as Mimo writes for a topic. */
 const DIRECT_SLIDES = 5
 const AUTOSAVE_MS = 1000
+const NO_EDITS: readonly PhotoEditGroup[] = []
 /** The ready ideas in the list beside the editor (content-list.tsx). */
 const READY_IDEAS_ID = 'ide-siap-pakai'
 /** sessionStorage, by post id: how many photo slots of a carousel just made from a template are still empty. */
@@ -131,6 +134,10 @@ interface ContentEditorProps {
   edits: SlideEdit[]
   /** Urungkan and Ulangi of each AI-edited image, by its asset id. */
   versions: Readonly<Record<string, SlideVersions>>
+  /** Photos the AI changed on finished slides, by the slide's image. */
+  photoEdits: Readonly<Record<string, PhotoEdit[]>>
+  /** What "Ubah dengan AI" offers this account. */
+  photoEditGroups: readonly PhotoEditGroup[]
   /** The post goes out as a Reel: its picture is the video's cover and is made in the video editor, so only the caption changes here. */
   /** A Reels post: its video, for the preview. Null for a post of photos. */
   reel: { url: string | null; seconds: number | null } | null
@@ -210,6 +217,8 @@ export function ContentEditor({
   slides,
   edits,
   versions,
+  photoEdits,
+  photoEditGroups,
   reel,
   idea,
   job,
@@ -992,6 +1001,7 @@ export function ContentEditor({
     attachment: picture,
     onSaved: (assets) => setLibrary((current) => [...assets, ...current]),
     places,
+    edits: templateMode ? NO_EDITS : photoEditGroups,
   })
   const settledScript = () => (script?.script ? slidePhotos.settle(script.script, (slide) => !isBlankSlide(slide)) : null)
   // An attached image nobody can read: back to the topic, where it can be swapped or its text typed.
@@ -1409,6 +1419,11 @@ export function ContentEditor({
               onRestore={post && !reel && !locked && !editing && busy === null && !mediaUnsaved
                 ? (assetId, targetAssetId) => void restoreVersion(post.id, assetId, targetAssetId) : undefined}
               restoring={restoring}
+              below={(item, working) => photoEdits[item.assetId] && (
+                <PhotoEdited edits={photoEdits[item.assetId]} image={item.url} cost={trial ? null : share(rates.slide_edit)}
+                  onBack={post && !reel && !locked && !editing && !working && busy === null && !mediaUnsaved
+                    ? () => void reviseSlide(post.id, item.assetId, PHOTO_BACK[locale === 'en' ? 'en' : 'id'], null) : undefined} />
+              )}
               cover={boost && templateMode && design.slug !== AUTO_TEMPLATE && !draft.writing && job?.kind !== 'content' ? (
                 <TemplateCover key={template.slug} doc={brandedPreview(template, templateBrand)} name={template.name[locale === 'en' ? 'en' : 'id']}
                   onRemove={() => setDesign({ slug: AUTO_TEMPLATE })} />

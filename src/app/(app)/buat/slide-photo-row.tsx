@@ -1,6 +1,8 @@
 import { LoaderCircle, Sparkles, TriangleAlert } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useRef } from 'react'
+import { useRef, useState } from 'react'
+import { askedEdit } from '@/lib/photo-edit-options'
+import { PhotoEditPanel, usePhotoEditName } from './photo-edit'
 import { photoKind } from './slide-photo-options'
 import { SaveAttachment } from './save-attachment'
 import { PhotoTag, TAG, TagImage } from './slide-photo-tag'
@@ -10,9 +12,11 @@ import type { SlidePhotos } from './use-slide-photos'
 const LINE_BUTTON = 'min-h-11 text-sm font-semibold underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-accent md:min-h-8'
 
 /** The one line under a slide's picture instruction: the photo it will show, or that the AI draws it. Not for a slide whose design has no room for one. */
-export function SlidePhotoRow({ tools, index, readOnly, onLook }: { tools: SlidePhotos; index: number; readOnly: boolean; onLook?: () => void }) {
+export function SlidePhotoRow({ tools, index, readOnly, asked, onLook }: { tools: SlidePhotos; index: number; readOnly: boolean; /** Mimo just changed this slide. */ asked: boolean; onLook?: () => void }) {
   const t = useTranslations('editor.slidePhotos')
   const add = useRef<HTMLButtonElement>(null)
+  const nameOf = usePhotoEditName()
+  const [editing, setEditing] = useState<string | null>(null)
   const number = index + 1
   const photos = tools.slides?.[index]?.photos
   const list = photos?.list ?? []
@@ -26,6 +30,14 @@ export function SlidePhotoRow({ tools, index, readOnly, onLook }: { tools: Slide
   const undo = readOnly ? null : tools.undo(index)
   const alive = list.filter((photo) => !tools.isDeleted(photo.id))
   const several = list.length > 1
+  const titleOf = (id: string) => {
+    const asset = tools.photo(id)
+    return id === 'attachment' ? t('attachment') : (asset && tools.name(asset)) ?? t('photo')
+  }
+  const says = tools.slides?.[index]?.visual ?? ''
+  const changing = readOnly ? undefined : alive.find((photo) => photo.id === editing)
+  // The note asks for another photo than the one that will be shown: nothing changes by itself.
+  const asks = !readOnly && !changing && alive.length === 1 && alive[0].use === 'original' ? askedEdit(says, tools.edits(alive[0].id)) : null
   return (
     <div className="mt-2">
       <div className="flex items-center gap-2">
@@ -43,11 +55,13 @@ export function SlidePhotoRow({ tools, index, readOnly, onLook }: { tools: Slide
           const attached = photo.id === 'attachment'
           const fits = alive.indexOf(photo) < room
           const own = photos?.by === 'owner'
+          const edits = tools.edits(photo.id)
+          const change = photo.use === 'ai' && edits.length > 0 ? photo.note ?? '' : null
           return (
             <PhotoTag key={photo.id}
               several={several}
               kind={asset && (asset.group || asset.origin === 'ai') ? t(`kinds.${photoKind(asset)}`) : null}
-              name={attached ? t('attachment') : (asset && tools.name(asset)) ?? t('photo')}
+              name={titleOf(photo.id)}
               image={<TagImage id={photo.id} src={attached ? tools.attachment : asset?.url ?? null} />}
               large={<TagImage large id={photo.id} src={attached ? tools.attachment : asset?.url ?? null} />}
               number={number}
@@ -57,6 +71,8 @@ export function SlidePhotoRow({ tools, index, readOnly, onLook }: { tools: Slide
               readOnly={readOnly}
               releaseLabel={t(list.length === 1 ? 'letAi' : 'remove')}
               releaseNote={attached ? null : t(list.length === 1 ? 'removeNote' : 'removeOneNote')}
+              change={change === null ? null : nameOf(change)}
+              edit={edits.length > 0 && fits ? { note: change, onEdit: () => setEditing(photo.id), onOriginal: () => tools.edit(index, photo.id, null) } : null}
               more={attached && tools.attachment ? <SaveAttachment src={tools.attachment} onSaved={tools.onSaved} /> : null}
               onLook={onLook}
               onChange={() => tools.pick(index, photo.id)}
@@ -79,6 +95,16 @@ export function SlidePhotoRow({ tools, index, readOnly, onLook }: { tools: Slide
       </div>
       {several && alive.length > room && <p className="mt-1.5 text-xs text-ink-muted">{t('noRoomRow', { number, count: room })}</p>}
       {list.length > 0 && alive.length === 0 && <p className="mt-1.5 text-xs text-ink-muted">{t('deletedNote')}</p>}
+      {changing && (
+        <PhotoEditPanel key={changing.id} name={titleOf(changing.id)} note={changing.use === 'ai' ? changing.note ?? '' : ''} groups={tools.edits(changing.id)} first={askedEdit(says, tools.edits(changing.id))}
+          onApply={(note) => { tools.edit(index, changing.id, note); setEditing(null) }} onCancel={() => setEditing(null)} />
+      )}
+      {asks && !offer && (
+        <p className="mt-1.5 flex flex-wrap items-center gap-x-3 text-sm text-ink">
+          {t(asked ? 'edit.offer' : 'edit.mismatch')}
+          <button type="button" onClick={() => setEditing(alive[0].id)} className={`${LINE_BUTTON} text-accent`}>{t('edit.start')}</button>
+        </p>
+      )}
       {offer && (
         <div className="mt-2 flex items-start gap-2">
           <Thumbnail id={offer.id} src={offer.url} size={96} className="size-7 shrink-0 rounded-lg object-cover" />
@@ -94,7 +120,7 @@ export function SlidePhotoRow({ tools, index, readOnly, onLook }: { tools: Slide
       <p role="status" aria-live="polite" className={undo ? 'mt-1 flex flex-wrap items-center gap-x-2 text-xs text-ink-muted' : 'sr-only'}>
         {undo && (
           <>
-            <span>{t(undo.did === 'put' ? (undo.first ? 'placed' : 'swapped') : list.length === 0 ? 'removed' : 'removedOne')}</span>
+            <span>{t(undo.did === 'edit' ? 'edit.done' : undo.did === 'original' ? 'edit.undone' : undo.did === 'put' ? (undo.first ? 'placed' : 'swapped') : list.length === 0 ? 'removed' : 'removedOne')}</span>
             <button type="button" onClick={undo.run} className={`${LINE_BUTTON} text-accent`}>{t('undo')}</button>
           </>
         )}

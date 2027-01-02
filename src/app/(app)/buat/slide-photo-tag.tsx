@@ -1,6 +1,7 @@
 import { useTranslations } from 'next-intl'
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { MediaImage } from '@/components/media-image'
+import { PhotoEditNote } from './photo-edit'
 import { SheetDialog } from './sheet-dialog'
 import { Thumbnail } from './thumbnail'
 
@@ -43,6 +44,10 @@ interface PhotoTagProps {
   readOnly: boolean
   releaseLabel: string
   releaseNote: string | null
+  /** What the AI will change in it. */
+  change: string | null
+  /** "Ubah dengan AI", with the change it has now; null where the photo is placed as it is. */
+  edit: { note: string | null; onEdit: () => void; onOriginal: () => void } | null
   /** What else can be done with this picture. */
   more?: ReactNode
   onLook?: () => void
@@ -54,7 +59,7 @@ interface PhotoTagProps {
  * A photo on a slide, by name. Pointing at it or tabbing to it shows the picture beside it; a click or Enter keeps that
  * open and moves into it; on a phone a tap opens it from the bottom. Esc closes it and goes back to the tag.
  */
-export function PhotoTag({ kind, name, several, image, large, number, own, reason, warning, readOnly, releaseLabel, releaseNote, more, onLook, onChange, onRelease }: PhotoTagProps) {
+export function PhotoTag({ kind, name, several, image, large, number, own, reason, warning, readOnly, releaseLabel, releaseNote, change, edit, more, onLook, onChange, onRelease }: PhotoTagProps) {
   const t = useTranslations('editor.slidePhotos')
   const [open, setOpen] = useState<'peek' | 'kept' | 'sheet' | null>(null)
   const tag = useRef<HTMLButtonElement>(null)
@@ -126,7 +131,7 @@ export function PhotoTag({ kind, name, several, image, large, number, own, reaso
     event.stopPropagation()
     close(true)
   }
-  const label = t(own ? 'labelMine' : 'labelAuto', { number, name: kind ? `${name} (${kind})` : name })
+  const label = [t(own ? 'labelMine' : 'labelAuto', { number, name: kind ? `${name} (${kind})` : name }), ...(change ? [t('edit.pending', { change })] : [])].join(', ')
 
   const content = (
     <>
@@ -147,6 +152,7 @@ export function PhotoTag({ kind, name, several, image, large, number, own, reaso
             </button>
           </div>
           {releaseNote && <p className="mt-2 text-xs text-ink-muted">{releaseNote}</p>}
+          {edit && <PhotoEditNote note={edit.note} onEdit={() => { close(false); edit.onEdit() }} onOriginal={() => { close(false); edit.onOriginal() }} />}
           {more}
         </>
       )}
@@ -180,6 +186,7 @@ export function PhotoTag({ kind, name, several, image, large, number, own, reaso
       >
         {image}
         <span className={`min-w-0 truncate font-semibold ${several ? 'hidden md:inline' : ''}`}>{name}</span>
+        {change && !several && !warning && <span className="min-w-0 shrink-0 truncate max-w-[45%]">· {change}</span>}
         {several ? null : warning ? <span className="shrink-0 text-ink-muted">{warning.short}</span> : !own && <span className="hidden shrink-0 text-ink-muted md:inline">{t('auto')}</span>}
       </button>
       {floating && (
@@ -191,9 +198,10 @@ export function PhotoTag({ kind, name, several, image, large, number, own, reaso
           onPointerEnter={(event) => enter(event.pointerType)}
           onPointerLeave={(event) => leave(event.pointerType)}
           onKeyDown={keys}
+          onPointerDown={() => setOpen((now) => (now === 'peek' ? 'kept' : now))}
           onBlur={(event) => { if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget) && event.relatedTarget !== tag.current) setOpen(null) }}
           style={{ width: WIDTH }}
-          className="fixed m-0 rounded-2xl border border-hairline bg-white p-3 text-left shadow-[0_12px_32px_rgba(20,21,31,0.16)]"
+          className="fixed m-0 max-h-[calc(100dvh-24px)] overflow-y-auto rounded-2xl border border-hairline bg-white p-3 text-left shadow-[0_12px_32px_rgba(20,21,31,0.16)]"
         >
           {content}
         </div>

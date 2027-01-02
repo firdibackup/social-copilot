@@ -1573,7 +1573,8 @@
         "kecantikan": "Kecantikan",
         "wisata": "Wisata",
         "kesehatan": "Kesehatan"
-      }
+      },
+      "names": { "daun": "Minimalis daun", "hijau": "Minimalis hijau", "krem": "Minimalis krem" }
     }
   },
   "slideEdits": {
@@ -1918,7 +1919,8 @@
     "keep": "Biarkan",
     "swapped": "Foto diganti.",
     "placed": "Foto dipasang.",
-    "at": { "hint": "Ketik @ untuk memanggil foto", "title": "Foto yang cocok", "best": "Paling cocok", "attachment": "Lampiran", "more": "Lainnya", "upload": "Unggah foto baru", "none": "Tidak ada foto dengan nama itu" }
+    "at": { "hint": "Ketik @ untuk memanggil foto", "title": "Foto yang cocok", "best": "Paling cocok", "attachment": "Lampiran", "more": "Lainnya", "upload": "Unggah foto baru", "none": "Tidak ada foto dengan nama itu" },
+    "edit": { "start": "Ubah dengan AI", "other": "Ganti perubahannya", "title": "Ubah {name} dengan AI", "hint": "Pilih satu. Hasilnya terlihat setelah carousel dibuat.", "startHint": "AI mengubah fotonya, misalnya sudut atau latarnya. Hasilnya baru terlihat setelah carousel dibuat.", "groups": { "sudut": "Ganti sudut", "elemen": "Tambah elemen", "latar": "Ganti latar" }, "own": "Atau tulis sendiri", "ownPlaceholder": "Contoh: tambahkan uap di atas gelas", "apply": "Pakai perubahan ini", "cancel": "Batal", "warn": "AI menggambar ulang fotomu. Cek lagi bentuk dan tulisan produknya.", "cutNote": "Produkmu dipotong dari foto asli, tidak digambar ulang. Cek lagi tepinya setelah jadi.", "pending": "Akan diubah: {change}", "later": "Hasilnya terlihat setelah carousel dibuat.", "original": "Pakai foto asli", "back": "Kembali ke foto asli", "offer": "Mau fotonya ikut diubah?", "mismatch": "Tulisanmu minta foto diubah, tapi fotonya masih asli.", "done": "Perubahan dicatat.", "undone": "Foto asli dipakai lagi.", "changed": "dirapikan", "compare": "Foto asli dan hasil AI", "before": "Foto asli", "after": "Hasil: {change}", "cost": "Memakai {share} kuota bulanan.", "costTrial": "Memakai 1 revisi gambar gratismu.", "options": { "sudut": { "atas": { "label": "Dari atas", "tag": "dari atas" }, "samping": { "label": "Dari samping", "tag": "dari samping" }, "dekat": { "label": "Lebih dekat", "tag": "lebih dekat" } }, "elemen": { "es": { "label": "Es batu", "tag": "tambah es batu" }, "biji": { "label": "Biji kopi", "tag": "tambah biji kopi" } }, "latar": { "kayu": { "label": "Meja kayu", "tag": "latar meja kayu" }, "kafe": { "label": "Suasana kafe", "tag": "latar kafe" }, "polos": { "label": "Latar polos", "tag": "latar polos" } } } }
   },
   "start": {
     "connect": "Instagram belum tersambung. Sambungkan dulu supaya konten bisa dibuat. Tulisanmu tetap tersimpan.",

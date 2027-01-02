@@ -164,6 +164,8 @@ export function EditorWorkspace({ initial }: { initial: EditorInitial }) {
           slides={slides}
           edits={edits}
           versions={data.versions ?? {}}
+          photoEdits={data.photoEdits ?? {}}
+          photoEditGroups={support.data!.photoEdits ?? []}
           reel={data.reel ?? null}
           idea={idea}
           account={{ username: instagram?.username ?? null, avatarUrl: kit.logoUrl }}

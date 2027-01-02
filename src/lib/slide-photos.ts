@@ -1,3 +1,5 @@
+import { editCommand } from './photo-edit-options'
+
 /**
  * Which of the owner's photos a slide shows. The writer picks them by their tags (one or more photo ids); they travel
  * with the slide as the first line of its scene (`[foto] id, id`), the way a template slide's headline carries its
@@ -330,7 +332,7 @@ export function describeSettledPhotos(photos: ScriptPhotos | undefined, groups: 
   if (photos.list.length === 0) return 'Slide ini tanpa foto asli: photoIds [] dan gambarnya tidak menampilkan produk, bangunan, atau ruangan milik brand.'
   const named = photos.list.map((photo) => {
     const what = photo.id === ATTACHED_PHOTO ? 'gambar terlampir dari owner' : photoCodes(groups, [photo.id])[0] ?? 'foto pilihan owner'
-    return photo.use === 'ai' ? `${what} (diubah AI: ${photo.note || 'dirapikan'})` : what
+    return photo.use === 'ai' ? `${what} (diubah AI: ${photo.note ? editCommand(photo.note) || 'latarnya diganti' : 'dirapikan'})` : what
   })
   return `Foto slide ini sudah ditetapkan: ${named.join(', ')}. Gambarnya menunjukkan foto itu; jangan memilih foto lain.`
 }

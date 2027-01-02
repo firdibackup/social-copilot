@@ -10,6 +10,7 @@ import { DEFAULT_BODY_FONT, DEFAULT_HEADING_FONT, styleForBrand, templateStyleFo
 import { describeError } from './errors'
 import { HEADLINE_MAX_LENGTH, IMAGE_FORMATS, MAX_SLIDE_PRODUCTS, PICTURE_REFUSED, type ImageFormat, type ImageInput, type SlideDesign } from './image-options'
 import { chatCompletion, generateImage, RouterApiError, type ImageRequest } from './nine-router'
+import { editedPhoto } from './photo-edit'
 import { KEY_HEX, photoKey, placePhotos, type PhotoKey } from './photo-area'
 import { imageSize, SlideImageError, toReferenceDataUrl } from './slide-image'
 import { ATTACHED_PHOTO, MAX_SLIDE_PHOTOS } from './slide-photos'
@@ -172,7 +173,7 @@ function photoAreaRule(photos: ReturnType<typeof placedPhotos>, place: 'design' 
 }
 
 /** The photos a slide shows, by its own text. */
-async function slidePhotos(userId: string, accountId: string | null, input: ImageInput, skipped: string[]): Promise<SlidePhoto[]> {
+async function slidePhotos(userId: string, accountId: string | null, input: ImageInput, skipped: string[], signal?: AbortSignal): Promise<SlidePhoto[]> {
   const groupIds = input.productGroupIds.slice(0, MAX_SLIDE_PRODUCTS)
   const wanted = input.photoIds ?? []
   const shown = wanted.includes(ATTACHED_PHOTO) && input.attachedPhoto ? await attachedPhoto(userId, input.attachedPhoto) : null
@@ -184,8 +185,8 @@ async function slidePhotos(userId: string, accountId: string | null, input: Imag
   })
   if (accountId && !none && photos.length === 0) skipped.push('gambar produk (tidak ditemukan)')
   const changes = input.photoChanges ?? {}
-  return [...(shown ? [shown] : []), ...photos].slice(0, MAX_SLIDE_PHOTOS)
-    .map((photo) => (photo.id in changes ? { ...photo, change: changes[photo.id] } : photo))
+  return Promise.all([...(shown ? [shown] : []), ...photos].slice(0, MAX_SLIDE_PHOTOS)
+    .map((photo) => (photo.id in changes ? editedPhoto(userId, photo, changes[photo.id], skipped, signal) : photo)))
 }
 
 /** The picture the owner attached, shown like one of their own photos. */
@@ -706,7 +707,7 @@ export async function drawImage(userId: string, accountId: string | null, given:
   // A template slide drawn any other way (an edit, or its design gone) gets its text without the markers.
   const input = parseSlots(given.headline) ? { ...given, headline: slotPlainText(given.headline) } : given
   const skipped: string[] = []
-  const [kit, photos] = await Promise.all([orNull(async () => (accountId ? getBrandVisual(userId, accountId) : null), 'brand kit'), slidePhotos(userId, accountId, input, skipped)])
+  const [kit, photos] = await Promise.all([orNull(async () => (accountId ? getBrandVisual(userId, accountId) : null), 'brand kit'), slidePhotos(userId, accountId, input, skipped, signal)])
   const brand = kit && { ...kit, colors: [...postColors(input.palette, kit.colors)] }
   const key = photoKey((brand?.colors ?? postColors(input.palette, [])).map((color) => color.hex))
   const packed = await packImages(userId, input, photos, key, skipped)
@@ -802,7 +803,7 @@ async function drawTemplateSlide(
   const photos: SlidePhoto[] = []
   const places: ReturnType<typeof placedPhotos> = []
   const redrawn: { name: string; note: string; change: string }[] = []
-  for (const photo of await slidePhotos(userId, accountId, input, skipped)) {
+  for (const photo of await slidePhotos(userId, accountId, input, skipped, signal)) {
     if (photo.change !== undefined) {
       const name = add(photo.dataUrl, 'product', SKIPPED_LABELS.product)
       if (name) redrawn.push({ name, note: photo.title, change: photo.change })

@@ -69,6 +69,8 @@ interface PostMockupProps {
   onDropSlide: (slideId: string) => void
   onCancelSlide: (slideId: string) => void
   cancelling: boolean
+  /** Below the post: what belongs to this image only. */
+  below?: (media: PostMedia, editing: boolean) => ReactNode
   /** Under the image, as in the feed. */
   caption: ReactNode
   /** Shown in place of the image when the post has none yet and none can be added here. */
@@ -187,6 +189,7 @@ export function PostMockup(props: PostMockupProps) {
           </div>
         </article>
         {tools && <div className="flex justify-end gap-2 md:hidden">{tools}</div>}
+        {current?.kind === 'image' && props.below?.(current.media, edit?.status === 'active')}
         {slots > 1 && <SlideStrip {...props} className="flex gap-2 overflow-x-auto pb-1 md:hidden" />}
       </div>
       {tools && <div className="hidden shrink-0 flex-col gap-2 pt-14 md:flex">{tools}</div>}

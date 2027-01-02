@@ -1573,7 +1573,8 @@
         "kecantikan": "Beauty",
         "wisata": "Travel",
         "kesehatan": "Health"
-      }
+      },
+      "names": { "daun": "Minimalist leaf", "hijau": "Minimalist green", "krem": "Minimalist cream" }
     }
   },
   "slideEdits": {
@@ -1918,7 +1919,8 @@
     "keep": "Keep it",
     "swapped": "Photo changed.",
     "placed": "Photo added.",
-    "at": { "hint": "Type @ to call a photo", "title": "Photos that fit", "best": "Best match", "attachment": "Attachment", "more": "More", "upload": "Upload a new photo", "none": "No photo with that name" }
+    "at": { "hint": "Type @ to call a photo", "title": "Photos that fit", "best": "Best match", "attachment": "Attachment", "more": "More", "upload": "Upload a new photo", "none": "No photo with that name" },
+    "edit": { "start": "Edit with AI", "other": "Choose another change", "title": "Edit {name} with AI", "hint": "Choose one. You see the result after the carousel is made.", "startHint": "The AI changes the photo, such as its angle or background. You see the result after the carousel is made.", "groups": { "sudut": "Change the angle", "elemen": "Add an element", "latar": "Change the background" }, "own": "Or write your own", "ownPlaceholder": "Example: add steam above the glass", "apply": "Use this change", "cancel": "Cancel", "warn": "The AI redraws your photo. Check the product's shape and text.", "cutNote": "Your product is cut out of the original photo, not redrawn. Check its edges once it is made.", "pending": "Will be changed: {change}", "later": "You see the result after the carousel is made.", "original": "Use original photo", "back": "Back to original photo", "offer": "Want the photo changed too?", "mismatch": "Your text asks for a changed photo, but it is still the original.", "done": "Change noted.", "undone": "The original photo is back.", "changed": "tidied up", "compare": "Original photo and AI result", "before": "Original photo", "after": "Result: {change}", "cost": "Uses {share} of your monthly quota.", "costTrial": "Uses 1 of your free image edits.", "options": { "sudut": { "atas": { "label": "From above", "tag": "from above" }, "samping": { "label": "From the side", "tag": "from the side" }, "dekat": { "label": "Closer", "tag": "closer" } }, "elemen": { "es": { "label": "Ice cubes", "tag": "ice cubes added" }, "biji": { "label": "Coffee beans", "tag": "coffee beans added" } }, "latar": { "kayu": { "label": "Wooden table", "tag": "wooden table" }, "kafe": { "label": "Cafe mood", "tag": "cafe background" }, "polos": { "label": "Plain backdrop", "tag": "plain backdrop" } } } }
   },
   "start": {
     "connect": "Instagram isn't connected yet. Connect it first so content can be made. Your text stays saved.",

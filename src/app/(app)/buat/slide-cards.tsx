@@ -151,7 +151,7 @@ export function SlideCards({ slides, onChange, readOnly, changed, before, target
                 <div className="min-w-0 flex-1">
                   <PictureNote index={index} value={slide.visual ?? ''} photos={photos} readOnly={readOnly} onFocus={() => onTarget({ slide: index, part: 'picture' })}
                     onChange={(visual) => put(index, asked(visual))} className={mark(index, 'visual')} />
-                  <SlidePhotoRow tools={photos} index={index} readOnly={readOnly} onLook={explaining ?? undefined} />
+                  <SlidePhotoRow tools={photos} index={index} readOnly={readOnly} asked={changed.has(index)} onLook={explaining ?? undefined} />
                   {index === 0 && explaining && <PhotoCallout ai={!slide.photos?.list.length} onClose={explaining} />}
                 </div>
               </div>

@@ -1,5 +1,6 @@
 import { useEffect, useEffectEvent, useMemo, useState } from 'react'
 import type { Asset } from '@/lib/assets'
+import { editAllowed, type PhotoEditGroup } from '@/lib/photo-edit-options'
 import type { ScriptSlide } from '@/lib/script-options'
 import { ATTACHED_PHOTO, betterPhoto, MAX_SLIDE_PHOTOS, slideSays, type ScriptPhoto, type ScriptPhotos } from '@/lib/slide-photos'
 import { libraryGroups, photoName, settlePhotos, withShownPhotos } from './slide-photo-options'
@@ -22,13 +23,15 @@ interface SlidePhotosInput {
   onSaved: (assets: Asset[]) => void
   /** How many photos the chosen template has room for, per slide; null when the AI lays the slides out. */
   places: (number | undefined)[] | null
+  /** What the AI may change in a photo; none hides "Ubah dengan AI". */
+  edits: readonly PhotoEditGroup[]
 }
 
 const ids = (photos: ScriptPhotos | undefined) => photos?.list.map((photo) => photo.id) ?? []
 const original = (id: string): ScriptPhoto => ({ id, use: 'original' })
 
 /** The photo of every slide of a script: what each card shows, and what the owner can do with it. No AI call. */
-export function useSlidePhotos({ slides, onChange, topic, writing, library, ready, onLoad, attachment, onSaved, places }: SlidePhotosInput) {
+export function useSlidePhotos({ slides, onChange, topic, writing, library, ready, onLoad, attachment, onSaved, places, edits }: SlidePhotosInput) {
   const groups = useMemo(() => libraryGroups(library), [library])
   const byId = useMemo(() => new Map(library.map((asset) => [asset.id, asset])), [library])
   const shown = useMemo(() => (slides && ready ? withShownPhotos(slides, groups, topic) : slides), [slides, ready, groups, topic])
@@ -50,7 +53,7 @@ export function useSlidePhotos({ slides, onChange, topic, writing, library, read
   if (slides && chosen?.writing !== writing) setChosen({ writing, texts: new Set(slides.map(slideSays)) })
 
   const [picking, setPicking] = useState<{ index: number; replace: string | null } | null>(null)
-  const [last, setLast] = useState<{ did: 'put' | 'remove'; index: number; before: ScriptPhotos; after: string } | null>(null)
+  const [last, setLast] = useState<{ did: 'put' | 'remove' | 'edit' | 'original'; index: number; before: ScriptPhotos; after: string } | null>(null)
 
   const put = (index: number, list: ScriptPhoto[]) => {
     if (!shown) return
@@ -60,6 +63,8 @@ export function useSlidePhotos({ slides, onChange, topic, writing, library, read
     const slide = shown?.[index]
     if (slide && chosen) setChosen({ ...chosen, texts: new Set([...chosen.texts, slideSays(slide)]) })
   }
+  const allowed = (photos: ScriptPhotos | undefined) =>
+    photos && { ...photos, list: photos.list.map((photo) => (photo.use === 'ai' && !editAllowed(photo.note ?? '', edits) ? original(photo.id) : photo)) }
   const used = new Set((shown ?? []).flatMap((slide) => ids(slide.photos)))
 
   return {
@@ -98,6 +103,19 @@ export function useSlidePhotos({ slides, onChange, topic, writing, library, read
       setLast({ did: 'remove', index, before, after: JSON.stringify({ by: 'owner', list }) })
       put(index, list)
     },
+    /** What the AI may change in this photo; none in a finished slide, a logo, or where the photo is placed as it is. */
+    edits: (id: string): readonly PhotoEditGroup[] => {
+      const asset = byId.get(id)
+      return id === ATTACHED_PHOTO || (asset && asset.origin !== 'ai' && asset.group?.category !== 'logo') ? edits : []
+    },
+    /** The change the AI makes in a photo; null puts the original back. */
+    edit: (index: number, id: string, note: string | null) => {
+      const before = shown?.[index]?.photos
+      if (!before) return
+      const list = before.list.map((photo): ScriptPhoto => (photo.id !== id ? photo : note === null ? original(id) : { id, use: 'ai', note }))
+      setLast({ did: note === null ? 'original' : 'edit', index, before, after: JSON.stringify({ by: 'owner', list }) })
+      put(index, list)
+    },
     /**
      * A photo called by name, with what else changed on that slide. It joins the owner's own ones while the slide has
      * room, and takes the place of an automatic one.
@@ -113,7 +131,7 @@ export function useSlidePhotos({ slides, onChange, topic, writing, library, read
       onChange(shown.map((slide, at) => (at === index ? { ...slide, ...patch, photos } : slide)))
     },
     /** The last photo taken off this slide, or exchanged on it, can still come back. */
-    undo: (index: number): { did: 'put' | 'remove'; first: boolean; run: () => void } | null => {
+    undo: (index: number): { did: 'put' | 'remove' | 'edit' | 'original'; first: boolean; run: () => void } | null => {
       if (!shown || last?.index !== index || JSON.stringify(shown[index]?.photos) !== last.after) return null
       return {
         did: last.did,
@@ -141,7 +159,8 @@ export function useSlidePhotos({ slides, onChange, topic, writing, library, read
     /** `script` is what is sent of these slides, blank ones left out by `keep`. */
     settle: (script: ScriptSlide[], keep: (slide: ScriptSlide) => boolean): ScriptSlide[] => {
       const same = shown?.filter(keep)
-      const seen = same?.length === script.length ? script.map((slide, index) => ({ ...slide, photos: same[index].photos })) : script
+      // A change the AI won't make here (a template places the photo as it is) is not sent as if it would.
+      const seen = same?.length === script.length ? script.map((slide, index) => ({ ...slide, photos: allowed(same[index].photos) })) : script
       return ready ? settlePhotos(seen, (id) => (id === ATTACHED_PHOTO ? attachment.image !== null : byId.has(id) || !asked.has(id))) : seen
     },
   }

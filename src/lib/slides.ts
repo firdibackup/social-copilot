@@ -113,6 +113,15 @@ export async function listUnfinishedSlides(userId: string, postId: string): Prom
   return rows.map(toSlide)
 }
 
+/** The finished slides of a post with a photo the AI changed for the owner ("Ubah dengan AI"). */
+export async function listChangedPhotos(userId: string, postId: string): Promise<(SlideRecord & { assetId: string })[]> {
+  const rows: (SlideRow & { asset_id: string })[] = unwrap(
+    await db().from('post_slides').select(`${COLUMNS}, asset_id`).eq('user_id', userId).eq('post_id', postId).eq('status', 'ready')
+      .not('asset_id', 'is', null).like('scene', '[foto]%[ubah]%'),
+  )
+  return rows.map((row) => ({ ...toSlide(row), assetId: row.asset_id })).filter((slide) => slide.photoChanges)
+}
+
 /** True while an image of the post is still to come, when saving the post's photos would race attach_slide. */
 export async function hasSlidesInProgress(userId: string, postId: string): Promise<boolean> {
   const { count, error } = await db()

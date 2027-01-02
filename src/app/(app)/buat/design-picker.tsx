@@ -74,6 +74,9 @@ export interface LookSource {
   ready: readonly ReadyExample[]
 }
 
+/** Examples of one style, by what tells them apart. */
+const OWN_NAMES: Record<string, 'daun' | 'hijau' | 'krem' | undefined> = { 'pack:EAHJ_Nva7dI': 'daun', 'pack:EAG_mnb2rJU': 'hijau', 'pack:EAG3d2sl_KA': 'krem' }
+
 const readyOf = (look: string | null, ready: readonly ReadyExample[]) => ready.find((item) => item.reference === look)
 const groupOf = (look: string | null, groups: LookSource['groups']) => groups?.find((group) => groupReference(group.id) === look)
 
@@ -108,7 +111,8 @@ export function useLookText() {
     }
     const example = readyOf(look, ready)
     if (example) {
-      const name = example.topic ? t(`ways.topics.${example.topic}`) : t(`looks.${example.style}.name`)
+      const own = OWN_NAMES[example.reference]
+      const name = own ? t(`ways.names.${own}`) : example.topic ? t(`ways.topics.${example.topic}`) : t(`looks.${example.style}.name`)
       return { name, hint: '', full: t('ways.full.example', { name }) }
     }
     // Picked before, and its picture is still on the way: no wrong name meanwhile.
