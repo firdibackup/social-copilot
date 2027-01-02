@@ -169,6 +169,9 @@ interface MimoPanelProps {
 
 /** Saying what should change, instead of looking for the button that changes it. */
 export function MimoPanel({ trial, chat, mode, blocked, slides, caption, target, onUntarget, onSlides, onCaption, attachment, attachmentNote, attachmentQuestion, photos, wish, onWish, direct, onClose }: MimoPanelProps) {
+  // Once answered, the question makes room for the chat; "Ubah" opens it until the next answer.
+  const [askAgain, setAskAgain] = useState(false)
+  const asking = Boolean(attachmentQuestion && attachment && (!attachment.role || askAgain))
   const t = useTranslations('editor.mimoChat')
   const photoText = useTranslations('editor.slidePhotos')
   const { turns, message, asked, error } = chat
@@ -264,7 +267,7 @@ export function MimoPanel({ trial, chat, mode, blocked, slides, caption, target,
         )}
         {attachment?.error && <p role="alert" className="text-xs text-red-700">{attachment.error}</p>}
         <div data-tour="topik" className="rounded-2xl border border-hairline bg-white p-2 focus-within:border-zinc-400">
-          {attachment?.image && <div className="px-1.5 pt-1.5"><AttachedImage attachment={attachment} note={attachmentNote || t(mode === 'script' ? 'attachNoteScript' : 'attachNote')} />{attachmentQuestion && <div className={`mb-2 ${attachment.role ? TYPING_HIDDEN : ''}`}>{attachmentQuestion}</div>}</div>}
+          {attachment?.image && <div className="px-1.5 pt-1.5"><AttachedImage attachment={attachment} note={attachmentNote || t(mode === 'script' ? 'attachNoteScript' : 'attachNote')} onAsk={attachmentQuestion && !asking ? () => setAskAgain(true) : undefined} />{asking && <div className="mb-2" onClick={(event) => { if (event.target instanceof HTMLInputElement) setAskAgain(false) }}>{attachmentQuestion}</div>}</div>}
           {call.list}
           <GrowingTextarea
             value={message}

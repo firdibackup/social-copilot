@@ -52,7 +52,8 @@
     "message12": "Kirim",
     "pasteLink": "Gambarnya belum ikut tersalin. Klik kanan atau tekan lama gambarnya, pilih Salin gambar, lalu tempel lagi di sini.",
     "replaced": "Gambar sebelumnya diganti.",
-    "undoReplace": "Urungkan"
+    "undoReplace": "Urungkan",
+    "askAgain": "Ubah"
   },
   "contentActions": {
     "topicMissing": "Tulis topiknya dulu.",

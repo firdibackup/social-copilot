@@ -52,7 +52,8 @@
     "message12": "Send",
     "pasteLink": "The picture itself wasn't copied. Right-click or press and hold it, choose Copy image, then paste again here.",
     "replaced": "The previous image was replaced.",
-    "undoReplace": "Undo"
+    "undoReplace": "Undo",
+    "askAgain": "Change"
   },
   "contentActions": {
     "topicMissing": "Write the topic first.",

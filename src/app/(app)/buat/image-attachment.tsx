@@ -191,8 +191,10 @@ export function AttachImageButton({ attachment, disabled = false, label, short }
   )
 }
 
+const LINK = '-my-3 inline-flex min-h-11 items-center font-semibold text-accent hover:underline'
+
 /** The attached image with what happens to it, and the way to take it off again. */
-export function AttachedImage({ attachment, note }: { attachment: ImageAttachment; note: string }) {
+export function AttachedImage({ attachment, note, onAsk }: { attachment: ImageAttachment; note: string; /** Opens the answered question of what it is for again. */ onAsk?: () => void }) {
   const t = useTranslations('editor.composer')
   if (!attachment.image) return null
   return (
@@ -212,9 +214,9 @@ export function AttachedImage({ attachment, note }: { attachment: ImageAttachmen
         {attachment.undo ? (
           <span role="status">
             {t('replaced')}{' '}
-            <button type="button" onClick={attachment.undo} className="-my-3 inline-flex min-h-11 items-center font-semibold text-accent hover:underline">{t('undoReplace')}</button>
+            <button type="button" onClick={attachment.undo} className={LINK}>{t('undoReplace')}</button>
           </span>
-        ) : note}
+        ) : <>{note}{onAsk && <>{' '}<button type="button" onClick={onAsk} className={LINK}>{t('askAgain')}</button></>}</>}
       </span>
     </div>
   )
