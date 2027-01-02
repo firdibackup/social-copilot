@@ -16,6 +16,8 @@ const STORE = 'carousely:mimo:'
 /** Only the last turns keep the versions behind Urungkan; the words stay longer. */
 const WITH_VERSIONS = 6
 const FOCUS = 'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent'
+/** Left out while a phone's keyboard is open: the room goes to the text and its send button. */
+const TYPING_HIDDEN = 'in-[[data-keyboard]]:hidden [@media(max-height:34rem)]:hidden'
 const ACTION = `inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-hairline bg-white px-2.5 text-xs font-medium text-ink hover:bg-zinc-100 disabled:opacity-50 ${FOCUS}`
 
 const noChanges = () => () => {}
@@ -237,8 +239,7 @@ export function MimoPanel({ trial, chat, mode, blocked, slides, caption, target,
       </div>
       <div className="shrink-0 space-y-2.5 border-t border-hairline px-4 pt-3 pb-4">
         {blocked ? <p role="status" className="text-sm text-ink-muted">{blocked}</p> : (
-          // While a phone's keyboard is open the room goes to the text and its send button.
-          <div className="in-[[data-keyboard]]:hidden [@media(max-height:34rem)]:hidden">
+          <div className={TYPING_HIDDEN}>
             <MimoSuggestions mode={mode} slides={slides ?? []} target={target ?? null} turns={turns} disabled={off} onSend={(words) => void chat.send(words)} />
           </div>
         )}
@@ -279,7 +280,7 @@ export function MimoPanel({ trial, chat, mode, blocked, slides, caption, target,
           </div>
         </div>
         {onClose && turns.length > 0 && !working && (
-          <button type="button" onClick={onClose} className={`min-h-11 w-full rounded-full border border-hairline text-sm font-semibold text-ink hover:bg-zinc-50 ${FOCUS}`}>{t('close')}</button>
+          <button type="button" onClick={onClose} className={`min-h-11 w-full rounded-full border border-hairline text-sm font-semibold text-ink hover:bg-zinc-50 ${TYPING_HIDDEN} ${FOCUS}`}>{t('close')}</button>
         )}
       </div>
     </section>
@@ -332,7 +333,7 @@ export function MimoSheet({ dialog, children, className = '' }: { dialog: RefObj
         {t('open')}
       </button>
       <dialog ref={dialog} onClose={() => setOpen(false)} aria-label={t('title')}
-        className="m-0 mt-auto h-[88dvh] max-h-none data-keyboard:h-dvh w-full max-w-none overflow-hidden rounded-t-3xl p-0 backdrop:bg-[rgba(20,21,31,0.3)] backdrop:backdrop-blur-[2px] sm:mx-auto sm:max-w-xl">
+        className="m-0 mt-auto h-[88dvh] max-h-none data-keyboard:h-dvh [@media(max-height:34rem)]:h-dvh w-full max-w-none overflow-hidden rounded-t-3xl p-0 backdrop:bg-[rgba(20,21,31,0.3)] backdrop:backdrop-blur-[2px] sm:mx-auto sm:max-w-xl">
         {open && children}
       </dialog>
     </>
