@@ -70,6 +70,8 @@ export function useSlidePhotos({ slides, onChange, topic, writing, library, read
     name: (asset: Asset) => photoName(asset, groups),
     isDeleted: (id: string) => (id === ATTACHED_PHOTO ? attachment.image === null && !attachment.reading : ready && !byId.has(id) && asked.has(id)),
     attachment: attachment.image,
+    library,
+    groups,
     onSaved,
     room: (index: number) => Math.min(MAX_SLIDE_PHOTOS, places?.[index] ?? MAX_SLIDE_PHOTOS),
     offer: (index: number): Asset | null => {
@@ -95,6 +97,20 @@ export function useSlidePhotos({ slides, onChange, topic, writing, library, read
       const list = before.list.filter((photo) => photo.id !== id)
       setLast({ did: 'remove', index, before, after: JSON.stringify({ by: 'owner', list }) })
       put(index, list)
+    },
+    /**
+     * A photo called by name, with what else changed on that slide. It joins the owner's own ones while the slide has
+     * room, and takes the place of an automatic one.
+     */
+    call: (index: number, id: string, patch: Partial<ScriptSlide> = {}) => {
+      const before = shown?.[index]?.photos
+      if (!shown || !before) return
+      const room = Math.max(1, Math.min(MAX_SLIDE_PHOTOS, places?.[index] ?? MAX_SLIDE_PHOTOS))
+      const here = before.list.some((photo) => photo.id === id)
+      const kept = before.by === 'auto' ? [] : before.list.slice(0, room - 1)
+      const photos: ScriptPhotos = here ? before : { by: 'owner', list: [...kept, original(id)] }
+      setLast(here ? null : { did: 'put', index, before, after: JSON.stringify(photos) })
+      onChange(shown.map((slide, at) => (at === index ? { ...slide, ...patch, photos } : slide)))
     },
     /** The last photo taken off this slide, or exchanged on it, can still come back. */
     undo: (index: number): { did: 'put' | 'remove'; first: boolean; run: () => void } | null => {

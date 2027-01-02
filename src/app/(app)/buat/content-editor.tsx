@@ -1079,7 +1079,7 @@ export function ContentEditor({
       onClose={sheet ? closeMimo : undefined}
     />
   ) : (
-    <MimoPanel trial={trial !== null} chat={chat} mode="script" blocked={busy} slides={cards ?? []} attachment={picture} target={target} onUntarget={() => setTouched(null)} onSlides={draft.setSlides} onClose={sheet ? closeMimo : undefined} />
+    <MimoPanel trial={trial !== null} chat={chat} mode="script" blocked={busy} slides={cards ?? []} attachment={picture} attachmentNote={photoNote} photos={slidePhotos} target={target} onUntarget={() => setTouched(null)} onSlides={draft.setSlides} onClose={sheet ? closeMimo : undefined} />
   )
 
   const designLook = { choice: copying ? { ...design, mode: 'ai' as const, style: COPIED_LOOK } : design, groups, ready, suggested: pickTemplate({ ...design, slug: AUTO_TEMPLATE }), brand: templateBrand }

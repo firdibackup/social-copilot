@@ -1462,7 +1462,6 @@
       "closeDifference": "Mengerti, tutup penjelasan",
       "inUse": "dipakai",
       "quota": "Kuota ≈ {cost}.",
-      "usedNow": "Yang dipakai sekarang: <b>{name}</b>.",
       "ai": {
         "name": "Desain AI",
         "short": "Digambar dari nol",
@@ -1858,10 +1857,10 @@
       "button": "Bantuan foto slide",
       "title": "Foto di tiap slide",
       "look": "Tiap slide punya satu baris foto. Klik untuk melihat, mengganti, atau melepasnya.",
-      "add": "Mau menambah foto? Klik + Foto.",
+      "add": "Mau menambah foto? Klik + Foto, atau ketik @ di petunjuk gambar.",
       "leave": "Biarkan saja. Kalau ada fotomu yang cocok, itu yang dipakai. Kalau tidak, AI menggambar.",
       "lookTouch": "Tiap slide punya satu baris foto. Ketuk untuk melihat, mengganti, atau melepasnya.",
-      "addTouch": "Mau menambah foto? Ketuk + Foto."
+      "addTouch": "Mau menambah foto? Ketuk + Foto, atau ketik @ di petunjuk gambar."
     },
     "auto": "otomatis",
     "ai": "Digambar AI",
@@ -1918,7 +1917,8 @@
     "noRoomRow": "Di desain ini, slide {number} hanya punya tempat untuk {count} foto. Sisanya tidak akan tampil.",
     "keep": "Biarkan",
     "swapped": "Foto diganti.",
-    "placed": "Foto dipasang."
+    "placed": "Foto dipasang.",
+    "at": { "hint": "Ketik @ untuk memanggil foto", "title": "Foto yang cocok", "best": "Paling cocok", "attachment": "Lampiran", "more": "Lainnya", "upload": "Unggah foto baru", "none": "Tidak ada foto dengan nama itu" }
   },
   "start": {
     "connect": "Instagram belum tersambung. Sambungkan dulu supaya konten bisa dibuat. Tulisanmu tetap tersimpan.",

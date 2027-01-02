@@ -1462,7 +1462,6 @@
       "closeDifference": "Got it, close the explanation",
       "inUse": "in use",
       "quota": "Quota ≈ {cost}.",
-      "usedNow": "In use now: <b>{name}</b>.",
       "ai": {
         "name": "AI design",
         "short": "Made by AI",
@@ -1858,10 +1857,10 @@
       "button": "Help with slide photos",
       "title": "Photos on each slide",
       "look": "Each slide has one photo row. Click it to view, change, or remove the photo.",
-      "add": "Want to add a photo? Click + Photo.",
+      "add": "Want to add a photo? Click + Photo, or type @ in the picture note.",
       "leave": "Just leave it. If one of your photos fits, we use it. If not, AI draws one.",
       "lookTouch": "Each slide has one photo row. Tap it to view, change, or remove the photo.",
-      "addTouch": "Want to add a photo? Tap + Photo."
+      "addTouch": "Want to add a photo? Tap + Photo, or type @ in the picture note."
     },
     "auto": "auto",
     "ai": "Drawn by AI",
@@ -1918,7 +1917,8 @@
     "noRoomRow": "In this design, slide {number} only has room for {count, plural, one {# photo} other {# photos}}. The rest won't appear.",
     "keep": "Keep it",
     "swapped": "Photo changed.",
-    "placed": "Photo added."
+    "placed": "Photo added.",
+    "at": { "hint": "Type @ to call a photo", "title": "Photos that fit", "best": "Best match", "attachment": "Attachment", "more": "More", "upload": "Upload a new photo", "none": "No photo with that name" }
   },
   "start": {
     "connect": "Instagram isn't connected yet. Connect it first so content can be made. Your text stays saved.",

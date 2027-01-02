@@ -10,6 +10,7 @@ import { FIRST_SLIDE } from './first-slide'
 import { isBlankSlide } from './script-text'
 import { PhotoCallout } from './slide-photo-help'
 import { SlidePhotoRow } from './slide-photo-row'
+import { usePhotoCall } from './use-photo-call'
 import type { SlidePhotos } from './use-slide-photos'
 
 const FIELD = 'block w-full resize-none border-0 p-0 text-base leading-relaxed [field-sizing:content] placeholder:text-ink-soft focus:outline-none md:text-sm'
@@ -28,6 +29,46 @@ interface SlideCardsProps {
   photos: SlidePhotos
   /** Closes the one explanation under Slide 1's photo; null while there is none. */
   callout: (() => void) | null
+}
+
+/** What the picture note says, and that the owner said it. */
+const asked = (visual: string) => ({ visual, visualAsked: visual.trim() ? true : undefined })
+
+interface PictureNoteProps {
+  index: number
+  value: string
+  onChange: (value: string) => void
+  onFocus: () => void
+  photos: SlidePhotos
+  readOnly: boolean
+  className: string
+}
+
+/** What a slide's picture shows, in the owner's words; "@" calls one of their photos. */
+function PictureNote({ index, value, onChange, onFocus, photos, readOnly, className }: PictureNoteProps) {
+  const t = useTranslations('editor.slideCards')
+  const call = usePhotoCall({ value, index, photos, disabled: readOnly, onText: onChange, onCall: (visual, id) => photos.call(index, id, asked(visual)) })
+  return (
+    <>
+      <label className="block">
+        <span className="block text-xs font-medium text-ink-muted">{t('picture')}</span>
+        <textarea
+          rows={1}
+          data-petunjuk-gambar={index + 1}
+          value={value}
+          readOnly={readOnly}
+          onChange={(event) => { call.typed(event); onChange(event.target.value) }}
+          onKeyDown={call.onKeyDown}
+          aria-label={t('pictureLabel', { number: index + 1 })}
+          placeholder={t('pictureEmpty')}
+          onFocus={onFocus}
+          {...call.field}
+          className={`${FIELD} mt-0.5 text-ink ${className}`}
+        />
+      </label>
+      {call.list}
+    </>
+  )
 }
 
 /** The carousel before it is drawn: per slide what it says and what its picture shows, both the owner's to change. */
@@ -108,20 +149,8 @@ export function SlideCards({ slides, onChange, readOnly, changed, before, target
               <div className="mt-3 flex gap-2.5 rounded-xl bg-zinc-50 px-3 py-2.5">
                 <ImageIcon size={16} className="mt-0.5 shrink-0 text-ink-muted" aria-hidden="true" />
                 <div className="min-w-0 flex-1">
-                  <label className="block">
-                  <span className="block text-xs font-medium text-ink-muted">{t('picture')}</span>
-                  <textarea
-                    rows={1}
-                    data-petunjuk-gambar={number}
-                    value={slide.visual ?? ''}
-                    readOnly={readOnly}
-                    onChange={(event) => put(index, { visual: event.target.value, visualAsked: event.target.value.trim() ? true : undefined })}
-                    aria-label={t('pictureLabel', { number })}
-                    placeholder={t('pictureEmpty')}
-                    onFocus={() => onTarget({ slide: index, part: 'picture' })}
-                    className={`${FIELD} mt-0.5 text-ink ${mark(index, 'visual')}`}
-                  />
-                  </label>
+                  <PictureNote index={index} value={slide.visual ?? ''} photos={photos} readOnly={readOnly} onFocus={() => onTarget({ slide: index, part: 'picture' })}
+                    onChange={(visual) => put(index, asked(visual))} className={mark(index, 'visual')} />
                   <SlidePhotoRow tools={photos} index={index} readOnly={readOnly} onLook={explaining ?? undefined} />
                   {index === 0 && explaining && <PhotoCallout ai={!slide.photos?.list.length} onClose={explaining} />}
                 </div>
