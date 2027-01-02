@@ -1663,7 +1663,7 @@
     "close": "See the result",
     "message": "Message to Mimo",
     "send": "Send",
-    "ideas": "Example requests",
+    "ideas": "Suggestions for Mimo",
     "thinking": "Mimo is working on it…",
     "undo": "Undo",
     "redo": "Use it again",
@@ -1674,35 +1674,15 @@
     "failed": "Mimo couldn't answer. Your content hasn't changed and your message is still in the box. Send it once more.",
     "script": {
       "hello": "What should change? Just write it. I can change the slide text and the picture instructions.",
-      "placeholder": "For example: show someone brewing coffee on slide 2",
-      "pictures": "Fill in the picture instruction of every slide",
-      "idea1": "Make the opening stronger",
-      "idea2": "More casual",
-      "idea3": "Shorter",
-      "slide": {
-        "idea1": "More casual",
-        "idea2": "Shorter",
-        "idea3": "Clearer"
-      },
-      "picture": {
-        "idea1": "Brighter",
-        "idea2": "No people",
-        "idea3": "Closer"
-      }
+      "placeholder": "For example: show someone brewing coffee on slide 2"
     },
     "post": {
       "hello": "Anything to fix? I change the caption right away. For a slide, I prepare the change and you press the button.",
-      "placeholder": "For example: change the picture on this slide to a coffee cup",
-      "idea1": "Change the picture on this slide",
-      "idea2": "Shorten the caption",
-      "idea3": "Add a call to action to the caption"
+      "placeholder": "For example: change the picture on this slide to a coffee cup"
     },
     "reel": {
       "hello": "What should change in the caption? Just write it.",
-      "placeholder": "For example: make the caption shorter",
-      "idea1": "Shorten the caption",
-      "idea2": "Add a call to action to the caption",
-      "idea3": "Add fitting hashtags"
+      "placeholder": "For example: make the caption shorter"
     },
     "wish": "Change slide {number}",
     "wishCost": "Change slide {number} · ≈ {share}",
@@ -1720,6 +1700,59 @@
       "locked": "This content is published or being published, so it can't be changed.",
       "busy": "Mimo is busy right now. Try again in a moment.",
       "answer": "Mimo didn't find a good result. Try asking in other words."
+    },
+    "topics": {
+      "opening": "Opening",
+      "content": "Content",
+      "tone": "Tone",
+      "closing": "Ending",
+      "picture": "Picture"
+    },
+    "options": {
+      "use": "Use number {number}",
+      "more": "3 other options",
+      "moreRequest": "Give me 3 other options, different from these."
+    },
+    "ask": {
+      "threeHooks": { "name": "3 hook options", "request": "Give me 3 hooks for slide 1 and I'll pick one." },
+      "warning": { "name": "Make it a warning", "request": "Turn the title of slide 1 into a warning that speaks to the reader as \"you\". Name a real risk the slides actually cover." },
+      "curious": { "name": "Spark curiosity", "request": "Change the title of slide 1 so people get curious. Use the most unexpected point from the slides, but keep the answer for the next slide." },
+      "hookNumber": { "name": "Use a number", "request": "Change the title of slide 1 to lead with the strongest number already in the slides. Don't add new numbers." },
+      "myth": { "name": "Bust a belief", "request": "Change the title of slide 1 to contradict something people often believe about this topic. The slides must hold the answer." },
+      "shorter": { "name": "Shorter", "request": "Shorten the text on the content slides. Keep the important points." },
+      "example": { "name": "Add examples", "request": "Add one short everyday example to each content slide, so it is easy to picture. Don't add new numbers." },
+      "noRepeat": { "name": "Cut repetition", "request": "Find points that repeat across the content slides and replace them with something important that is still missing." },
+      "keepSwiping": { "name": "Keep swiping", "request": "Improve the order and the links between the content slides, so each one makes people want the next." },
+      "casual": { "name": "More casual", "request": "Make the wording of all slides more casual, like talking to a friend." },
+      "firm": { "name": "More direct", "request": "Make the wording of all slides firmer and straight to the point." },
+      "story": { "name": "Like a story", "request": "Make all slides flow like a story, from the problem to the way out. Don't make up events or people." },
+      "plainWords": { "name": "Plain words", "request": "Replace difficult terms on all slides with everyday words." },
+      "askSave": { "name": "Ask to save", "request": "Turn the last slide into an invitation to save this post, and say when it will be useful." },
+      "askComment": { "name": "Ask for comments", "request": "Turn the last slide into an invitation to comment, with one easy question about this topic." },
+      "askShare": { "name": "Ask to share", "request": "Turn the last slide into an invitation to send this post to a friend, and say what kind of friend needs it." },
+      "askDm": { "name": "Ask for a DM", "request": "Turn the last slide into an invitation to send a DM, and say what people can ask there." },
+      "fillPictures": { "name": "Fill empty ones", "request": "Fill in the picture instruction on the slides where it is still empty." },
+      "varied": { "name": "Vary each slide", "request": "Change the picture instructions so every slide shows a different situation and angle that still fits its text." },
+      "realScene": { "name": "Real-life scenes", "request": "Change the picture instructions of all slides to real everyday scenes that fit the text." },
+      "closeUp": { "name": "Close-up details", "request": "Change the picture instructions of all slides to show one important object or detail up close." },
+      "peopleAtWork": { "name": "Show people", "request": "Change the picture instructions of all slides to show someone doing what the text is about." },
+      "slideShorter": { "name": "Shorter", "request": "Shorten the text on this slide. Keep the important point." },
+      "slideExample": { "name": "Add an example", "request": "Add one short everyday example to this slide. Don't add new numbers." },
+      "slidePlain": { "name": "Clearer", "request": "Rewrite this slide in everyday words, so it is clear in one read." },
+      "slideCasual": { "name": "More casual", "request": "Make the wording of this slide more casual, like talking to a friend." },
+      "pictureFill": { "name": "Pick one for me", "request": "Write the picture instruction that fits this slide's text best." },
+      "pictureReal": { "name": "Real-life scene", "request": "Write the picture instruction of this slide as a real everyday scene that fits its text." },
+      "pictureDetail": { "name": "One object", "request": "Write the picture instruction of this slide as one object from close by that fits its text." },
+      "picturePeople": { "name": "With people", "request": "Write the picture instruction of this slide as someone doing what its text is about." },
+      "pictureBright": { "name": "Brighter", "request": "Make this picture brighter and lighter." },
+      "pictureClose": { "name": "Closer", "request": "Show this picture from closer, focused on its one main object." },
+      "pictureAngle": { "name": "Another angle", "request": "Change this picture to another angle or situation that still fits the slide's text." },
+      "pictureNoPeople": { "name": "No people", "request": "Change this picture so there are no people in it." },
+      "captionHook": { "name": "Stronger opening", "request": "Change the first sentence of the caption so people want to read on. Keep it true to this post." },
+      "captionShorter": { "name": "Shorten caption", "request": "Shorten this caption. Keep the important points and the hashtags." },
+      "captionInvite": { "name": "Add an invitation", "request": "Add one call to action that fits this post at the end of the caption, before the hashtags." },
+      "captionTags": { "name": "Fitting hashtags", "request": "Add 3 to 5 hashtags that fit this caption." },
+      "slidePicture": { "name": "New slide picture", "request": "Change the picture on this slide to another situation that still fits its text." }
     }
   },
   "slideCards": {
