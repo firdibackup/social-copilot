@@ -19,7 +19,7 @@ import type { Idea } from '@/lib/ideas'
 import type { ContentListItem } from '@/lib/posts'
 import { pillarOf, type ContentStrategy } from '@/lib/strategy-options'
 import { retrySlidesAction } from './content-actions'
-import { DeleteIdeaButton, FindIdeasButton, OpenIdeaButton } from './idea-buttons'
+import { DeletedIdea, DeleteIdeaButton, useDeletedIdeas, FindIdeasButton, OpenIdeaButton } from './idea-buttons'
 import { ContentQueuePoll } from './content-queue-poll'
 import { Thumbnail } from './thumbnail'
 import { useHiddenPosts } from './optimistic-events'
@@ -65,7 +65,7 @@ export function ContentList({ posts, ideas, strategy }: ContentListProps) {
     }, 120)
   }
   const hiddenPosts = useHiddenPosts()
-  const [hiddenIdeas, setHiddenIdeas] = useState<Set<string>>(() => new Set())
+  const deleted = useDeletedIdeas()
   const params = useSearchParams()
   const rawSelectedId = params.get('id')
   const selectedId = rawSelectedId && hiddenPosts.has(rawSelectedId) ? null : rawSelectedId
@@ -74,7 +74,7 @@ export function ContentList({ posts, ideas, strategy }: ContentListProps) {
   const threads = params.get('platform') === 'threads'
   const tab = threads ? '&platform=threads' : ''
   const shown = posts.filter((post) => !hiddenPosts.has(post.id) && (threads ? post.threadsEnabled : post.instagramEnabled))
-  const shownIdeas = ideas.filter((idea) => !hiddenIdeas.has(idea.id))
+  const shownIdeas = ideas.filter((idea) => deleted.state(idea.id) !== 'gone')
   return (
     <aside data-tour="daftar-konten" aria-label={t('message3')} className={`${editing ? 'hidden xl:flex' : params.get('daftar') ? 'flex' : 'hidden lg:flex'} min-h-0 w-full shrink-0 flex-col lg:w-[320px] lg:border-r lg:border-hairline`}>
       <ContentQueuePoll posts={posts} />
@@ -115,11 +115,11 @@ export function ContentList({ posts, ideas, strategy }: ContentListProps) {
                     ) : (
                       <span className={`size-12 shrink-0 rounded-lg ${post.inProgress > 0 ? 'shimmer' : 'bg-zinc-100'}`} />
                     )}
-                    {/* A short title stays above the Coba lagi button, never under it. */}
-                    <span className={`min-w-0 ${post.failedSlides.length > 0 && post.inProgress === 0 ? 'flex min-h-14 flex-col justify-between' : ''}`}>
+                    {/* The title stays above the line with the Coba lagi button, never under it. */}
+                    <span className={`min-w-0 ${post.failedSlides.length > 0 && post.inProgress === 0 ? 'flex flex-col' : ''}`}>
                       <span className="line-clamp-2 text-[14px] leading-snug font-semibold text-ink">{post.label}</span>
                       {post.failedSlides.length > 0 && post.inProgress === 0 ? (
-                        <span className="mt-0.5 flex items-center gap-1 pr-24 text-xs font-medium text-red-700">
+                        <span className="flex min-h-9 items-center gap-1 pr-24 text-xs font-medium text-red-700">
                           <AlertTriangle size={13} className="shrink-0" aria-hidden="true" />{t('failed', { count: post.failedSlides.length })}
                         </span>
                       ) : <span className={`mt-0.5 block text-xs ${post.failedJob ? 'font-medium text-red-700' : 'text-ink-muted'}`}>{meta(post, statusText(post.status), locale)}</span>}
@@ -132,7 +132,7 @@ export function ContentList({ posts, ideas, strategy }: ContentListProps) {
           )}
         </ListSection>
 
-        <ListSection id="ide-siap-pakai" title={t('message9')} count={shownIdeas.length} action={<FindIdeasButton />}>
+        <ListSection id="ide-siap-pakai" title={t('message9')} count={shownIdeas.filter((idea) => !deleted.state(idea.id)).length} action={<FindIdeasButton />}>
           <Link href="/boost" className="mb-1 flex items-center gap-2 rounded-lg px-2 py-2 text-sm font-medium text-accent-deep hover:bg-accent-soft/50">
             <Lightbulb size={16} aria-hidden="true" />{t('trendIdeas')}
           </Link>
@@ -140,7 +140,9 @@ export function ContentList({ posts, ideas, strategy }: ContentListProps) {
             <p className="py-2 text-sm text-ink-muted">{t('emptyIdeas')}</p>
           ) : (
             <ul>
-              {shownIdeas.map((idea) => (
+              {shownIdeas.map((idea) => deleted.state(idea.id) === 'undo' ? (
+                <li key={idea.id}><DeletedIdea onUndo={() => deleted.undo(idea.id)} /></li>
+              ) : (
                 <li key={idea.id} className="group relative">
                   <OpenIdeaButton
                     id={idea.id}
@@ -165,9 +167,7 @@ export function ContentList({ posts, ideas, strategy }: ContentListProps) {
                       </span>
                     </>}
                   </OpenIdeaButton>
-                  <DeleteIdeaButton id={idea.id}
-                    hide={() => setHiddenIdeas((current) => new Set(current).add(idea.id))}
-                    restore={() => setHiddenIdeas((current) => { const next = new Set(current); next.delete(idea.id); return next })} />
+                  <DeleteIdeaButton onDelete={() => deleted.remove(idea.id)} />
                 </li>
               ))}
             </ul>
@@ -190,7 +190,7 @@ function RetrySlidesButton({ ids, label }: { ids: string[]; label: string }) {
         disabled={busy}
         aria-label={`${t('retry')}: ${label}`}
         onClick={() => start(async () => setError(await retrySlidesAction(ids).catch(() => t('retryFailed'))))}
-        className="absolute right-0 bottom-1 inline-flex min-h-9 items-center gap-1 rounded-full border border-hairline bg-white px-3 text-xs font-semibold text-ink transition-colors hover:bg-zinc-100 disabled:opacity-60"
+        className="absolute right-0 bottom-2 inline-flex min-h-9 items-center gap-1 rounded-full border border-hairline bg-white px-3 text-xs font-semibold text-ink transition-colors hover:bg-zinc-100 disabled:opacity-60"
       >
         <RefreshCw size={13} className={busy ? 'animate-spin motion-reduce:animate-none' : ''} aria-hidden="true" />{t('retry')}
       </button>

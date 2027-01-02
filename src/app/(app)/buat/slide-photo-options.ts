@@ -41,11 +41,11 @@ export function settlePhotos(slides: ScriptSlide[], exists: (id: string) => bool
   return slides.map((slide) => (slide.photos ? { ...slide, photos: { by: 'owner', list: slide.photos.list.filter((photo) => exists(photo.id)) } } : slide))
 }
 
-/** The library's photos a slide can take, by what the owner types and the kind they picked. */
+/** The library's photos a slide can take, by what the owner types and the kind they picked. A finished slide only as its own kind: among the photos it would be used by mistake. */
 export function findPhotos(library: readonly Asset[], query: string, kind: string | null): Asset[] {
   const words = query.toLowerCase().split(/\s+/).filter(Boolean)
   return library.filter((asset) => {
-    if (kind !== null && photoKind(asset) !== kind) return false
+    if (kind === null ? asset.origin === 'ai' : photoKind(asset) !== kind) return false
     const text = [asset.group?.title ?? '', ...asset.tags].join(' ').toLowerCase()
     return words.every((word) => text.includes(word))
   })

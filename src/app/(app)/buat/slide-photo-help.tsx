@@ -30,18 +30,21 @@ export function usePhotoCallout(scope: string, ready: boolean, held: boolean): (
   return settled && ready && !seen && !touring && !held ? () => writeStored(seenKey(scope), '1') : null
 }
 
+/** "Klik" beside a mouse, "Ketuk" on a phone. */
+const ByPointer = ({ mouse, touch }: { mouse: string; touch: string }) => (
+  <>
+    <span className="[@media(hover:none)]:hidden">{mouse}</span>
+    <span className="hidden [@media(hover:none)]:inline">{touch}</span>
+  </>
+)
+
 /** `ai`: Slide 1 has no photo, so it says how to add one. */
 export function PhotoCallout({ ai, onClose }: { ai: boolean; onClose: () => void }) {
   const t = useTranslations('editor.slidePhotos.callout')
   return (
     <div role="note" className="relative mt-3 flex items-center gap-3 rounded-xl bg-accent-soft py-2 pr-2 pl-3.5 text-[13px] leading-5 text-ink before:absolute before:-top-1.5 before:left-6 before:size-3 before:rotate-45 before:bg-accent-soft">
       <p className="min-w-0 flex-1 text-pretty">
-        {ai ? t('ai') : (
-          <>
-            <span className="[@media(hover:none)]:hidden">{t('photo')}</span>
-            <span className="hidden [@media(hover:none)]:inline">{t('photoTouch')}</span>
-          </>
-        )}
+        {ai ? <ByPointer mouse={t('ai')} touch={t('aiTouch')} /> : <ByPointer mouse={t('photo')} touch={t('photoTouch')} />}
       </p>
       <button type="button" onClick={onClose} className="inline-flex min-h-11 shrink-0 items-center rounded-full bg-white px-4 font-semibold text-accent-deep transition-colors hover:bg-zinc-50 md:min-h-9">{t('ok')}</button>
     </div>
@@ -62,7 +65,11 @@ export function PhotoHelp() {
       </button>
       <SheetDialog open={open} wide={false} title={t('help.title')} closeLabel={t('close')} onClose={() => setOpen(false)}>
         <ul className="space-y-2.5 text-sm leading-6 text-pretty text-ink">
-          {(['look', 'add', 'leave'] as const).map((key) => <li key={key} className="flex gap-2.5"><span className="mt-2.5 size-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" />{t(`help.${key}`)}</li>)}
+          {[
+            <ByPointer key="look" mouse={t('help.look')} touch={t('help.lookTouch')} />,
+            <ByPointer key="add" mouse={t('help.add')} touch={t('help.addTouch')} />,
+            t('help.leave'),
+          ].map((line, index) => <li key={index} className="flex gap-2.5"><span className="mt-2.5 size-1.5 shrink-0 rounded-full bg-accent" aria-hidden="true" /><span>{line}</span></li>)}
         </ul>
       </SheetDialog>
     </>

@@ -11,8 +11,6 @@ interface CreateBarProps {
   mimo: ReactNode
   picture: ImageAttachment
   photoNote?: string
-  /** What this look does with the picture instructions. */
-  hint?: string
   /** What making the carousel costs, on the button. */
   label: string
   /** Why it can't be made right now. */
@@ -26,17 +24,17 @@ interface CreateBarProps {
 }
 
 /** Under the slides: everything that is left to choose before they are drawn. */
-export function CreateBar({ mimo, picture, photoNote, hint, label, blocked, busyLabel, waiting, onCancel, cancelling, onCreate }: CreateBarProps) {
+export function CreateBar({ mimo, picture, photoNote, label, blocked, busyLabel, waiting, onCancel, cancelling, onCreate }: CreateBarProps) {
   const problem = picture.error ?? blocked
   return (
     <div className="shrink-0 border-t border-hairline bg-white px-4 pt-3 pb-3 md:px-8 md:pb-4">
       <div className="mx-auto max-w-[680px]">
-        <AttachedImage attachment={picture} note={photoNote ?? ''} />
+        {/* Beside the slides Mimo's box holds the picture. */}
+        <div className="lg:hidden"><AttachedImage attachment={picture} note={photoNote ?? ''} /></div>
         {problem && !busyLabel && <p role="alert" className="mb-2 text-xs text-red-700">{problem}</p>}
-        {hint && !busyLabel && <p className="mb-2 text-xs text-ink-muted">{hint}</p>}
         <div className="flex flex-wrap items-center gap-2">
           {mimo}
-          <AttachImageButton attachment={picture} disabled={busyLabel !== null} />
+          <span className="lg:hidden"><AttachImageButton attachment={picture} disabled={busyLabel !== null} /></span>
           {busyLabel && <span role="status" className="min-w-0 flex-1 truncate text-xs text-ink-muted">{busyLabel}</span>}
           {busyLabel && onCancel ? <CancelGenerationButton onClick={onCancel} pending={cancelling} /> : (
             <button

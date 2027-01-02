@@ -30,6 +30,8 @@ describe('foto slide di kartu', () => {
     expect(findPhotos(library, 'bakar', null).map((found) => photoName(found))).toEqual(['roti bakar'])
     expect(findPhotos(library, 'teh', null)).toEqual([])
     expect(findPhotos(library, '', 'ai').map((found) => found.id)).toEqual(['ai'])
+    // A finished slide is not one of the owner's photos.
+    expect(findPhotos(library, '', null).map((found) => found.id)).not.toContain('ai')
   })
   it('membedakan foto-foto dari satu kelompok dengan tagnya', () => {
     const menu = [asset('a', 'Kopi', ['kopi', 'es kopi susu']), asset('b', 'Kopi', ['seduh manual']), asset('c', 'Kopi', []), asset('d', 'Roti', ['roti bakar'])]

@@ -243,7 +243,9 @@
     "message4": "Ide siap pakai",
     "message5": "Hapus ide",
     "message6": "Ide tidak dapat dihapus",
-    "leave": "Boleh tutup halaman. Ide muncul di sini setelah selesai, biasanya kurang dari 1 menit."
+    "leave": "Boleh tutup halaman. Ide muncul di sini setelah selesai, biasanya kurang dari 1 menit.",
+    "deleted": "Ide dihapus.",
+    "undo": "Urungkan"
   },
   "layout": {
     "message1": "Memuat konten…",
@@ -1452,7 +1454,6 @@
     "boostOpinion": "Slide {slide} \"Menurut kami\": Ini draf pendapat dari AI. Baca dan sesuaikan sebelum posting.",
     "photoCover": "Gambar ini jadi foto di slide sampul.",
     "photoNoSlot": "Sampul template ini tidak punya tempat foto, jadi gambar ini tidak dipakai. Pilih template lain.",
-    "visualNote": "Template memakai petunjuk gambar di slide yang punya tempat foto.",
     "photoEmpty": "{count} slot foto masih kosong. Di Edit desain, pilih slotnya lalu Isi gambar, atau seret foto ke dalamnya.",
     "next": "Contoh berikutnya",
     "tabs": {
@@ -1544,7 +1545,8 @@
           "accountHint": "Cukup tulis nama akunnya, tanpa login.",
           "upload": "Unggah gambar contoh",
           "uploadHint": "Tangkapan layar juga bisa."
-        }
+        },
+        "hintNone": "Ambil satu contoh dulu. AI meniru gaya dan tata letaknya, bukan kata atau fotonya."
       },
       "gallery": {
         "title": "Atau tiru contoh dari Carousely",
@@ -1826,18 +1828,19 @@
     "title": "Gambar ini untuk apa?",
     "show": {
       "name": "Tampilkan gambar ini",
-      "hint": "Gambarnya tampil di slide. Contoh: foto menu Kopi Senja yang mau kamu pasang."
+      "hint": "Contoh: foto menumu."
     },
     "design": {
       "name": "Tiru desainnya",
-      "hint": "AI mengikuti gaya dan tata letaknya di semua slide. Contoh: tangkapan layar postingan kafe yang kamu suka. Kata, foto, dan logo di gambar itu tidak ikut."
+      "hint": "Contoh: postingan kesukaanmu."
     },
     "read": {
       "name": "Cukup dibaca Mimo",
-      "hint": "Isinya jadi bahan tulisan, gambarnya tidak tampil. Contoh: foto daftar harga."
+      "hint": "Contoh: foto daftar harga."
     },
     "back": "Kembali ke {name}",
-    "seen": "Mimo sudah membaca gambar ini."
+    "seen": "Mimo sudah membaca gambar ini.",
+    "missed": "Pilih satu dulu: gambar ini untuk apa?"
   },
   "slidePhotos": {
     "save": "Simpan ke Aset",
@@ -1847,15 +1850,18 @@
     "callout": {
       "photo": "Ini foto yang akan tampil di slide. Klik untuk melihat atau mengganti.",
       "photoTouch": "Ini foto yang akan tampil di slide. Ketuk untuk melihat atau mengganti.",
-      "ai": "Slide ini digambar AI. Punya foto sendiri? Ketuk + Foto.",
-      "ok": "Mengerti"
+      "ai": "Slide ini digambar AI. Punya foto sendiri? Klik + Foto.",
+      "ok": "Mengerti",
+      "aiTouch": "Slide ini digambar AI. Punya foto sendiri? Ketuk + Foto."
     },
     "help": {
       "button": "Bantuan foto slide",
       "title": "Foto di tiap slide",
-      "look": "Tiap slide punya satu baris foto. Ketuk untuk melihat, mengganti, atau melepasnya.",
-      "add": "Mau menambah foto? Ketuk + Foto.",
-      "leave": "Tidak mau repot? Biarkan saja. Fotonya dipilihkan otomatis."
+      "look": "Tiap slide punya satu baris foto. Klik untuk melihat, mengganti, atau melepasnya.",
+      "add": "Mau menambah foto? Klik + Foto.",
+      "leave": "Biarkan saja. Kalau ada fotomu yang cocok, itu yang dipakai. Kalau tidak, AI menggambar.",
+      "lookTouch": "Tiap slide punya satu baris foto. Ketuk untuk melihat, mengganti, atau melepasnya.",
+      "addTouch": "Mau menambah foto? Ketuk + Foto."
     },
     "auto": "otomatis",
     "ai": "Digambar AI",
@@ -1868,14 +1874,13 @@
       "place": "Tempat",
       "logo": "Logo/Grafis",
       "other": "Lainnya",
-      "ai": "Buatan AI",
+      "ai": "Hasil AI",
       "all": "Semua"
     },
     "deleted": "Foto terhapus. Pilih lagi",
     "deletedNote": "Kalau dibiarkan, slide ini digambar AI.",
-    "noSlot": "Tanpa foto",
-    "noSlotHint": "Desain template ini tidak punya tempat foto.",
-    "noSlotKept": "Halaman ini tidak punya tempat foto. Foto pilihanmu tetap tersimpan.",
+    "noSlot": "Tanpa foto. Desain ini tidak punya tempat foto.",
+    "noSlotKept": "Foto pilihanmu tetap tersimpan.",
     "noRoom": "tidak muat",
     "noRoomHint": "Di desain ini, slide {number} hanya punya tempat untuk {count} foto. Foto ini tidak akan tampil.",
     "add": "+ Foto",
@@ -1907,17 +1912,20 @@
       "search": "Cari foto, misalnya es kopi",
       "none": "Tidak ada foto dengan nama itu. Coba kata lain atau unggah foto baru.",
       "empty": "Belum ada foto. Unggah satu, atau biarkan AI yang menggambar.",
-      "max": "Satu slide maksimal 3 foto.",
       "retry": "Coba lagi",
       "kind": "Jenis foto"
-    }
+    },
+    "noRoomRow": "Di desain ini, slide {number} hanya punya tempat untuk {count} foto. Sisanya tidak akan tampil.",
+    "keep": "Biarkan",
+    "swapped": "Foto diganti.",
+    "placed": "Foto dipasang."
   },
   "start": {
     "connect": "Instagram belum tersambung. Sambungkan dulu supaya konten bisa dibuat. Tulisanmu tetap tersimpan.",
     "connectButton": "Sambungkan Instagram",
     "drafts": "Draf dan ide",
     "title": "Buat satu carousel",
-    "placeholder": "Contoh: menu baru Kopi Senja, kopi gula aren",
+    "placeholder": "Contoh: menu baru, kopi gula aren",
     "write": "Lanjut: cek isi",
     "writing": "Menulis isi slide…",
     "direct": "Langsung jadi",
@@ -1959,6 +1967,7 @@
       "close": "Tutup",
       "left": "Sisa pesan gratis di Mimo Chat: {count}.",
       "noneLeft": "Pesan gratismu di Mimo Chat sudah habis."
-    }
+    },
+    "ownImages": "Gambarnya sudah jadi? Langsung buat postingan"
   }
 }

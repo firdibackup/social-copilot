@@ -33,6 +33,7 @@ interface SlideCardsProps {
 /** The carousel before it is drawn: per slide what it says and what its picture shows, both the owner's to change. */
 export function SlideCards({ slides, onChange, readOnly, changed, before, target, onTarget, photos, callout }: SlideCardsProps) {
   const t = useTranslations('editor.slideCards')
+  const photoText = useTranslations('editor.slidePhotos')
   const locale = useLocale()
   const list = useRef<HTMLOListElement>(null)
   const put = (at: number, next: Partial<ScriptSlide>) => onChange(slides.map((slide, index) => (index === at ? { ...slide, ...next } : slide)))
@@ -47,6 +48,10 @@ export function SlideCards({ slides, onChange, readOnly, changed, before, target
   }, [marked])
   const mark = (at: number, field: 'title' | 'body' | 'visual') =>
     changed.has(at) && (before.length !== slides.length || (before[at][field] ?? '') !== (slides[at][field] ?? '')) ? 'rounded-sm bg-accent-soft ring-4 ring-accent-soft' : 'bg-transparent'
+
+  // Nothing to explain where Slide 1 shows no photo, or one that was deleted: it waits until there is.
+  const first = photos.slides?.[0]?.photos
+  const explaining = callout && (first || photos.ready) && photos.room(0) !== 0 && !(first?.list.length && first.list.every((photo) => photos.isDeleted(photo.id))) ? callout : null
 
   return (
     <div className="flex flex-col gap-3">
@@ -97,6 +102,9 @@ export function SlideCards({ slides, onChange, readOnly, changed, before, target
                 onFocus={() => onTarget({ slide: index, part: 'slide' })}
                 className={`${FIELD} mt-1 text-ink ${mark(index, 'body')}`}
               />
+              {photos.room(index) === 0 ? (
+                <p className="mt-3 text-xs text-ink-muted">{[photoText('noSlot'), slide.photos?.list.length ? photoText('noSlotKept') : null].filter(Boolean).join(' ')}</p>
+              ) : (
               <div className="mt-3 flex gap-2.5 rounded-xl bg-zinc-50 px-3 py-2.5">
                 <ImageIcon size={16} className="mt-0.5 shrink-0 text-ink-muted" aria-hidden="true" />
                 <div className="min-w-0 flex-1">
@@ -114,10 +122,11 @@ export function SlideCards({ slides, onChange, readOnly, changed, before, target
                     className={`${FIELD} mt-0.5 text-ink ${mark(index, 'visual')}`}
                   />
                   </label>
-                  <SlidePhotoRow tools={photos} index={index} readOnly={readOnly} onLook={callout ?? undefined} />
-                  {index === 0 && callout && <PhotoCallout ai={!slide.photos?.list.length} onClose={callout} />}
+                  <SlidePhotoRow tools={photos} index={index} readOnly={readOnly} onLook={explaining ?? undefined} />
+                  {index === 0 && explaining && <PhotoCallout ai={!slide.photos?.list.length} onClose={explaining} />}
                 </div>
               </div>
+              )}
               {(problem || (blank && slides.length > 1)) && (
                 <p role={problem ? 'alert' : undefined} className={`mt-2 text-xs ${problem ? 'text-red-700' : 'text-ink-muted'}`}>{problem ?? t('blank')}</p>
               )}

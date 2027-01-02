@@ -23,12 +23,12 @@ export function AttachmentQuestion({ role, missed, disabled, onRole }: { role: A
   }, [missed])
   return (
     <fieldset ref={box} tabIndex={-1} disabled={disabled} className={`min-w-0 rounded-xl p-3 transition-shadow outline-none ${missed && !role ? 'bg-accent-soft ring-2 ring-accent' : 'bg-zinc-50'}`}>
-      <legend className="float-left mb-2 w-full text-sm font-semibold text-ink">{t('title')}</legend>
+      <legend className="float-left mb-2 w-full text-sm font-semibold text-ink">{t(missed && !role ? 'missed' : 'title')}</legend>
       <div className="clear-both grid gap-2 sm:grid-cols-3">
         {ATTACHMENT_ROLES.map((value) => {
           const Icon = ICONS[value]
           return (
-            <label key={value} className="relative flex cursor-pointer items-start gap-2.5 rounded-xl border border-hairline bg-white p-3 transition-colors hover:border-accent/30 has-checked:border-accent has-checked:ring-1 has-checked:ring-accent has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent has-disabled:cursor-default sm:flex-col">
+            <label key={value} className="relative flex cursor-pointer items-start gap-2.5 rounded-xl border border-hairline bg-white px-3 py-2.5 transition-colors hover:border-accent/30 has-checked:border-accent has-checked:ring-1 has-checked:ring-accent has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent has-disabled:cursor-default sm:flex-col">
               <span className="flex shrink-0 items-center justify-between sm:w-full">
                 <Icon size={18} className="text-accent" aria-hidden="true" />
                 <input type="radio" name={id} value={value} checked={role === value} onChange={() => onRole(value)} aria-describedby={`${id}-${value}`} className="size-4 accent-accent max-sm:absolute max-sm:top-3 max-sm:right-3" />

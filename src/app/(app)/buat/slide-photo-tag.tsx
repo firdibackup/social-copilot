@@ -4,8 +4,8 @@ import { MediaImage } from '@/components/media-image'
 import { SheetDialog } from './sheet-dialog'
 import { Thumbnail } from './thumbnail'
 
-/** 36 px high beside a mouse, 44 on a phone; a long name ends in dots and leaves room for "+ Foto". */
-export const TAG = 'inline-flex h-11 min-w-0 max-w-[calc(100%-82px)] items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:h-9 md:max-w-[22rem]'
+/** 36 px high beside a mouse, 44 on a phone; a long name ends in dots. */
+export const TAG = 'inline-flex h-11 min-w-0 max-w-full items-center gap-1.5 rounded-full border px-2.5 text-xs transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent md:h-9 md:max-w-[22rem]'
 
 const HOVER_MS = 300
 /** Long enough to move the cursor from the tag onto the preview. */
@@ -15,14 +15,24 @@ const GAP = 8
 const EDGE = 12
 
 export function TagImage({ id, src, large = false }: { id: string; src: string | null; large?: boolean }) {
-  const size = large ? 'max-h-[46dvh] min-h-56 w-full rounded-xl bg-zinc-50 object-contain md:max-h-64' : 'size-[34px] shrink-0 rounded-full object-cover md:size-7'
+  const size = large ? 'relative max-h-[46dvh] min-h-56 w-full rounded-xl object-contain md:max-h-64' : 'size-[34px] shrink-0 rounded-full object-cover md:size-7'
   if (id === 'attachment') return src ? <MediaImage src={src} alt="" className={size} /> : null
-  return <Thumbnail id={id} src={src ?? ''} size={large ? 640 : 96} className={size} />
+  if (!large) return <Thumbnail id={id} src={src ?? ''} size={96} className={size} />
+  // The tag's small picture is there already: it stands in until the large one is.
+  return (
+    <span className="relative block overflow-hidden rounded-xl bg-zinc-50">
+      <Thumbnail id={id} src={src ?? ''} size={96} eager className="absolute inset-0 size-full object-contain blur-[2px]" />
+      <Thumbnail id={id} src={src ?? ''} size={640} eager className={size} />
+    </span>
+  )
 }
 
 interface PhotoTagProps {
+  /** Product, place, …: said in the preview and to a screen reader, not on the tag. */
   kind: string | null
-  name: string | null
+  name: string
+  /** More photos stand beside this one: only its picture on a phone, and a short name on a laptop. */
+  several: boolean
   image: ReactNode
   large: ReactNode
   number: number
@@ -44,7 +54,7 @@ interface PhotoTagProps {
  * A photo on a slide, by name. Pointing at it or tabbing to it shows the picture beside it; a click or Enter keeps that
  * open and moves into it; on a phone a tap opens it from the bottom. Esc closes it and goes back to the tag.
  */
-export function PhotoTag({ kind, name, image, large, number, own, reason, warning, readOnly, releaseLabel, releaseNote, more, onLook, onChange, onRelease }: PhotoTagProps) {
+export function PhotoTag({ kind, name, several, image, large, number, own, reason, warning, readOnly, releaseLabel, releaseNote, more, onLook, onChange, onRelease }: PhotoTagProps) {
   const t = useTranslations('editor.slidePhotos')
   const [open, setOpen] = useState<'peek' | 'kept' | 'sheet' | null>(null)
   const tag = useRef<HTMLButtonElement>(null)
@@ -52,7 +62,6 @@ export function PhotoTag({ kind, name, image, large, number, own, reason, warnin
   const timer = useRef<ReturnType<typeof setTimeout>>(undefined)
   /** Focus coming back after Esc says nothing about wanting to see it again. */
   const quiet = useRef(false)
-  const title = name ?? kind ?? ''
 
   useEffect(() => () => clearTimeout(timer.current), [])
   const later = (ms: number, next: () => void) => {
@@ -117,13 +126,13 @@ export function PhotoTag({ kind, name, image, large, number, own, reason, warnin
     event.stopPropagation()
     close(true)
   }
-  const label = own ? t('labelMine', { number, name: title }) : t('labelAuto', { number, name: title })
+  const label = t(own ? 'labelMine' : 'labelAuto', { number, name: kind ? `${name} (${kind})` : name })
 
   const content = (
     <>
       {large}
-      <p className="mt-3 text-sm font-semibold break-words text-ink">{title}</p>
-      <p className="mt-0.5 text-xs text-ink-muted">{reason}</p>
+      <p className="mt-3 text-sm font-semibold break-words text-ink">{name}</p>
+      <p className="mt-0.5 text-xs text-ink-muted">{kind ? `${kind}. ${reason}` : reason}</p>
       {warning && <p className="mt-2 rounded-lg bg-amber-50 px-2.5 py-2 text-xs text-amber-900">{warning.text}</p>}
       {!readOnly && (
         <>
@@ -166,14 +175,12 @@ export function PhotoTag({ kind, name, image, large, number, own, reason, warnin
           // From the keyboard: on into the preview.
           if (event.detail === 0) requestAnimationFrame(() => card.current?.querySelector('button')?.focus())
         }}
-        className={`${TAG} pl-1.5 text-left ${warning ? 'border-hairline bg-zinc-100 text-ink-muted' : own ? 'border-accent/30 bg-accent-soft text-accent-deep' : 'border-hairline bg-white text-ink hover:border-zinc-400'}`}
+        title={several ? name : undefined}
+        className={`${TAG} text-left ${several ? 'w-11 shrink-0 justify-center px-0 md:w-auto md:max-w-[120px] md:pr-2.5 md:pl-1' : 'pl-1.5 md:max-w-[22rem]'} ${warning ? 'border-hairline bg-zinc-100 text-ink-muted' : own ? 'border-accent/30 bg-accent-soft text-accent-deep' : 'border-hairline bg-white text-ink hover:border-zinc-400'}`}
       >
         {image}
-        <span className="min-w-0 truncate">
-          {kind && <span className={own && !warning ? undefined : 'text-ink-muted'}>{kind}{name && ' · '}</span>}
-          {name && <span className="font-semibold">{name}</span>}
-        </span>
-        {warning ? <span className="shrink-0 text-ink-muted">{warning.short}</span> : !own && <span className="hidden shrink-0 text-ink-muted md:inline">{t('auto')}</span>}
+        <span className={`min-w-0 truncate font-semibold ${several ? 'hidden md:inline' : ''}`}>{name}</span>
+        {several ? null : warning ? <span className="shrink-0 text-ink-muted">{warning.short}</span> : !own && <span className="hidden shrink-0 text-ink-muted md:inline">{t('auto')}</span>}
       </button>
       {floating && (
         <div

@@ -50,11 +50,15 @@ export function useSlidePhotos({ slides, onChange, topic, writing, library, read
   if (slides && chosen?.writing !== writing) setChosen({ writing, texts: new Set(slides.map(slideSays)) })
 
   const [picking, setPicking] = useState<{ index: number; replace: string | null } | null>(null)
-  const [removed, setRemoved] = useState<{ index: number; before: ScriptPhotos; after: string } | null>(null)
+  const [last, setLast] = useState<{ did: 'put' | 'remove'; index: number; before: ScriptPhotos; after: string } | null>(null)
 
   const put = (index: number, list: ScriptPhoto[]) => {
     if (!shown) return
     onChange(shown.map((slide, at) => (at === index ? { ...slide, photos: { by: 'owner', list } } : slide)))
+  }
+  const settleText = (index: number) => {
+    const slide = shown?.[index]
+    if (slide && chosen) setChosen({ ...chosen, texts: new Set([...chosen.texts, slideSays(slide)]) })
   }
   const used = new Set((shown ?? []).flatMap((slide) => ids(slide.photos)))
 
@@ -74,25 +78,34 @@ export function useSlidePhotos({ slides, onChange, topic, writing, library, read
       return byId.get(betterPhoto(slide, groups, used) ?? '') ?? null
     },
     takeOffer: (index: number, id: string) => {
-      if (!shown) return
-      setRemoved(null)
+      const before = shown?.[index]?.photos
+      if (!shown || !before) return
       // Still the automatic choice: the next change of the text may offer another.
-      onChange(shown.map((slide, at) => (at === index ? { ...slide, photos: { by: 'auto', list: [original(id)] } } : slide)))
+      const photos: ScriptPhotos = { by: 'auto', list: [original(id)] }
+      setLast({ did: 'put', index, before, after: JSON.stringify(photos) })
+      settleText(index)
+      onChange(shown.map((slide, at) => (at === index ? { ...slide, photos } : slide)))
     },
+    /** The offer is turned down; another change of this text may bring the next one. */
+    keep: (index: number) => settleText(index),
     pick: (index: number, replace: string | null = null) => setPicking({ index, replace }),
     remove: (index: number, id: string) => {
       const before = shown?.[index]?.photos
       if (!before) return
       const list = before.list.filter((photo) => photo.id !== id)
-      setRemoved({ index, before, after: JSON.stringify({ by: 'owner', list }) })
+      setLast({ did: 'remove', index, before, after: JSON.stringify({ by: 'owner', list }) })
       put(index, list)
     },
-    /** The last photo taken off this slide can still come back. */
-    undo: (index: number): (() => void) | null => {
-      if (!shown || removed?.index !== index || JSON.stringify(shown[index]?.photos) !== removed.after) return null
-      return () => {
-        setRemoved(null)
-        onChange(shown.map((slide, at) => (at === index ? { ...slide, photos: removed.before } : slide)))
+    /** The last photo taken off this slide, or exchanged on it, can still come back. */
+    undo: (index: number): { did: 'put' | 'remove'; first: boolean; run: () => void } | null => {
+      if (!shown || last?.index !== index || JSON.stringify(shown[index]?.photos) !== last.after) return null
+      return {
+        did: last.did,
+        first: last.before.list.length === 0,
+        run: () => {
+          setLast(null)
+          onChange(shown.map((slide, at) => (at === index ? { ...slide, photos: last.before } : slide)))
+        },
       }
     },
     picker: {
@@ -103,7 +116,7 @@ export function useSlidePhotos({ slides, onChange, topic, writing, library, read
       choose: (id: string) => {
         if (!picking || !shown) return
         const list = shown[picking.index].photos?.list ?? []
-        setRemoved(null)
+        setLast(null)
         setPicking(null)
         if (list.some((photo) => photo.id === id)) return
         put(picking.index, picking.replace === null ? [...list, original(id)].slice(0, MAX_SLIDE_PHOTOS) : list.map((photo) => (photo.id === picking.replace ? original(id) : photo)))

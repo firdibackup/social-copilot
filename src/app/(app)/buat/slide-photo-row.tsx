@@ -1,12 +1,15 @@
-import { ImageOff, LoaderCircle, Sparkles, TriangleAlert } from 'lucide-react'
+import { LoaderCircle, Sparkles, TriangleAlert } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import { useRef } from 'react'
 import { photoKind } from './slide-photo-options'
 import { SaveAttachment } from './save-attachment'
 import { PhotoTag, TAG, TagImage } from './slide-photo-tag'
+import { Thumbnail } from './thumbnail'
 import type { SlidePhotos } from './use-slide-photos'
 
-/** The one line under a slide's picture instruction: the photo it will show, or that the AI draws it. */
+const LINE_BUTTON = 'min-h-11 text-sm font-semibold underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-accent md:min-h-8'
+
+/** The one line under a slide's picture instruction: the photo it will show, or that the AI draws it. Not for a slide whose design has no room for one. */
 export function SlidePhotoRow({ tools, index, readOnly, onLook }: { tools: SlidePhotos; index: number; readOnly: boolean; onLook?: () => void }) {
   const t = useTranslations('editor.slidePhotos')
   const add = useRef<HTMLButtonElement>(null)
@@ -15,14 +18,6 @@ export function SlidePhotoRow({ tools, index, readOnly, onLook }: { tools: Slide
   const list = photos?.list ?? []
   const room = tools.room(index)
 
-  if (room === 0) {
-    return (
-      <div className="mt-2">
-        <p className="flex"><span title={t('noSlotHint')} className={`${TAG} border-hairline bg-zinc-100 text-ink-muted`}><ImageOff size={15} aria-hidden="true" />{t('noSlot')}</span></p>
-        {list.length > 0 && <p className="mt-1.5 text-xs text-ink-muted">{t('noSlotKept')}</p>}
-      </div>
-    )
-  }
   if (!photos && !tools.ready) {
     return <p role="status" className="mt-2 flex h-11 items-center gap-2 text-xs text-ink-muted md:h-9"><LoaderCircle size={15} className="animate-spin" aria-hidden="true" />{t('loading')}</p>
   }
@@ -30,16 +25,17 @@ export function SlidePhotoRow({ tools, index, readOnly, onLook }: { tools: Slide
   const offer = readOnly ? null : tools.offer(index)
   const undo = readOnly ? null : tools.undo(index)
   const alive = list.filter((photo) => !tools.isDeleted(photo.id))
+  const several = list.length > 1
   return (
     <div className="mt-2">
-      <div className="flex flex-wrap items-center gap-2">
+      <div className="flex items-center gap-2">
         {list.map((photo) => {
           if (tools.isDeleted(photo.id)) {
             return (
-              <button key={photo.id} type="button" disabled={readOnly} onClick={() => tools.pick(index, photo.id)}
-                className={`${TAG} border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100`}>
+              <button key={photo.id} type="button" disabled={readOnly} onClick={() => tools.pick(index, photo.id)} aria-label={t('deleted')} title={t('deleted')}
+                className={`${TAG} border-amber-300 bg-amber-50 text-amber-900 hover:bg-amber-100 ${several ? 'w-11 shrink-0 justify-center px-0 md:w-auto md:max-w-[120px] md:px-2.5' : ''}`}>
                 <TriangleAlert size={15} className="shrink-0" aria-hidden="true" />
-                <span className="min-w-0 truncate underline underline-offset-2">{t('deleted')}</span>
+                <span className={`min-w-0 truncate underline underline-offset-2 ${several ? 'hidden md:inline' : ''}`}>{t('deleted')}</span>
               </button>
             )
           }
@@ -49,8 +45,9 @@ export function SlidePhotoRow({ tools, index, readOnly, onLook }: { tools: Slide
           const own = photos?.by === 'owner'
           return (
             <PhotoTag key={photo.id}
-              kind={attached ? t('attachment') : asset && (asset.group || asset.origin === 'ai') ? t(`kinds.${photoKind(asset)}`) : null}
-              name={attached ? null : (asset && tools.name(asset)) ?? t('photo')}
+              several={several}
+              kind={asset && (asset.group || asset.origin === 'ai') ? t(`kinds.${photoKind(asset)}`) : null}
+              name={attached ? t('attachment') : (asset && tools.name(asset)) ?? t('photo')}
               image={<TagImage id={photo.id} src={attached ? tools.attachment : asset?.url ?? null} />}
               large={<TagImage large id={photo.id} src={attached ? tools.attachment : asset?.url ?? null} />}
               number={number}
@@ -80,21 +77,25 @@ export function SlidePhotoRow({ tools, index, readOnly, onLook }: { tools: Slide
           </button>
         )}
       </div>
-      {!readOnly && list.length >= 3 && <p className="mt-1.5 text-xs text-ink-muted">{t('picker.max')}</p>}
+      {several && alive.length > room && <p className="mt-1.5 text-xs text-ink-muted">{t('noRoomRow', { number, count: room })}</p>}
       {list.length > 0 && alive.length === 0 && <p className="mt-1.5 text-xs text-ink-muted">{t('deletedNote')}</p>}
       {offer && (
-        <p className="mt-1 flex flex-wrap items-center gap-x-2 text-xs text-ink-muted">
-          <span className="min-w-0">{t(list.length > 0 ? 'offer' : 'offerNew', { name: tools.name(offer) ?? t('photo') })}</span>
-          <button type="button" onClick={() => tools.takeOffer(index, offer.id)} className="min-h-11 font-semibold text-accent underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-accent md:min-h-8">
-            {t(list.length > 0 ? 'offerYes' : 'offerNewYes')}
-          </button>
-        </p>
+        <div className="mt-2 flex items-start gap-2">
+          <Thumbnail id={offer.id} src={offer.url} size={96} className="size-7 shrink-0 rounded-lg object-cover" />
+          <div className="min-w-0 flex-1">
+            <p className="pt-1 text-sm leading-5 text-pretty text-ink">{t(list.length > 0 ? 'offer' : 'offerNew', { name: tools.name(offer) ?? t('photo') })}</p>
+            <p className="flex flex-wrap items-center gap-x-4">
+              <button type="button" onClick={() => tools.takeOffer(index, offer.id)} className={`${LINE_BUTTON} text-accent`}>{t(list.length > 0 ? 'offerYes' : 'offerNewYes')}</button>
+              <button type="button" onClick={() => tools.keep(index)} className={`${LINE_BUTTON} text-ink-muted`}>{t('keep')}</button>
+            </p>
+          </div>
+        </div>
       )}
       <p role="status" aria-live="polite" className={undo ? 'mt-1 flex flex-wrap items-center gap-x-2 text-xs text-ink-muted' : 'sr-only'}>
         {undo && (
           <>
-            <span>{t(list.length === 0 ? 'removed' : 'removedOne')}</span>
-            <button type="button" onClick={undo} className="min-h-11 font-semibold text-accent underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-accent md:min-h-8">{t('undo')}</button>
+            <span>{t(undo.did === 'put' ? (undo.first ? 'placed' : 'swapped') : list.length === 0 ? 'removed' : 'removedOne')}</span>
+            <button type="button" onClick={undo.run} className={`${LINE_BUTTON} text-accent`}>{t('undo')}</button>
           </>
         )}
       </p>

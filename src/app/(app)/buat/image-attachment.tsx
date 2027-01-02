@@ -173,7 +173,7 @@ export function AttachedImage({ attachment, note }: { attachment: ImageAttachmen
   return (
     <div className="mb-2 flex items-center gap-2">
       <span className="relative shrink-0">
-        <MediaImage src={attachment.image} alt={t('message6')} className="size-16 rounded-xl border border-hairline object-cover" />
+        <MediaImage src={attachment.image} alt={t('message6')} className="size-12 rounded-xl border border-hairline object-cover" />
         <button
           type="button"
           onClick={() => attachment.clear()}

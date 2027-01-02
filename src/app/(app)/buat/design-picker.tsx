@@ -117,10 +117,10 @@ export function useLookText() {
   }
 }
 
-/** The look in use, whichever tab is on show. */
+/** The look in use. */
 const lookOf = ({ choice, groups }: Pick<LookSource, 'choice' | 'groups'>) => (choice.mode === 'ai' ? aiTile(choice.style, groups) : choice.slug)
 
-/** The name of the design in use, for the sentence under the tabs. */
+/** The name of the design in use. */
 function useUsedName(source: LookSource): string {
   const { name, full } = useLookText()(source.choice.mode, lookOf(source), source)
   return full ?? name
@@ -176,28 +176,29 @@ interface PickerProps extends LookSource {
   /** The connected account; null while none is. */
   instagramUsername: string | null
   tint: BrandTint | null
+  /** The attached picture whose design is copied. */
+  attachedCover: string | null
   /** Picture size and logo, for Desain AI. */
   options: ReactNode
 }
 
 /**
  * "Pilih desain" on the page itself: the two ways to design as tabs, one tap each. Desain AI shows its three ways,
- * Template one row of covers. Opening a tab only looks; the design changes when a cover is tapped.
+ * Template one row of covers. Opening a tab uses it, with what was picked in it last.
  */
-export function DesignRow({ onChange, disabled, tabs, costs, onAll, acuan, instagramUsername, tint, options, ...source }: PickerProps & { onAll: () => void }) {
+export function DesignRow({ onChange, disabled, tabs, costs, onAll, acuan, instagramUsername, attachedCover, tint, options, ...source }: PickerProps & { onAll: () => void }) {
   const t = useTranslations('editor.design')
   const id = useId()
   const row = useRef<HTMLDivElement>(null)
   const { choice } = source
-  const { viewed } = tabs
-  const used = useUsedName(source)
-  const look = viewed === choice.mode ? lookOf(source) : null
+  const viewed = choice.mode
+  const look = lookOf(source)
   // Stays once added, so the row doesn't shift under the finger when another tile is picked.
   const [extra, setExtra] = useState(() => extraSet(choice.slug))
   const added = extraSet(choice.slug)
   if (added && added !== extra) setExtra(added)
   const looks = rowSets(extra)
-  const inRow = look !== null && looks.includes(look)
+  const inRow = looks.includes(look)
 
   useEffect(() => {
     const box = row.current
@@ -223,12 +224,12 @@ export function DesignRow({ onChange, disabled, tabs, costs, onAll, acuan, insta
         <h2 id={id} className="min-w-0 flex-1 text-base font-semibold text-ink">{t('choose')}</h2>
         <DifferenceButton tabs={tabs} id={id} />
       </div>
-      <div className="px-4 pt-0.5"><DesignTabs id={id} tabs={tabs} mode={choice.mode} used={used} costs={costs} disabled={disabled} /></div>
+      <div className="px-4 pt-0.5"><DesignTabs id={id} tabs={tabs} mode={viewed} onMode={(mode) => onChange({ mode })} costs={costs} disabled={disabled} /></div>
       </div>
       <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${viewed}`}>
         {viewed === 'ai' ? (
           <div className="px-4 pt-3">
-            <AiDesigns {...source} acuan={acuan} instagramUsername={instagramUsername} disabled={disabled} onChange={(style) => onChange({ mode: 'ai', style })}
+            <AiDesigns {...source} acuan={acuan} instagramUsername={instagramUsername} attachedCover={attachedCover} disabled={disabled} onChange={(style) => onChange({ mode: 'ai', style })}
               options={<><DesignColors choice={{ ...choice, mode: 'ai' }} onChange={onChange} tint={tint} suggested={source.suggested} disabled={disabled} />{options}</>} />
           </div>
         ) : (
@@ -282,7 +283,7 @@ export function DesignInUse({ onClick, disabled, attached, help, ...source }: Lo
 }
 
 /** Every design on one page, under the same two tabs. */
-export function DesignDialog({ open, onClose, onChange, disabled, tabs, costs, tint, acuan, instagramUsername, options, extraAction, ...source }: PickerProps & {
+export function DesignDialog({ open, onClose, onChange, disabled, tabs, costs, tint, acuan, instagramUsername, attachedCover, options, extraAction, ...source }: PickerProps & {
   open: boolean
   onClose: () => void
   /** Another way to begin, beside the templates. */
@@ -297,19 +298,18 @@ export function DesignDialog({ open, onClose, onChange, disabled, tabs, costs, t
     if (!open) dialog.current?.close()
   }, [open])
   const { choice } = source
-  const { viewed } = tabs
+  const viewed = choice.mode
   // The picked template is what the dialog opens on; without one, its top (never the colours below).
   useEffect(() => {
     if (!open) return
     if (body.current) body.current.scrollTop = 0
     dialog.current?.querySelector('[data-looks] [aria-checked=true]')?.scrollIntoView({ block: 'nearest' })
   }, [open, viewed])
-  const used = useUsedName(source)
-  const look = viewed === choice.mode ? lookOf(source) : null
+  const look = lookOf(source)
   // A single page would repeat on every slide; the editor's own gallery offers it.
   const sets = OFFERED_SETS.filter((set) => set.doc.pages.length > 1 && (!choice.kind || set.kinds.includes(choice.kind))).map((set) => set.slug)
   const looks: readonly string[] = [AUTO_TEMPLATE, ...sets]
-  const shown = look !== null && looks.includes(look)
+  const shown = looks.includes(look)
   return (
     <dialog ref={dialog} onClose={(event) => { if (event.target === event.currentTarget) onClose() }} aria-labelledby={`${id}-judul`}
       className="m-auto h-[min(54rem,calc(100%-2rem))] w-[min(66rem,calc(100%-2rem))] flex-col overflow-hidden rounded-2xl p-0 text-left backdrop:bg-[rgba(20,21,31,0.3)] backdrop:backdrop-blur-[2px] open:flex max-sm:m-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:rounded-none">
@@ -318,13 +318,13 @@ export function DesignDialog({ open, onClose, onChange, disabled, tabs, costs, t
         {open && <DifferenceButton tabs={tabs} id={id} />}
         <button type="button" onClick={() => dialog.current?.close()} aria-label={t('close')} className="-mr-2 flex size-11 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-zinc-100 hover:text-ink"><X size={18} aria-hidden="true" /></button>
       </div>
-      {open && <div className="shrink-0 border-b border-hairline px-4 py-3 sm:px-6"><DesignTabs id={id} tabs={tabs} mode={choice.mode} used={used} costs={costs} disabled={disabled} /></div>}
+      {open && <div className="shrink-0 border-b border-hairline px-4 py-3 sm:px-6"><DesignTabs id={id} tabs={tabs} mode={viewed} onMode={(mode) => onChange({ mode })} costs={costs} disabled={disabled} /></div>}
       <div ref={body} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 [scrollbar-width:thin] sm:p-6">
         {open && (
           <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${viewed}`} className="grid gap-6 md:grid-cols-[minmax(0,1fr)_15rem]">
             <div className="min-w-0 space-y-4">
               {viewed === 'ai' ? (
-                <AiDesigns {...source} acuan={acuan} instagramUsername={instagramUsername} disabled={disabled} onChange={(style) => onChange({ mode: 'ai', style })} options={null} />
+                <AiDesigns {...source} acuan={acuan} instagramUsername={instagramUsername} attachedCover={attachedCover} disabled={disabled} onChange={(style) => onChange({ mode: 'ai', style })} options={null} />
               ) : (
                 <>
                   <KindFilter value={choice.kind} onChange={(kind) => onChange(kindPatch(choice, kind))} disabled={disabled} />

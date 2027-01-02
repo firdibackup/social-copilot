@@ -40,6 +40,8 @@ type Sheet = 'posts' | 'account' | 'gallery' | 'size' | null
 
 interface AiDesignsProps extends LookSource {
   acuan: AcuanState
+  /** The attached picture whose design is copied; its row stands where the hint is. */
+  attachedCover: string | null
   /** The connected account; null while none is. */
   instagramUsername: string | null
   onChange: (style: AiStyle) => void
@@ -52,8 +54,9 @@ interface AiDesignsProps extends LookSource {
  * The tab Desain AI: an Instagram design first, then Carousely's examples, then a style. One choice across the three;
  * a tap on the one in use puts it back to Otomatis.
  */
-export function AiDesigns({ acuan, instagramUsername, onChange, disabled, options, ...source }: AiDesignsProps) {
+export function AiDesigns({ acuan, instagramUsername, attachedCover, onChange, disabled, options, ...source }: AiDesignsProps) {
   const t = useTranslations('editor.design.ways')
+  const attachedText = useTranslations('editor.design')
   const look = source.choice.mode === 'ai' ? aiTile(source.choice.style, source.groups) : null
   const textOf = useLookText()
   const nameOf = (item: string) => textOf('ai', item, source).name
@@ -81,7 +84,17 @@ export function AiDesigns({ acuan, instagramUsername, onChange, disabled, option
         <div className="flex flex-wrap items-start gap-x-3 gap-y-2">
           <div className="min-w-0 flex-1 basis-64">
             <h3 className="flex items-center gap-2 text-[15px] font-semibold text-ink"><InstagramIcon size={18} className="shrink-0 text-accent" />{t('ig.title')}</h3>
-            <p className="mt-1 text-[13px] leading-snug text-pretty text-ink-muted">{t('ig.hint')}</p>
+            {!attachedCover && <p className="mt-1 text-[13px] leading-snug text-pretty text-ink-muted">{t(acuan.loading || groups.length > 0 ? 'ig.hint' : 'ig.hintNone')}</p>}
+            {attachedCover && (
+              <p role="status" className="mt-2.5 flex items-center gap-3">
+                <span className="relative block shrink-0">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- a picture of this browser */}
+                  <img src={attachedCover} alt="" className="h-[50px] w-10 rounded-lg object-cover ring-2 ring-accent" />
+                  <span className="absolute -top-1.5 -right-1.5 flex size-[18px] items-center justify-center rounded-full bg-accent text-white ring-2 ring-white"><Check size={11} strokeWidth={3} aria-hidden="true" /></span>
+                </span>
+                <span className="min-w-0 text-sm font-bold text-ink">{attachedText('attached')}</span>
+              </p>
+            )}
           </div>
           {groups.length > 0 && <div className="flex gap-2 max-md:hidden">{account}{upload}</div>}
         </div>

@@ -127,27 +127,61 @@ export function FindIdeasButton() {
   )
 }
 
-export function DeleteIdeaButton({ id, hide, restore }: { id: string; hide: () => void; restore: () => void }) {
+/** How long a deleted idea can still come back. */
+const UNDO_MS = 7_000
+
+/**
+ * The ideas on their way out. Nothing is deleted before the time for Urungkan is over; the clock runs on when another
+ * page is opened, and a page closed earlier keeps the idea.
+ */
+export function useDeletedIdeas() {
   const t = useTranslations('editor.ideaButtons')
+  const [out, setOut] = useState<ReadonlyMap<string, 'undo' | 'gone'>>(new Map())
+  const timers = useRef(new Map<string, ReturnType<typeof setTimeout>>())
+  const mark = (id: string, next: 'undo' | 'gone' | null) => setOut((now) => {
+    const then = new Map(now)
+    if (next) then.set(id, next)
+    else then.delete(id)
+    return then
+  })
+  return {
+    state: (id: string) => out.get(id) ?? null,
+    remove: (id: string) => {
+      mark(id, 'undo')
+      timers.current.set(id, setTimeout(async () => {
+        mark(id, 'gone')
+        const error = await deleteIdeaAction(id).catch(() => t('message1'))
+        if (!error) return
+        mark(id, null)
+        await alertDialog({ title: t('message6'), description: error, tone: 'danger' })
+      }, UNDO_MS))
+    },
+    undo: (id: string) => {
+      clearTimeout(timers.current.get(id))
+      mark(id, null)
+    },
+  }
+}
 
-  const FAILED = t('message1')
+/** Where the idea stood: the way back. */
+export function DeletedIdea({ onUndo }: { onUndo: () => void }) {
+  const t = useTranslations('editor.ideaButtons')
+  return (
+    <p role="status" className="flex min-h-11 items-center gap-2 px-2 text-sm text-ink-muted">
+      {t('deleted')}
+      <button type="button" autoFocus onClick={onUndo} className="min-h-11 px-1 font-semibold text-accent underline-offset-2 hover:underline focus-visible:outline-2 focus-visible:outline-accent">{t('undo')}</button>
+    </p>
+  )
+}
 
-  const [pending, startTransition] = useTransition()
-
+export function DeleteIdeaButton({ onDelete }: { onDelete: () => void }) {
+  const t = useTranslations('editor.ideaButtons')
   return (
     <button
       type="button"
       aria-label={t('message5')}
-      disabled={pending}
-      onClick={() => startTransition(async () => {
-        hide()
-        const error = await deleteIdeaAction(id).catch(() => FAILED)
-        if (error) {
-          restore()
-          await alertDialog({ title: t('message6'), description: error, tone: 'danger' })
-        }
-      })}
-      className="absolute top-1/2 right-0 -translate-y-1/2 rounded-md p-1.5 text-ink-soft opacity-0 transition-opacity group-hover:opacity-100 hover:bg-zinc-100 hover:text-ink focus-visible:opacity-100 disabled:opacity-40"
+      onClick={onDelete}
+      className="absolute top-1/2 right-0 -translate-y-1/2 rounded-md p-1.5 text-ink-soft opacity-0 transition-opacity group-hover:opacity-100 hover:bg-zinc-100 hover:text-ink focus-visible:opacity-100 [@media(hover:none)]:opacity-100"
     >
       <X size={14} aria-hidden="true" />
     </button>

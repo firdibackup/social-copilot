@@ -349,7 +349,7 @@ export function ContentEditor({
   const groups = acuan.data?.groups ?? null
   const packs = acuan.data?.packs
   const ready = useMemo(() => readyExamples(packs ?? []), [packs])
-  const designTabs = useDesignTabs(scope, design.mode)
+  const designTabs = useDesignTabs(scope)
   const [designOpen, setDesignOpen] = useState(false)
   // The image that goes along: a template puts it on its cover, Desain AI and a slide change follow it.
   // It stays with an idea until its carousel is made, so it is still here after a reload.
@@ -1100,15 +1100,23 @@ export function ContentEditor({
         </div>
   )
   /** Another design picked while a picture is copied takes its place; only its colours or size leave the picture. */
+  const [copiedBefore, setCopiedBefore] = useState<string | null>(null)
   const pickDesign = (patch: Partial<typeof design>) => {
     const { mode, style, ...rest } = patch
     const replaces = mode === 'template' || rest.slug !== undefined || (style !== undefined && style !== COPIED_LOOK)
     if (copying && !replaces) return setDesign(rest)
-    if (copying) picture.setRole('read')
+    if (copying) {
+      picture.setRole('read')
+      if (mode === 'template') setCopiedBefore(picture.image)
+    } else if (mode === 'ai') {
+      // Back in Desain AI: the picture it copied before Template was opened, unless a design is picked instead.
+      if (!style && copiedBefore && copiedBefore === picture.image && picture.role === 'read') picture.setRole('design')
+      setCopiedBefore(null)
+    }
     setDesign(style === COPIED_LOOK ? { ...rest, ...(mode && { mode }) } : patch)
   }
-  const designProps = { ...designLook, acuan, instagramUsername: ownInstagram, tint, options: designOptions, onChange: pickDesign, disabled: busy !== null || mimoWorking, tabs: designTabs, costs: designCosts }
-  const designInUse = <DesignInUse {...designLook} choice={design} attached={copying && picture.image ? { cover: picture.image, onRemove: () => picture.setRole('read') } : null} help={cards ? <PhotoHelp /> : undefined} disabled={busy !== null || mimoWorking} onClick={() => { designTabs.view(copying ? 'ai' : design.mode); setDesignOpen(true) }} />
+  const designProps = { ...designLook, attachedCover: copying ? picture.image : null, acuan, instagramUsername: ownInstagram, tint, options: designOptions, onChange: pickDesign, disabled: busy !== null || mimoWorking, tabs: designTabs, costs: designCosts }
+  const designInUse = <DesignInUse {...designLook} choice={design} attached={copying && picture.image ? { cover: picture.image, onRemove: () => picture.setRole('read') } : null} help={cards ? <PhotoHelp /> : undefined} disabled={busy !== null || mimoWorking} onClick={() => { designTabs.opened(copying ? 'ai' : design.mode); setDesignOpen(true) }} />
   const designDialog = composing && (
     <DesignDialog
       {...designProps}
@@ -1314,7 +1322,7 @@ export function ContentEditor({
               {busy === null && (
                 <div className="flex flex-wrap items-center gap-2">
                   <button type="button" onClick={openPicker} className="min-h-10 rounded-full px-3 text-sm font-medium text-ink-muted transition-colors hover:bg-zinc-100 hover:text-ink">
-                    {t('message52')}
+                    {startText('ownImages')}
                   </button>
                 </div>
               )}
@@ -1482,7 +1490,6 @@ export function ContentEditor({
           )}
           picture={picture}
           photoNote={photoNote}
-          hint={templateMode && cards.some((slide) => slide.visual) ? designText('visualNote') : undefined}
           label={createLabel}
           blocked={scriptError ?? (short(createCost) ? SHORT : null)}
           busyLabel={busy}
