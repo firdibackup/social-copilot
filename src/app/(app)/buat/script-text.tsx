@@ -92,7 +92,8 @@ export function useScriptText(
   if (seenScript !== scriptKey) {
     setSeenScript(scriptKey)
     // Our own save coming back: the slides already say this, and replacing them would move the cursor and eat blank lines.
-    const same = idea?.script && script && scriptToText(idea.script) === scriptToText(script)
+    const same = idea?.script && script && scriptToText(idea.script) === scriptToText(script) &&
+      JSON.stringify(idea.script.map((slide) => slide.photos)) === JSON.stringify(script.map((slide) => slide.photos))
     if (idea?.script && version === savedVersion && !same) setSlides(idea.script)
   }
   const unsaved = idea !== null && slides !== null && version !== savedVersion

@@ -119,7 +119,7 @@ export async function makeScheduleImagesAction(sessionId: string, messageId: str
     if ((current.imageCost ?? Infinity) > remaining) return t('quota')
     const density = job?.payload.density ?? await getDensityDefault(userId, accountId)
     const request = bulkContentRequest({ title: idea.title, slides: idea.script.length, pillarId: idea.pillarId }, idea.id, density)
-    await enqueueContentJob(userId, accountId, idea.id, idea.id, 'content', { request, script: idea.script, attachmentPath: null }, locale)
+    await enqueueContentJob(userId, accountId, idea.id, idea.id, 'content', { request, script: idea.script, attachmentPath: idea.attachment?.path ?? null, attachmentRole: idea.attachment?.role ?? null }, locale)
     refresh()
     return null
   } catch (error) {

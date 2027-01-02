@@ -12,7 +12,7 @@ import { IDEA_MAX_LENGTH } from '@/lib/content-ai'
 import { enqueueContentJob, getContentJob, getContentJobByKey } from '@/lib/content-jobs'
 import { isTextDensity } from '@/lib/density-options'
 import { describeError } from '@/lib/errors'
-import { addBriefedIdea } from '@/lib/ideas'
+import { addBriefedIdea, getIdea, setIdeaAttachment } from '@/lib/ideas'
 import { instagramLoginMessage } from '@/lib/instagram-login'
 import { docAssetIds, parseLayerDoc, type LayerDoc } from '@/lib/layer-doc'
 import { isUuid } from '@/lib/params'
@@ -160,14 +160,16 @@ export async function startTemplateAction(input: {
       const title = clip(text.split('\n', 1)[0].trim(), IDEA_MAX_LENGTH)
       ideaId = await addBriefedIdea(userId, accountId, title, text === title ? '' : clip(text, 2000))
     }
+    const attachmentRole = photo ? (await getIdea(userId, ideaId))?.attachment?.role ?? null : null
     const attachmentPath = photo ? await saveAttachment(userId, photo) : null
     const postId = await enqueueContentJob(userId, accountId, requestKey, ideaId, 'content',
-      { template, script: scripted?.script, density, ...(attachmentPath ? { attachmentPath } : {}) }, locale)
+      { template, script: scripted?.script, density, ...(attachmentPath ? { attachmentPath, attachmentRole } : {}) }, locale)
     // The same Buat sent twice at once keeps the first one's image; this one is unused.
     if (attachmentPath) {
       try {
         const job = await getContentJob(userId, postId)
         if (job && job.payload.attachmentPath !== attachmentPath) await removeAttachment(attachmentPath)
+        else await setIdeaAttachment(userId, ideaId, { path: attachmentPath, role: attachmentRole })
       } catch (error) { console.error('[template] lampiran antrean gagal dibersihkan:', describeError(error)) }
     }
     revalidatePath('/buat', 'layout')

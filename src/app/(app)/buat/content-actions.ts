@@ -8,7 +8,9 @@ import { refresh } from 'next/cache'
 import { aiErrorMessage, AiLimitError, loadBrandContext, trialCredits, TrialLimitError } from '@/lib/ai'
 import { trialLimits } from '@/lib/app-settings'
 import { getContentLanguage } from '@/lib/brand'
-import { readAttachment, removeAttachment, saveAttachment } from '@/lib/attachments'
+import { readAttachment, readPicture, removeAttachment, removeUnusedAttachment, saveAttachment } from '@/lib/attachments'
+import { readAttachmentRole } from '@/lib/attachment-options'
+import { listProductGroups } from '@/lib/assets'
 import { requireAccount } from '@/lib/auth'
 import { lengthOf } from '@/lib/brand-options'
 import { trialLimitMessage } from '@/lib/billing-options'
@@ -22,11 +24,12 @@ import { isTextDensity } from '@/lib/density-options'
 import { getDensityDefault } from '@/lib/density'
 import { describeError } from '@/lib/errors'
 import { GenerationCancelled } from '@/lib/generation-cancellation'
-import { addBriefedIdea, deleteIdea, saveIdeaScript } from '@/lib/ideas'
+import { addBriefedIdea, deleteIdea, getIdea, saveIdeaScript, setIdeaAttachment } from '@/lib/ideas'
 import { enqueueIdeaJob, getActiveIdeaJob, getIdeaJob, type IdeaJobState } from '@/lib/idea-jobs'
 import { instagramLoginMessage } from '@/lib/instagram-login'
 import { isUuid } from '@/lib/params'
-import { parseScript, scriptHeadline } from '@/lib/script-options'
+import { parseScript, scriptHeadline, type ScriptSlide } from '@/lib/script-options'
+import { matchScriptPhotos } from '@/lib/slide-photos'
 import {
   ContentError,
   deletePost,
@@ -113,15 +116,18 @@ export async function createContentAction(input: unknown): Promise<CreateResult>
     if (maxSlides !== null && request.slides > maxSlides) return { error: t('trialSlides', { count: maxSlides }) }
     const attachment = await readAttachment(isObject(input) ? input.attachment : null)
     if (attachment && 'error' in attachment) return attachment
+    const attachmentRole = !attachment ? null : readAttachmentRole(isObject(input) ? input.attachmentRole : null)
+      ?? (request.ideaId ? (await getIdea(userId, request.ideaId))?.attachment?.role : null) ?? null
     const attachmentPath = attachment ? await saveAttachment(userId, attachment) : null
     const postId = await enqueueContentJob(userId, accountId, requestKey, request.ideaId, 'content', {
-      request, script, attachmentPath,
+      request, script, attachmentPath, attachmentRole,
     }, locale)
     // A concurrent request may have won with a different attachment; remove only this unused upload.
     if (attachmentPath) {
       try {
         const job = await getContentJob(userId, postId)
         if (job && job.payload.attachmentPath !== attachmentPath) await removeAttachment(attachmentPath)
+        else if (request.ideaId) await setIdeaAttachment(userId, request.ideaId, { path: attachmentPath, role: attachmentRole })
       } catch (error) { console.error('[buat] lampiran antrean gagal dibersihkan:', describeError(error)) }
     }
     return { postId }
@@ -356,16 +362,56 @@ export async function startScriptAction(input: unknown): Promise<{ postId: strin
   const first = parsed ? scriptHeadline(parsed.script[0]) : topic
   const title = truncate(first.split('\n', 1)[0].trim(), IDEA_MAX_LENGTH)
   if (!title) return { error: t('topicMissing') }
+  let path: string | null = null
   try {
     // The trial covers a finished carousel, not a script written on its own.
     if (!parsed && (await trialCredits(userId)) !== null) return { error: trialLimitMessage(locale) }
-    const ideaId = await addBriefedIdea(userId, accountId, title, parsed || topic === title ? '' : truncate(topic, IDEA_BRIEF_MAX))
+    const picture = await readPicture(isObject(input) ? input.attachment : null)
+    if (picture && 'error' in picture) return picture
+    path = picture ? await saveAttachment(userId, picture) : null
+    const ideaId = await addBriefedIdea(userId, accountId, title, parsed || topic === title ? '' : truncate(topic, IDEA_BRIEF_MAX), null, path ? { path, role: null } : null)
+    path = null
     if (!parsed) return await generateScriptAction(ideaId)
-    await saveIdeaScript(userId, ideaId, parsed.script)
+    await saveIdeaScript(userId, ideaId, await withMatchedPhotos(userId, accountId, parsed.script, title))
     return { ideaId }
   } catch (error) {
+    if (path) await removeAttachment(path)
+    if (error instanceof StorageFullError) return { error: storageFullMessage(locale) }
+    if (error instanceof FileTooLargeError) return { error: error.message }
     console.error('[buat] skrip baru gagal dimulai:', describeError(error))
     return { error: aiErrorMessage(error) }
+  }
+}
+
+/** The photos a pasted script's slides would show; without the library the slides simply have none yet. */
+async function withMatchedPhotos(userId: string, accountId: string, script: ScriptSlide[], topic: string): Promise<ScriptSlide[]> {
+  try {
+    return matchScriptPhotos(script, await listProductGroups(userId, accountId), topic)
+  } catch (error) {
+    console.error('[buat] foto untuk skrip gagal dipilih:', describeError(error))
+    return script
+  }
+}
+
+/** The picture beside an idea that has no carousel yet: kept with it, so the script and Mimo see it after a reload too. */
+export async function setIdeaPictureAction(input: unknown): Promise<ActionError> {
+  const t = await getTranslations('editor.contentActions')
+  const { userId } = await requireAccount()
+  const { ideaId, image } = isObject(input) ? input : {}
+  if (!isUuid(ideaId)) return t('message14')
+  let path: string | null = null
+  try {
+    const picture = await readPicture(image)
+    if (picture && 'error' in picture) return picture.error
+    path = picture ? await saveAttachment(userId, picture) : null
+    await setIdeaAttachment(userId, ideaId, path ? { path, role: null } : null)
+    return null
+  } catch (error) {
+    if (path) await removeAttachment(path)
+    if (error instanceof StorageFullError) return storageFullMessage(await getLocale())
+    if (error instanceof FileTooLargeError) return error.message
+    console.error('[buat] lampiran ide gagal disimpan:', describeError(error))
+    return aiErrorMessage(error)
   }
 }
 
@@ -387,7 +433,7 @@ export async function deleteDraftAction(postId: unknown): Promise<ActionError> {
     }
     if (!(await deletePost(userId, postId))) return t('message19')
     if (job?.payload.attachmentPath) {
-      try { await removeAttachment(job.payload.attachmentPath) }
+      try { await removeUnusedAttachment(userId, job.payload.attachmentPath) }
       catch (error) { console.error('[buat] lampiran draft gagal dibersihkan:', describeError(error)) }
     }
   } catch (error) {

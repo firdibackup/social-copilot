@@ -17,6 +17,7 @@ import { InstagramIcon, ThreadsIcon } from '@/components/platform-icons'
 import { PostStatusBadge } from '@/components/post-status-badge'
 import { isStorageFull, STORAGE_CLEANUP_HREF, useStorageFull } from '@/components/storage-full'
 import type { Asset } from '@/lib/assets'
+import { PICTURE_UNREADABLE } from '@/lib/attachment-options'
 import type { BrandColor } from '@/lib/brand-options'
 import { aiTemplateCost, contentCost as totalContentCost, formatCreditShare } from '@/lib/billing-options'
 import type { BillingCatalog } from '@/lib/billing-catalog-options'
@@ -45,6 +46,7 @@ import { AUTO_SLIDES, BOOST_TEMPLATE, type IdeaShape } from '@/lib/template-pick
 import { BoostSourceLink, BoostStory } from './boost-story'
 import { Composer } from './composer'
 import { CreateBar } from './create-bar'
+import { useFirstSlideInSight } from './first-slide'
 import { useImageAttachment } from './image-attachment'
 import { LastChange, MimoPanel, MimoSheet, useMimoChat } from './mimo-panel'
 import { SlideCards } from './slide-cards'
@@ -60,6 +62,7 @@ import {
   retrySlideEditAction,
   retryContentJobAction,
   saveContentAction,
+  setIdeaPictureAction,
   startScriptAction,
 } from './content-actions'
 import { ITEM, MenuPopover, MoreMenu } from './more-menu'
@@ -232,6 +235,7 @@ export function ContentEditor({
   const startText = useTranslations('editor.start')
   const mimoText = useTranslations('editor.mimoChat')
   const locale = useLocale()
+  const jobError = (error: string | null) => error === PICTURE_UNREADABLE ? mimoText('pictureUnreadable') : error
 
   const SHORT = t('message1')
 
@@ -333,7 +337,18 @@ export function ContentEditor({
   const designTabs = useDesignTabs(scope, design.mode)
   const [designView, setDesignView] = useState<'all' | 'examples' | null>(null)
   // The image that goes along: a template puts it on its cover, Desain AI and a slide change follow it.
-  const picture = useImageAttachment(carriedImages.get(job?.post_id ?? '') ?? carriedImages.get(idea?.id ?? '') ?? null)
+  // It stays with an idea until its carousel is made, so it is still here after a reload.
+  const pictureOf = post ? null : idea?.id ?? null
+  const picture = useImageAttachment(carriedImages.get(job?.post_id ?? '') ?? carriedImages.get(idea?.id ?? '') ?? null, {
+    stored: pictureOf && idea?.attachment ? `/api/content/idea-picture?id=${pictureOf}` : null,
+    onChange: (image) => {
+      if (!pictureOf) return
+      carriedImages.clear()
+      void setIdeaPictureAction({ ideaId: pictureOf, image }).catch(() => FAILED).then((error) => {
+        if (error && !storageFull(error)) setNotice({ tone: 'error', text: error })
+      })
+    },
+  })
   const tint = useMemo(() => brandTint(brandColors), [brandColors])
   // A new Instagram post is drawn from a Carousely template unless the owner chose Desain AI.
   const templateMode = showAcuan && design.mode === 'template'
@@ -820,7 +835,7 @@ export function ContentEditor({
       return false
     }
     setBusy(startText('writing'))
-    const result = await startScriptAction({ topic: text, script: script?.script ?? null }).catch(() => ({ error: FAILED }))
+    const result = await startScriptAction({ topic: text, script: script?.script ?? null, attachment: image }).catch(() => ({ error: FAILED }))
     setBusy(null)
     if ('error' in result) {
       if (!storageFull(result.error)) setNotice({ tone: 'error', text: result.error })
@@ -885,14 +900,17 @@ export function ContentEditor({
   const unwritten = composing && !cards && job?.kind === 'script'
   const starting = composing && !cards && !unwritten && !boost
 
+  const { page, noticeScroll } = useFirstSlideInSight(draft.writing, cards !== null)
+
   const openImage = current?.kind === 'image' ? current.media : null
   const [touched, setTouched] = useState<ChatTarget | null>(null)
   const target = cards && touched && touched.slide < cards.length ? touched : null
   const chat = useMimoChat({
     target,
+    picture: reel ? null : picture.image,
     about: post?.id ?? idea?.id ?? 'baru',
     context: () => post
-      ? { postId: post.id, caption, assetId: openImage?.assetId ?? null, hasImage: picture.image !== null, reel: reel !== null }
+      ? { postId: post.id, caption, assetId: openImage?.assetId ?? null, reel: reel !== null }
       : { ideaId: idea?.id ?? null, slides: draft.slides ?? [] },
     apply: (answer) => {
       if (!post) {
@@ -956,7 +974,7 @@ export function ContentEditor({
       onClose={sheet ? closeMimo : undefined}
     />
   ) : (
-    <MimoPanel trial={trial !== null} chat={chat} mode="script" blocked={busy} slides={cards ?? []} target={target} onUntarget={() => setTouched(null)} onSlides={draft.setSlides} onClose={sheet ? closeMimo : undefined} />
+    <MimoPanel trial={trial !== null} chat={chat} mode="script" blocked={busy} slides={cards ?? []} attachment={picture} target={target} onUntarget={() => setTouched(null)} onSlides={draft.setSlides} onClose={sheet ? closeMimo : undefined} />
   )
 
   const designLook = { choice: design, examples, ready, suggested: pickTemplate({ ...design, slug: AUTO_TEMPLATE }), brand: templateBrand }
@@ -1093,7 +1111,7 @@ export function ContentEditor({
 
   const main = (
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
-      <div className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 md:px-8">
+      <div ref={page} onScroll={noticeScroll} className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 md:px-8">
         <div className="mx-auto flex max-w-[680px] flex-col gap-4 pb-6">
           <Link href="/buat" className="inline-flex min-h-10 items-center gap-1 self-start text-sm text-ink-muted xl:hidden">
             <ArrowLeft size={16} aria-hidden="true" />
@@ -1215,7 +1233,7 @@ export function ContentEditor({
                   </MenuPopover>
                 </div>
               </div>
-              {job?.status === 'failed' && job.error && <Notice tone="warning">{job.error}</Notice>}
+              {job?.status === 'failed' && job.error && <Notice tone="warning">{jobError(job.error)}</Notice>}
               {/* A phone keeps its first slide in sight: there the bar below has the design. */}
               <DesignRow {...designRow} className="hidden [@media(min-width:48rem)_and_(min-height:38rem)]:block" />
               <SlideCards slides={cards} onChange={draft.setSlides} readOnly={busy !== null || mimoWorking} changed={mimoChanged} before={lastTurn?.slides?.before ?? cards} target={target} onTarget={setTouched} />
@@ -1289,7 +1307,7 @@ export function ContentEditor({
                   />
                 ) : job?.kind === 'content' && job.status !== 'ready' ? (
                   <span role="status" className="flex flex-col items-center gap-3">
-                    {job.status === 'cancelled' ? t('message53') : job.error}
+                    {job.status === 'cancelled' ? t('message53') : jobError(job.error)}
                     {(job.status === 'failed' || job.status === 'cancelled') && (
                       <span className="flex flex-wrap items-center justify-center gap-3">
                       {isStorageFull(job.error) && (
@@ -1308,7 +1326,7 @@ export function ContentEditor({
                   t('message57')
                 ) : (
                   <span className="flex flex-col items-center gap-3">
-                    {job?.status === 'cancelled' ? t('message59') : job?.status === 'failed' ? job.error : boost && templateMode ? designText('boostNote') : null}
+                    {job?.status === 'cancelled' ? t('message59') : job?.status === 'failed' ? jobError(job.error) : boost && templateMode ? designText('boostNote') : null}
                     {unwritten && busy === null && (
                       <span className="flex flex-wrap items-center justify-center gap-3">
                         <button type="button" className="underline" onClick={() => void draft.write()}>{t('message36')}</button>

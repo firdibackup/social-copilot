@@ -6,6 +6,7 @@ import { useEffect, useRef } from 'react'
 import { MAX_SLIDES } from '@/lib/image-options'
 import type { ChatTarget } from '@/lib/buat-chat-options'
 import { slideProblem, type ScriptSlide } from '@/lib/script-options'
+import { FIRST_SLIDE } from './first-slide'
 import { isBlankSlide } from './script-text'
 
 const FIELD = 'block w-full resize-none border-0 p-0 text-base leading-relaxed [field-sizing:content] placeholder:text-ink-soft focus:outline-none md:text-sm'
@@ -50,7 +51,8 @@ export function SlideCards({ slides, onChange, readOnly, changed, before, target
           return (
             <li
               key={index}
-              className={`rounded-2xl border bg-white p-4 transition-colors ${target?.slide === index ? 'border-accent' : 'border-hairline focus-within:border-zinc-400'}`}
+              {...(index === 0 && { [FIRST_SLIDE]: '' })}
+              className={`scroll-mt-3 rounded-2xl border bg-white p-4 transition-colors ${target?.slide === index ? 'border-accent' : 'border-hairline focus-within:border-zinc-400'}`}
             >
               <div className="flex min-h-10 items-center gap-2 md:min-h-8">
                 <h3 className="text-xs font-semibold text-accent">Slide {number}</h3>

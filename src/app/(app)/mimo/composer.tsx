@@ -2,8 +2,8 @@
 
 import { useTranslations, useLocale } from 'next-intl'
 
-import { FileText, Image as ImageIcon, Lock, Paperclip, Send, X } from 'lucide-react'
-import { useEffect, useRef, useState, type ChangeEvent, type KeyboardEvent } from 'react'
+import { FileText, Lock, Paperclip, Send, X } from 'lucide-react'
+import { useEffect, useRef, useState, type ChangeEvent, type ClipboardEvent, type KeyboardEvent } from 'react'
 import {
   ATTACHMENT_ACCEPT,
   attachmentsProblem,
@@ -14,7 +14,9 @@ import {
 import { toReferenceJpeg } from '@/lib/image'
 import { MIMO_SENT_EVENT } from '@/lib/mascot-expression'
 import { joinCarried } from '@/lib/mimo-carry'
+import { GrowingTextarea } from '@/components/growing-textarea'
 import { MimoMascot } from '@/components/mimo-mascot'
+import { pastedImage } from '@/lib/paste'
 import { formatBytes } from './cards'
 
 const ICON_BUTTON =
@@ -31,6 +33,8 @@ export interface Draft {
 interface Attachment {
   file: File
   kind: AttachmentKind
+  /** A picture as it stands small in the box. */
+  preview: string | null
 }
 
 interface ChatComposerProps {
@@ -44,10 +48,12 @@ interface ChatComposerProps {
   draft: Draft | null
 }
 
-/** Images go as small JPEGs, like design references: the AI needs no more, and the request stays small. */
+/** The long side a picture is sent at: fine print and prices in it stay readable, and the request stays small. */
+const SENT_EDGE = 1600
+
 async function shrink(attachment: Attachment, fallbackName: string): Promise<File> {
   if (attachment.kind !== 'image') return attachment.file
-  const { blob } = await toReferenceJpeg(attachment.file)
+  const { blob } = await toReferenceJpeg(attachment.file, SENT_EDGE)
   const name = attachment.file.name.replace(/\.[^.]+$/, '') || fallbackName
   return new File([blob], `${name}.jpg`, { type: 'image/jpeg' })
 }
@@ -84,22 +90,38 @@ export function ChatComposer({ busy, deepSearch, researchDaily, onToggleDeepSear
   function pick(event: ChangeEvent<HTMLInputElement>) {
     const files = Array.from(event.target.files ?? [])
     event.target.value = ''
-    const next = [...attachments]
+    add(files)
+  }
+
+  function onPaste(event: ClipboardEvent<HTMLTextAreaElement>) {
+    const image = pastedImage(event)
+    if (!image || disabled) return
+    event.preventDefault()
+    add([image])
+  }
+
+  function remove(taken: Attachment) {
+    forget([taken])
+    setAttachments((current) => current.filter((attachment) => attachment !== taken))
+  }
+
+  function add(files: File[]) {
+    const fresh: { file: File; kind: AttachmentKind }[] = []
     for (const file of files) {
       const check = checkAttachment(file, locale)
       if ('error' in check) {
         setProblem(check.error)
         return
       }
-      next.push({ file, kind: check.kind })
+      fresh.push({ file, kind: check.kind })
     }
-    const tooMany = attachmentsProblem(next.map((attachment) => attachment.kind), locale)
+    const tooMany = attachmentsProblem([...attachments, ...fresh].map((attachment) => attachment.kind), locale)
     if (tooMany) {
       setProblem(tooMany)
       return
     }
     setProblem(null)
-    setAttachments(next)
+    setAttachments([...attachments, ...fresh.map((one) => ({ ...one, preview: one.kind === 'image' ? URL.createObjectURL(one.file) : null }))])
   }
 
   async function submit() {
@@ -121,7 +143,8 @@ export function ChatComposer({ busy, deepSearch, researchDaily, onToggleDeepSear
     const sentAttachments = attachments
     setText('')
     setAttachments([])
-    if (!(await onSend(sent.trim(), files))) {
+    if (await onSend(sent.trim(), files)) forget(sentAttachments)
+    else {
       // Not sent: give the owner their message back.
       setText((current) => current || sent)
       setAttachments((current) => (current.length > 0 ? current : sentAttachments))
@@ -139,30 +162,27 @@ export function ChatComposer({ busy, deepSearch, researchDaily, onToggleDeepSear
     <div data-tour="mimo-tulis" className="space-y-2">
       <div className="flex items-end gap-2.5">
       {/* Mimo listens beside the box: its face follows what is typed, and it cheers when the message goes. */}
-      <MimoMascot size={40} composer mood={busy ? 'thinking' : 'idle'} className="mb-1 shrink-0" />
+      <MimoMascot size={40} composer mood={busy ? 'thinking' : 'idle'} className="mb-1 shrink-0 max-sm:hidden" />
       <div className="min-w-0 flex-1 rounded-xl border border-hairline bg-paper focus-within:border-zinc-400">
         {attachments.length > 0 && (
-          <ul className="flex flex-wrap gap-1.5 px-3 pt-3">
+          <ul className="flex flex-wrap items-end gap-3 px-3 pt-4">
             {attachments.map((attachment, index) => (
-              <AttachmentChip
-                key={`${attachment.file.name}-${index}`}
-                attachment={attachment}
-                onRemove={() => setAttachments(attachments.filter((_, at) => at !== index))}
-              />
+              <Attached key={`${attachment.file.name}-${index}`} attachment={attachment} onRemove={() => remove(attachment)} />
             ))}
           </ul>
         )}
-        <textarea
+        <GrowingTextarea
           ref={field}
           value={text}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={onKeyDown}
+          onPaste={onPaste}
           rows={2}
           maxLength={MESSAGE_MAX_LENGTH}
           placeholder={t('placeholder')}
           aria-label={t('message')}
           data-mimo-field=""
-          className="block max-h-48 min-h-[3.5rem] w-full resize-y bg-transparent px-3 pt-3 text-sm text-ink placeholder:text-ink-soft focus:outline-none"
+          className="block w-full bg-transparent px-3 pt-3 pb-1 text-base leading-6 text-ink placeholder:text-ink-soft focus:outline-none"
         />
         <div className="flex items-center gap-2 px-2 pt-1 pb-2">
           <input ref={picker} type="file" accept={ATTACHMENT_ACCEPT} multiple onChange={pick} className="hidden" />
@@ -222,18 +242,33 @@ export function ChatComposer({ busy, deepSearch, researchDaily, onToggleDeepSear
   )
 }
 
-function AttachmentChip({ attachment, onRemove }: { attachment: Attachment; onRemove: () => void }) {
+/** The browser keeps a picture's preview until it is told to let go. */
+function forget(gone: Attachment[]) {
+  for (const { preview } of gone) if (preview) URL.revokeObjectURL(preview)
+}
+
+function Attached({ attachment, onRemove }: { attachment: Attachment; onRemove: () => void }) {
   const t = useTranslations('mimo.composer')
   const locale = useLocale()
-  const Icon = attachment.kind === 'pdf' ? FileText : ImageIcon
+  if (attachment.preview) {
+    return (
+      <li className="relative">
+        {/* eslint-disable-next-line @next/next/no-img-element -- a local preview; the optimizer cannot load a blob URL */}
+        <img src={attachment.preview} alt={attachment.file.name} className="size-16 rounded-xl border border-hairline object-cover" />
+        <button
+          type="button"
+          onClick={onRemove}
+          aria-label={t('remove', { name: attachment.file.name })}
+          className="absolute -top-2 -right-2 inline-flex size-6 items-center justify-center rounded-full bg-ink text-white shadow-sm after:absolute after:-inset-2"
+        >
+          <X size={13} aria-hidden="true" />
+        </button>
+      </li>
+    )
+  }
   return (
     <li className="inline-flex max-w-full items-center gap-2 rounded-lg border border-hairline bg-zinc-50 py-1 pr-1 pl-2 text-xs text-ink">
-      <Icon
-        size={14}
-        strokeWidth={1.75}
-        className={attachment.kind === 'pdf' ? 'shrink-0 text-red-600' : 'shrink-0 text-accent'}
-        aria-hidden="true"
-      />
+      <FileText size={14} strokeWidth={1.75} className="shrink-0 text-red-600" aria-hidden="true" />
       <span className="max-w-[12rem] truncate font-medium">{attachment.file.name}</span>
       <span className="shrink-0 text-ink-muted">{formatBytes(attachment.file.size, locale)}</span>
       <button

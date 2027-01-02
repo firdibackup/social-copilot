@@ -6,6 +6,7 @@ import { Check, History, LoaderCircle } from 'lucide-react'
 import { useQueryClient } from '@tanstack/react-query'
 import { useRouter } from 'next/navigation'
 import { memo, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { useAboveKeyboard } from '@/components/growing-textarea'
 import { Notice } from '@/components/notice'
 import { isTrialLimit, showUpgradeDialog } from '@/components/upgrade-dialog'
 import { MimoMascot } from '@/components/mimo-mascot'
@@ -106,6 +107,8 @@ export function MimoChat({ sessionId, messages, activeJob, products, defaultDens
   /** The conversation a first message just opened: its cards work before the page has loaded it. */
   const [startedId, setStartedId] = useState<string | null>(null)
   const scroller = useRef<HTMLDivElement>(null)
+  const writing = useRef<HTMLDivElement>(null)
+  useAboveKeyboard(writing)
   const atBottom = useRef(true)
   /** Makes a repeated shortcut draft count again (Draft.at). */
   const shortcutDrafts = useRef(0)
@@ -369,7 +372,7 @@ export function MimoChat({ sessionId, messages, activeJob, products, defaultDens
         </div>
       </div>
 
-      <div className="shrink-0 border-t border-hairline bg-paper">
+      <div ref={writing} className="shrink-0 border-t border-hairline bg-paper">
         <div className="mx-auto w-full max-w-3xl space-y-2 px-4 pt-3 pb-4">
           {context && context !== 'empty' && (
             <SuggestedPrompts

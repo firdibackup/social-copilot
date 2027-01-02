@@ -1,7 +1,8 @@
 'use client'
 
 import type { ReactNode, Ref } from 'react'
-import { pastedImage, type ImageAttachment } from './image-attachment'
+import { pastedImage } from '@/lib/paste'
+import type { ImageAttachment } from './image-attachment'
 
 interface TopicTextProps {
   text: string

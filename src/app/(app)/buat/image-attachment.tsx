@@ -2,7 +2,7 @@
 
 import { ImagePlus, LoaderCircle, X } from 'lucide-react'
 import { createTranslator, useLocale, useTranslations } from 'next-intl'
-import { useRef, useState, type ClipboardEvent } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import enMessages from '@/../messages/en/editor.json'
 import idMessages from '@/../messages/id/editor.json'
 import { MediaImage } from '@/components/media-image'
@@ -16,31 +16,71 @@ async function toAttachment(file: File, locale: Locale = 'id'): Promise<string> 
   const t = createTranslator({ locale, messages: locale === 'en' ? enMessages : idMessages, namespace: 'composer' })
 
   const { blob } = await toReferenceJpeg(file, ATTACHMENT_MAX_EDGE)
-  return new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(String(reader.result))
-    reader.onerror = () => reject(reader.error ?? new Error(t('message1')))
-    reader.readAsDataURL(blob)
-  })
+  return toDataUrl(blob, t('message1'))
 }
+
+const toDataUrl = (blob: Blob, failure = 'unreadable') => new Promise<string>((resolve, reject) => {
+  const reader = new FileReader()
+  reader.onload = () => resolve(String(reader.result))
+  reader.onerror = () => reject(reader.error ?? new Error(failure))
+  reader.readAsDataURL(blob)
+})
 
 export interface ImageAttachment {
   image: string | null
   reading: boolean
   error: string | null
   attach: (file: File | undefined) => Promise<void>
-  /** Takes the image away; with one given, only while it is still that one. */
+  /** The owner takes the image away; with one given it was sent, and goes only while it is still that one. */
   clear: (image?: string) => void
   clearError: () => void
 }
 
+interface KeptImage {
+  /** Where the image that was kept earlier is read from, after a reload. */
+  stored?: string | null
+  /** The owner attached another image, or took it away. */
+  onChange?: (image: string | null) => void
+}
+
 /** The one image that can go along with a request to the AI. */
-export function useImageAttachment(initial: string | null = null): ImageAttachment {
+export function useImageAttachment(initial: string | null = null, { stored = null, onChange }: KeptImage = {}): ImageAttachment {
   const t = useTranslations('editor.composer')
   const locale = useLocale()
   const [image, setImage] = useState(initial)
-  const [reading, setReading] = useState(false)
+  const [reading, setReading] = useState(initial === null && stored !== null)
   const [error, setError] = useState<string | null>(null)
+  // What the owner does here wins over the stored image still on its way.
+  const settled = useRef(initial !== null)
+  const shown = useRef(initial)
+  const show = (next: string | null) => {
+    shown.current = next
+    settled.current = true
+    setImage(next)
+  }
+  useEffect(() => {
+    if (!stored || settled.current) return
+    const stop = new AbortController()
+    void (async () => {
+      try {
+        const response = await fetch(stored, { signal: stop.signal })
+        const kept = response.ok ? await toDataUrl(await response.blob()) : null
+        if (stop.signal.aborted) return
+        if (!settled.current) {
+          if (kept) {
+            shown.current = kept
+            setImage(kept)
+          } else setError(t('message5'))
+          settled.current = true
+        }
+      } catch {
+        if (stop.signal.aborted) return
+        if (!settled.current) setError(t('message5'))
+      }
+      setReading(false)
+    })()
+    return () => stop.abort()
+  }, [stored, t])
 
   async function attach(file: File | undefined) {
     if (!file) return
@@ -51,7 +91,9 @@ export function useImageAttachment(initial: string | null = null): ImageAttachme
     setReading(true)
     setError(null)
     try {
-      setImage(await toAttachment(file, locale))
+      const next = await toAttachment(file, locale)
+      show(next)
+      onChange?.(next)
     } catch {
       setError(t('message5'))
     } finally {
@@ -65,22 +107,13 @@ export function useImageAttachment(initial: string | null = null): ImageAttachme
     error,
     attach,
     clear: (taken) => {
-      setImage((current) => (taken === undefined || current === taken ? null : current))
       setError(null)
+      if (taken !== undefined && shown.current !== taken) return
+      show(null)
+      if (taken === undefined) onChange?.(null)
     },
     clearError: () => setError(null),
   }
-}
-
-/**
- * The image in what was pasted. A screenshot comes as an image alone and a copied file with its name as text; text
- * copied from a document can carry a picture of itself, and stays text.
- */
-export function pastedImage(event: ClipboardEvent): File | null {
-  const image = Array.from(event.clipboardData.files).find((file) => file.type.startsWith('image/'))
-  if (!image) return null
-  const pasted = event.clipboardData.getData('text/plain')
-  return pasted && pasted !== image.name ? null : image
 }
 
 /** `label` writes the words beside the icon; `short` is what a phone has room for. */
@@ -126,14 +159,14 @@ export function AttachedImage({ attachment, note }: { attachment: ImageAttachmen
   return (
     <div className="mb-2 flex items-center gap-2">
       <span className="relative shrink-0">
-        <MediaImage src={attachment.image} alt={t('message6')} className="size-14 rounded-lg border border-hairline object-cover" />
+        <MediaImage src={attachment.image} alt={t('message6')} className="size-16 rounded-xl border border-hairline object-cover" />
         <button
           type="button"
           onClick={() => attachment.clear()}
           aria-label={t('message7')}
-          className="absolute -top-1.5 -right-1.5 flex size-5 items-center justify-center rounded-full bg-ink text-white"
+          className="absolute -top-1.5 -right-1.5 flex size-6 items-center justify-center rounded-full bg-ink text-white after:absolute after:-inset-2"
         >
-          <X size={12} aria-hidden="true" />
+          <X size={14} aria-hidden="true" />
         </button>
       </span>
       <span className="text-xs text-ink-muted">{note}</span>

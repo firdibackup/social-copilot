@@ -75,7 +75,7 @@ describe('saveIdeasAction', () => {
 
   it('saves only the picked ideas of the card, with their angle for the script writer', async () => {
     expect(await saveIdeasAction(SESSION, MESSAGE, [KEY_A, KEY_C])).toBeNull()
-    expect(vi.mocked(ensureIdea).mock.calls).toEqual([[USER, ACCOUNT, KEY_A, { title: 'Biji lokal', pillarId: null }, 'Sudut konten: Asal biji']])
+    expect(vi.mocked(ensureIdea).mock.calls).toEqual([[USER, ACCOUNT, KEY_A, { title: 'Biji lokal', pillarId: null }, 'Sudut konten: Asal biji', null]])
   })
 
   it('saves nothing for ideas the card does not have', async () => {
@@ -125,6 +125,7 @@ describe('startBulkAction', () => {
       request: expect.objectContaining({ topic: 'Tersimpan', slides: 2, ideaId: SAVED }),
       script: SCRIPT,
       attachmentPath: null,
+      attachmentRole: null,
     }, 'id')
     expect(updateBulkCard).toHaveBeenLastCalledWith(USER, ACCOUNT, MESSAGE, BULK, 'starting', {
       state: 'started',
@@ -180,6 +181,8 @@ describe('startBulkAction', () => {
     expect(enqueueContentJob).toHaveBeenNthCalledWith(1, USER, ACCOUNT, KEY_A, KEY_A, 'content', {
       template: { slug: 'kabar-terkini', original: false, aiPhotos: true, pickedBy: 'ai' },
       density: 'ringkas',
+      attachmentPath: null,
+      attachmentRole: null,
       brief: expect.stringContaining('Tulis tepat 3 slide.'),
     }, 'id')
     expect(enqueueContentJob).toHaveBeenNthCalledWith(2, USER, ACCOUNT, KEY_B, KEY_B, 'script', expect.objectContaining({
