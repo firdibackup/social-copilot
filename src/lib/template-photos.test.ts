@@ -40,6 +40,15 @@ describe('every photo spot of every template', () => {
     }
   })
 
+  it('a page left without a photo keeps one calm colour: no bright patch under the shade, no grey glass', () => {
+    const shown = (slug: string, page: number) => {
+      const empty = withoutPhotos(templateSet(slug)!.doc.pages[page])
+      return walkNodes(empty.children).flatMap((node) => node.type === 'shape' && node.fill.type === 'solid' && node.size.width >= empty.width / 2 ? [node.fill.color.srgb] : [])
+    }
+    for (const page of [1, 3]) for (const { r } of shown('kotak-kuning', page).slice(0, 1)) expect(r).toBeLessThan(0.1)
+    expect(shown('kartu-kaca', 1).filter(({ r, a }) => r === 1 && a < 1)).toEqual([])
+  })
+
   it('the first photo goes to the sharp picture, not to the blurred one behind it', () => {
     const named = (slug: string, page: number) => {
       const { doc } = templateSet(slug)!
