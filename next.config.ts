@@ -15,6 +15,8 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   cacheComponents: true,
   partialPrefetching: true,
+  // The tests are checked by `npm run typecheck`: with them the build needs more than the server's 1.7 GB for its type check.
+  typescript: { tsconfigPath: "tsconfig.build.json" },
   // Mimo's PDF reader: pdfjs loads its worker and canvas at run time, which the bundler can't place.
   serverExternalPackages: ["pdf-parse", "@napi-rs/canvas"],
   // The slide marks (mark-stamp.ts) set the handle and slide number in this font when a slide is edited in Buat or Mimo.
