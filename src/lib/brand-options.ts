@@ -251,6 +251,8 @@ export interface BrandReference {
   /** @account or domain. */
   sourceLabel: string
   permalink: string | null
+  /** The post's first line, for a post of the connected account whose caption is known. */
+  title?: string
   /** The cover's palette. */
   palette: string[]
   description: string

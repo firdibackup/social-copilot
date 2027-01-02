@@ -8,7 +8,6 @@ import { AttachedImage, AttachImageButton, type ImageAttachment } from './image-
 
 interface CreateBarProps {
   /** The look of the slides, behind one button. */
-  design: ReactNode
   /** The chat's button, where the chat isn't beside the slides. */
   mimo: ReactNode
   picture: ImageAttachment
@@ -28,7 +27,7 @@ interface CreateBarProps {
 }
 
 /** Under the slides: everything that is left to choose before they are drawn. */
-export function CreateBar({ design, mimo, picture, photoNote, hint, label, blocked, busyLabel, waiting, onCancel, cancelling, onCreate }: CreateBarProps) {
+export function CreateBar({ mimo, picture, photoNote, hint, label, blocked, busyLabel, waiting, onCancel, cancelling, onCreate }: CreateBarProps) {
   const t = useTranslations('editor.composer')
   const problem = picture.error ?? blocked
   return (
@@ -39,7 +38,6 @@ export function CreateBar({ design, mimo, picture, photoNote, hint, label, block
         {hint && !busyLabel && <p className="mb-2 text-xs text-ink-muted">{hint}</p>}
         <div className="flex flex-wrap items-center gap-2">
           {mimo}
-          {design}
           <AttachImageButton attachment={picture} disabled={busyLabel !== null} />
           {busyLabel && <span role="status" className="min-w-0 flex-1 truncate text-xs text-ink-muted">{busyLabel}</span>}
           {busyLabel && onCancel ? <CancelGenerationButton onClick={onCancel} pending={cancelling} /> : (

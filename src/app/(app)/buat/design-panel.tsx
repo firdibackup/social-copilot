@@ -36,9 +36,14 @@ export interface DesignChoice {
 
 /** Otomatis: Carousely's own pattern, whatever examples the account keeps. */
 export const AUTO_STYLE = 'auto'
-/** A design style, Otomatis, one ready example (`pack:<id>`), or null: the brand's own examples, else Otomatis. */
-export type AiStyle = DesignStyleId | typeof AUTO_STYLE | `pack:${string}` | null
-const isAiStyle = (value: unknown): value is AiStyle => isDesignStyle(value) || value === AUTO_STYLE || (typeof value === 'string' && isPackReference(value))
+/** One of the brand's saved designs, as the choice stores it. */
+export const groupReference = (id: string) => `ref:${id}` as const
+/**
+ * What Desain AI follows: a style, Otomatis, one ready example (`pack:<id>`) or one of the brand's designs (`ref:<id>`).
+ * One field, so the last thing tapped is the one in use; null is Otomatis too (a choice from before).
+ */
+export type AiStyle = DesignStyleId | typeof AUTO_STYLE | `pack:${string}` | ReturnType<typeof groupReference> | null
+const isAiStyle = (value: unknown): value is AiStyle => isDesignStyle(value) || value === AUTO_STYLE || (typeof value === 'string' && (isPackReference(value) || /^ref:[0-9a-zA-Z_-]{1,64}$/.test(value)))
 
 const CHOICE_KEY = 'carousely:desain'
 const lastKey = (scope: string) => `carousely:template-terakhir:${scope}`

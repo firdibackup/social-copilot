@@ -1,17 +1,21 @@
 'use client'
 
-import { Check, ChevronLeft, ChevronRight, ImagePlus, Sparkles, X } from 'lucide-react'
+import { Check, ChevronRight, Sparkles, X } from 'lucide-react'
 import { useLocale, useTranslations } from 'next-intl'
 import Image from 'next/image'
 import { useEffect, useId, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { CoverPreview } from '@/components/design-style-picker'
 import { MediaImage } from '@/components/media-image'
 import { OFFERED_SETS, templateSet, type TemplateSet } from '@/content/templates'
+import type { BrandReference } from '@/lib/brand-options'
 import { packReference } from '@/lib/content-basics'
 import { DESIGN_STYLE_IDS, DESIGN_STYLES, isDesignStyle, type DesignStyleId } from '@/lib/design-styles'
 import type { BrandTint } from '@/lib/template-brand'
-import { AUTO_STYLE, AUTO_TEMPLATE, DesignColors, kindPatch, type AiStyle, type DesignChoice, type DesignMode } from './design-panel'
+import { matchesPack } from '@/lib/template-search'
+import { AiDesigns } from './ai-designs'
+import { AUTO_STYLE, AUTO_TEMPLATE, DesignColors, groupReference, kindPatch, type AiStyle, type DesignChoice, type DesignMode } from './design-panel'
 import { DesignTabs, DifferenceButton, type DesignCosts, type DesignTabsState } from './design-tabs'
+import type { AcuanState } from './reference-picker'
 import { brandedPreview, KindFilter, kindNames, TemplateThumb, type TemplateBrand } from './template-picker'
 
 /** The sets the row shows: six that look nothing alike. */
@@ -21,78 +25,73 @@ export const rowSets = (extra: string | null): string[] => [AUTO_TEMPLATE, ...(e
 /** The set the row has to add to show what is picked; null when it has it already. */
 export const extraSet = (slug: string): string | null => (rowSets(null).includes(slug) ? null : slug)
 
-/** The tile of Desain AI for the brand's own examples. */
-const BRAND = 'brand'
 /** The styles a carousel can be drawn in, Otomatis first. A style is offered only once real slides looked like its cover. */
 export const AI_STYLES = [AUTO_STYLE, 'minimalis', 'bold', 'elegan', 'ceria', 'editorial', 'profesional', 'natural', 'tech'] as const satisfies readonly AiStyle[]
-type AiTile = NonNullable<AiStyle> | typeof BRAND
 
-/** The brand's own examples as Desain AI offers them. */
-export interface BrandExamples {
-  state: 'loading' | 'empty' | 'has' | 'failed'
-  /** Posts and pictures that are picked, else all the brand has. */
-  count: number
-  /** Whether at least one is picked, so a carousel can follow them. */
-  picked: boolean
-  cover: string | null
-  retry: () => void
-}
 /** Carousely's ready examples, each one whole carousel. */
-export interface ReadyExample { id: string; title: string; style: DesignStyleId; cover: string }
+export interface ReadyExample {
+  reference: string
+  style: DesignStyleId
+  cover: string
+  /** The line of business it stands for in the short row; the first one that fits. */
+  topic?: ExampleTopic
+}
+/** The short row of ready examples, named by what an owner sells instead of a design's English title. */
+const EXAMPLE_TOPICS = ['kafe', 'roti', 'restoran', 'kecantikan', 'wisata', 'kesehatan'] as const
+export type ExampleTopic = (typeof EXAMPLE_TOPICS)[number]
 
 /** The ready examples with every style's first ones up front, so a short list still shows all styles. */
 export function readyExamples(packs: readonly { id: string; title: string; style: DesignStyleId; urls: { cover: string } }[]): ReadyExample[] {
   const nth = new Map<DesignStyleId, number>()
+  const topics = new Map<string, ExampleTopic>()
+  for (const topic of EXAMPLE_TOPICS) {
+    const pack = packs.find((item) => !topics.has(item.id) && matchesPack(item.title, '', topic))
+    if (pack) topics.set(pack.id, topic)
+  }
   return packs
     .map((pack) => {
       const round = nth.get(pack.style) ?? 0
       nth.set(pack.style, round + 1)
-      return { round, item: { id: pack.id, title: pack.title, style: pack.style, cover: pack.urls.cover } }
+      return { round, item: { reference: packReference(pack.id), style: pack.style, cover: pack.urls.cover, topic: topics.get(pack.id) } }
     })
     .sort((a, b) => Math.floor(a.round / 3) - Math.floor(b.round / 3) || DESIGN_STYLE_IDS.indexOf(a.item.style) - DESIGN_STYLE_IDS.indexOf(b.item.style))
     .map(({ item }) => item)
 }
 
-/** The tile in use: without a choice the brand's examples are, when it has some picked, else Otomatis. */
-export function aiTile(style: AiStyle, examples: Pick<BrandExamples, 'state' | 'picked'>): AiTile | null {
-  if (style) return style
-  if (examples.state === 'loading') return null
-  return examples.picked ? BRAND : AUTO_STYLE
+/** What Desain AI follows now: Otomatis until something is tapped, and again when the design that was picked is gone. `groups` is null while unknown. */
+export function aiTile(style: AiStyle, groups: readonly Pick<BrandReference, 'id'>[] | null): NonNullable<AiStyle> {
+  if (!style) return AUTO_STYLE
+  return style.startsWith('ref:') && groups && !groups.some((group) => groupReference(group.id) === style) ? AUTO_STYLE : style
 }
 
-interface LookSource {
+export interface LookSource {
   choice: DesignChoice
   /** The set "Template otomatis" would use now. */
   suggested: TemplateSet
   brand: TemplateBrand
-  examples: BrandExamples
+  /** The brand's own designs; null while they load or when they could not be read. */
+  groups: readonly BrandReference[] | null
   ready: readonly ReadyExample[]
 }
 
-interface PickerProps extends LookSource {
-  onChange: (patch: Partial<DesignChoice>) => void
-  disabled: boolean
-  tabs: DesignTabsState
-  costs: DesignCosts | null
-}
+const readyOf = (look: string | null, ready: readonly ReadyExample[]) => ready.find((item) => item.reference === look)
+const groupOf = (look: string | null, groups: LookSource['groups']) => groups?.find((group) => groupReference(group.id) === look)
 
-const readyOf = (tile: string, ready: readonly ReadyExample[]) => ready.find((item) => packReference(item.id) === tile)
-
-function LookCover({ mode, look, width, suggested, brand, examples, ready }: LookSource & { mode: DesignMode; look: string | null; width: number }) {
+export function LookCover({ mode, look, width, suggested, brand, groups, ready }: LookSource & { mode: DesignMode; look: string | null; width: number }) {
   if (mode === 'template') return <TemplateThumb doc={brandedPreview(templateSet(look ?? '') ?? suggested, brand)} index={0} width={width} bare />
   if (isDesignStyle(look)) return <CoverPreview id={look} palette={DESIGN_STYLES[look].preview} brand={brand.owner.brand} />
-  const cover = look === BRAND ? examples.cover : readyOf(look ?? '', ready)?.cover
-  if (cover) return <MediaImage src={cover} className="aspect-[4/5] w-full bg-accent-soft object-cover" />
-  return look === BRAND
-    ? <span className="flex aspect-[4/5] w-full items-center justify-center bg-accent-soft text-accent"><ImagePlus size={width > 100 ? 26 : 14} aria-hidden="true" /></span>
+  const cover = groupOf(look, groups)?.images[0]?.url ?? readyOf(look, ready)?.cover
+  return cover
+    ? <MediaImage src={cover} className="aspect-[4/5] w-full bg-accent-soft object-cover" />
     : <span className="relative block aspect-[4/5] w-full bg-accent-soft"><Image src="/design-styles/otomatis-cover.webp" alt="" fill sizes="208px" className="object-cover" /></span>
 }
 
-function useLookText() {
+/** A design's name: short on its own tile, `full` where it stands alone and has to say where it comes from. */
+export function useLookText() {
   const t = useTranslations('editor.design')
   const tk = useTranslations('editor.templates.kinds')
   const locale = useLocale() === 'en' ? 'en' : 'id'
-  return (mode: DesignMode, look: string | null, { choice, ready }: Pick<LookSource, 'choice' | 'ready'>): { name: string; hint: string } => {
+  return (mode: DesignMode, look: string | null, { choice, groups, ready }: Pick<LookSource, 'choice' | 'groups' | 'ready'>): { name: string; hint: string; full?: string } => {
     if (mode === 'template') {
       const set = look === AUTO_TEMPLATE ? null : templateSet(look ?? '')
       return set
@@ -101,20 +100,29 @@ function useLookText() {
     }
     const style = isDesignStyle(look) ? look : null
     if (style) return { name: t(`looks.${style}.name`), hint: t(`looks.${style}.hint`) }
-    if (look === BRAND) return { name: t('brandRef.name'), hint: '' }
-    const example = readyOf(look ?? '', ready)
-    return example
-      ? { name: t('ready.name'), hint: t(`looks.${example.style}.name`) }
-      : { name: t('looks.auto.name'), hint: t('looks.auto.hint') }
+    const group = groupOf(look, groups)
+    if (group) {
+      const name = group.source === 'instagram' ? group.title ?? t('ways.untitled', { count: group.images.length }) : group.source === 'discovery' ? group.sourceLabel : t('ways.uploaded')
+      return { name, hint: '', full: t(group.source === 'instagram' ? 'ways.full.mine' : group.source === 'discovery' ? 'ways.full.other' : 'ways.full.uploaded', { name }) }
+    }
+    const example = readyOf(look, ready)
+    if (example) {
+      const name = example.topic ? t(`ways.topics.${example.topic}`) : t(`looks.${example.style}.name`)
+      return { name, hint: '', full: t('ways.full.example', { name }) }
+    }
+    // Picked before, and its picture is still on the way: no wrong name meanwhile.
+    if (look?.startsWith('ref:') || look?.startsWith('pack:')) return { name: t('ways.picked'), hint: '' }
+    return { name: t('looks.auto.name'), hint: t('looks.auto.hint') }
   }
 }
 
 /** The look in use, whichever tab is on show. */
-const lookOf = ({ choice, examples }: Pick<LookSource, 'choice' | 'examples'>) => (choice.mode === 'ai' ? aiTile(choice.style, examples) : choice.slug)
+const lookOf = ({ choice, groups }: Pick<LookSource, 'choice' | 'groups'>) => (choice.mode === 'ai' ? aiTile(choice.style, groups) : choice.slug)
 
 /** The name of the design in use, for the sentence under the tabs. */
 function useUsedName(source: LookSource): string {
-  return useLookText()(source.choice.mode, lookOf(source), source).name
+  const { name, full } = useLookText()(source.choice.mode, lookOf(source), source)
+  return full ?? name
 }
 
 const FRAME = (on: boolean) => `relative block overflow-hidden rounded-xl transition-shadow ${on
@@ -142,26 +150,7 @@ function Tile({ mode, look, on, first, disabled, onPick, className = '', ...sour
   )
 }
 
-/** What the brand's examples say of themselves, and what a tap does: use them, or go and add some. */
-function useBrandTile({ choice, examples, onChange, onExamples }: Pick<PickerProps, 'choice' | 'examples' | 'onChange'> & { onExamples: () => void }) {
-  const t = useTranslations('editor.design.brandRef')
-  const on = choice.mode === 'ai' && aiTile(choice.style, examples) === BRAND
-  const { state, count, picked } = examples
-  const hint = state === 'loading' ? t('loading') : state === 'failed' ? t('failed') : on ? t('used', { count }) : state === 'has' ? t('has', { count }) : t('empty')
-  return {
-    on, hint,
-    /** An arrow key stops here without opening anything. */
-    focusOnly: !picked,
-    onPick() {
-      if (state === 'failed') return examples.retry()
-      if (state === 'loading') return
-      if (picked) onChange({ mode: 'ai', style: null })
-      else onExamples()
-    },
-  }
-}
-
-/** Arrow keys move through a group of tiles and pick, as in any radio group; a tile that opens something only takes the focus. */
+/** Arrow keys move through a group of tiles and pick, as in any radio group. */
 function onArrows(event: KeyboardEvent<HTMLElement>) {
   const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1 }[event.key]
   if (!step) return
@@ -171,31 +160,42 @@ function onArrows(event: KeyboardEvent<HTMLElement>) {
   event.preventDefault()
   const next = tiles[(at + step + tiles.length) % tiles.length]
   next.focus()
-  if (!next.hasAttribute('data-opens')) next.click()
+  next.click()
 }
 
 const quietly = () => (matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth')
 
+interface PickerProps extends LookSource {
+  onChange: (patch: Partial<DesignChoice>) => void
+  disabled: boolean
+  tabs: DesignTabsState
+  costs: DesignCosts | null
+  /** The brand's designs and Carousely's examples, as they load. */
+  acuan: AcuanState
+  /** The connected account; null while none is. */
+  instagramUsername: string | null
+  tint: BrandTint | null
+  /** Picture size and logo, for Desain AI. */
+  options: ReactNode
+}
+
 /**
- * "Pilih desain" on the page itself: the two ways to design as tabs, each with its covers in one row, one tap each.
- * Opening a tab only looks; the design changes when a cover is tapped.
+ * "Pilih desain" on the page itself: the two ways to design as tabs, one tap each. Desain AI shows its three ways,
+ * Template one row of covers. Opening a tab only looks; the design changes when a cover is tapped.
  */
-export function DesignRow({ onChange, disabled, tabs, costs, onAll, onExamples, className = '', ...source }: PickerProps & { onAll: () => void; onExamples: () => void; className?: string }) {
+export function DesignRow({ onChange, disabled, tabs, costs, onAll, acuan, instagramUsername, tint, options, ...source }: PickerProps & { onAll: () => void }) {
   const t = useTranslations('editor.design')
   const id = useId()
   const row = useRef<HTMLDivElement>(null)
-  const { choice, examples } = source
+  const { choice } = source
   const { viewed } = tabs
   const used = useUsedName(source)
   const look = viewed === choice.mode ? lookOf(source) : null
-  const brandTile = useBrandTile({ choice, examples, onChange, onExamples })
   // Stays once added, so the row doesn't shift under the finger when another tile is picked.
   const [extra, setExtra] = useState(() => extraSet(choice.slug))
   const added = extraSet(choice.slug)
   if (added && added !== extra) setExtra(added)
-  // A ready example is picked among all designs: it stands right after Otomatis while it is in use.
-  const ready = choice.style && readyOf(choice.style, source.ready) ? [choice.style] : []
-  const looks: string[] = viewed === 'ai' ? [AUTO_STYLE, ...ready, ...AI_STYLES.slice(1)] : rowSets(extra)
+  const looks = rowSets(extra)
   const inRow = look !== null && looks.includes(look)
 
   useEffect(() => {
@@ -215,79 +215,75 @@ export function DesignRow({ onChange, disabled, tabs, costs, onAll, onExamples, 
   }
 
   return (
-    <section data-tour="desain" aria-labelledby={id} className={`min-w-0 rounded-2xl border border-hairline bg-white pt-2 pb-4 ${className}`}>
+    <section data-tour="desain" aria-labelledby={id} className="min-w-0 rounded-2xl border border-hairline bg-white pt-2 pb-4">
       {/* The tour lights the title and the tabs together: a hole around the tabs alone ran over the title. */}
       <div data-tour="desain-tab">
       <div className="flex items-center gap-1 px-4">
         <h2 id={id} className="min-w-0 flex-1 text-base font-semibold text-ink">{t('choose')}</h2>
         <DifferenceButton tabs={tabs} id={id} />
-        <button type="button" onClick={onAll} disabled={disabled} className="-mr-2 inline-flex min-h-11 shrink-0 items-center gap-0.5 rounded-lg px-2 text-[13px] font-semibold text-accent transition-colors hover:bg-accent-soft disabled:opacity-60">
-          {t('seeAll')}<ChevronRight size={15} aria-hidden="true" />
-        </button>
       </div>
       <div className="px-4 pt-0.5"><DesignTabs id={id} tabs={tabs} mode={choice.mode} used={used} costs={costs} disabled={disabled} /></div>
       </div>
       <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${viewed}`}>
-        <div role="radiogroup" aria-labelledby={`${id}-tab-${viewed}`} onKeyDown={onArrows}>
-          <div className="relative">
-            <div ref={row} className="flex gap-3 overflow-x-auto px-4 pt-3 [scrollbar-width:none]">
-              {looks.map((item, index) => (
-                <Tile key={item} mode={viewed} look={item} on={item === look} first={index === 0 && !inRow && !brandTile.on} disabled={disabled}
-                  onPick={() => onChange(viewed === 'ai' ? { mode: 'ai', style: item as AiStyle } : { mode: 'template', slug: item })} {...source} className="w-[110px] shrink-0" />
-              ))}
-            </div>
-            <button type="button" onClick={showNext} aria-label={t('next')} tabIndex={-1}
-              className="absolute top-[58px] right-3 hidden size-11 items-center justify-center rounded-full border border-hairline bg-white text-ink shadow-md transition-colors hover:text-accent md:flex"><ChevronRight size={20} aria-hidden="true" /></button>
+        {viewed === 'ai' ? (
+          <div className="px-4 pt-3">
+            <AiDesigns {...source} acuan={acuan} instagramUsername={instagramUsername} disabled={disabled} onChange={(style) => onChange({ mode: 'ai', style })}
+              options={<><DesignColors choice={{ ...choice, mode: 'ai' }} onChange={onChange} tint={tint} suggested={source.suggested} disabled={disabled} />{options}</>} />
           </div>
-          {viewed === 'ai' && (
-            <div className={`mx-4 mt-3 flex min-h-14 items-center rounded-xl ${brandTile.on ? 'shadow-[0_0_0_2px_var(--color-accent)]' : 'border border-hairline'}`}>
-              <button type="button" role="radio" aria-checked={brandTile.on} tabIndex={brandTile.on ? 0 : -1} disabled={disabled || examples.state === 'loading'} onClick={brandTile.onPick} data-opens={brandTile.focusOnly || undefined}
-                className="flex min-h-14 min-w-0 flex-1 items-center gap-3 rounded-xl px-2.5 py-2 text-left transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent enabled:hover:bg-accent-soft/40 disabled:opacity-60">
-                <span className="w-9 shrink-0 overflow-hidden rounded-md ring-1 ring-hairline"><LookCover mode="ai" look={BRAND} width={72} {...source} /></span>
-                <span className="min-w-0 flex-1">
-                  <span className={`block text-[13px] font-semibold ${brandTile.on ? 'text-accent' : 'text-ink'}`}>{t('brandRef.name')}</span>
-                  <span className={`block text-xs text-pretty ${examples.state === 'failed' ? 'text-red-700' : 'text-ink-muted'}`}>{brandTile.hint}</span>
-                </span>
-                {!brandTile.on && <ChevronRight size={16} className="shrink-0 text-accent" aria-hidden="true" />}
-              </button>
-              {(brandTile.on || examples.picked) && (
-                <button type="button" onClick={onExamples} disabled={disabled} className="mr-1 min-h-11 shrink-0 rounded-lg px-2 text-[13px] font-semibold text-accent transition-colors hover:bg-accent-soft disabled:opacity-60">{t('brandRef.change')}</button>
-              )}
+        ) : (
+          <>
+            <div role="radiogroup" aria-labelledby={`${id}-tab-${viewed}`} onKeyDown={onArrows} className="relative">
+              <div ref={row} className="flex gap-3 overflow-x-auto px-4 pt-3 [scrollbar-width:none]">
+                {looks.map((item, index) => (
+                  <Tile key={item} mode="template" look={item} on={item === look} first={index === 0 && !inRow} disabled={disabled} onPick={() => onChange({ mode: 'template', slug: item })} {...source} className="w-[110px] shrink-0" />
+                ))}
+              </div>
+              <button type="button" onClick={showNext} aria-label={t('next')} tabIndex={-1}
+                className="absolute top-[58px] right-3 hidden size-11 items-center justify-center rounded-full border border-hairline bg-white text-ink shadow-md transition-colors hover:text-accent md:flex"><ChevronRight size={20} aria-hidden="true" /></button>
             </div>
-          )}
-        </div>
+            <button type="button" onClick={onAll} disabled={disabled} className="mt-2 ml-2 inline-flex min-h-11 items-center gap-0.5 rounded-lg px-2 text-[13px] font-semibold text-accent transition-colors hover:bg-accent-soft disabled:opacity-60">
+              {t('seeAll')}<ChevronRight size={15} aria-hidden="true" />
+            </button>
+          </>
+        )}
       </div>
     </section>
   )
 }
 
-/** The design picked now, where there is no room for the row: its cover and way on one button that opens all of them. */
-export function DesignButton({ onClick, disabled, ...source }: LookSource & { onClick: () => void; disabled: boolean }) {
+/**
+ * The design every slide gets, once above Slide 1: what was tapped last, by name. `attached` is the picture whose
+ * design is copied instead, with the way back to the design from before.
+ */
+export function DesignInUse({ onClick, disabled, attached, help, ...source }: LookSource & {
+  onClick: () => void
+  disabled: boolean
+  attached: { cover: string; onRemove: () => void } | null
+  help?: ReactNode
+}) {
   const t = useTranslations('editor.design')
-  const { mode } = source.choice
+  const used = useUsedName(source)
   return (
-    <button data-tour="desain" type="button" onClick={onClick} disabled={disabled}
-      className="inline-flex min-h-11 max-w-full min-w-0 items-center gap-2 rounded-xl border border-accent/40 bg-white py-1 pr-3 pl-1.5 text-left transition-colors hover:border-accent hover:bg-accent-soft/40 disabled:opacity-60">
-      <span className="w-7 shrink-0 overflow-hidden rounded-md ring-1 ring-hairline"><LookCover mode={mode} look={lookOf(source)} width={56} {...source} /></span>
-      <span className="truncate text-[13px] font-semibold text-ink">{t(`tabs.${mode}.button`)}</span>
-    </button>
+    <section data-tour="desain" aria-label={t('inUse')} className="flex items-center gap-3 rounded-2xl border border-hairline bg-white py-2 pr-2 pl-2.5">
+      <span className="block w-9 shrink-0 overflow-hidden rounded-md ring-1 ring-hairline">
+        {/* eslint-disable-next-line @next/next/no-img-element -- a picture of this browser or a signed link */}
+        {attached ? <img src={attached.cover} alt="" className="aspect-[4/5] w-full object-cover" /> : <LookCover mode={source.choice.mode} look={lookOf(source)} width={72} {...source} />}
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className="block text-xs text-ink-muted">{t('inUse')}</span>
+        <span title={attached ? undefined : used} className={`text-sm leading-snug font-semibold text-ink ${attached ? 'line-clamp-2' : 'block truncate'}`}>{attached ? t('attached') : used}</span>
+        {attached && <button type="button" onClick={attached.onRemove} disabled={disabled} className="-my-1 flex min-h-11 max-w-full items-center text-left text-[13px] font-semibold text-accent hover:underline disabled:opacity-60 md:min-h-8"><span className="truncate">{t('backTo', { name: used })}</span></button>}
+      </span>
+      {help}
+      <button type="button" onClick={onClick} disabled={disabled} className="inline-flex min-h-11 shrink-0 items-center rounded-full border border-hairline px-4 text-[13px] font-semibold text-ink transition-colors hover:border-accent hover:text-accent disabled:opacity-60 md:min-h-10">{t('change')}</button>
+    </section>
   )
 }
 
-/** Ready examples shown before "Tampilkan semua": three of every style. */
-const READY_SHOWN = 24
-
-/** Every design on one page, under the same two tabs: the styles, the brand's examples and ready ones, or all templates. */
-export function DesignDialog({ view, onView, onChange, disabled, tabs, costs, tint, acuan, options, extraAction, ...source }: PickerProps & {
-  /** What the dialog shows: all designs, the brand's examples to pick from, or nothing (closed). */
-  view: 'all' | 'examples' | null
-  onView: (view: 'all' | 'examples' | null) => void
-  /** The brand's colours; null when the brand has none. */
-  tint: BrandTint | null
-  /** The panel of the designs Desain AI follows. */
-  acuan: ReactNode
-  /** Picture size and logo, for Desain AI. */
-  options: ReactNode
+/** Every design on one page, under the same two tabs. */
+export function DesignDialog({ open, onClose, onChange, disabled, tabs, costs, tint, acuan, instagramUsername, options, extraAction, ...source }: PickerProps & {
+  open: boolean
+  onClose: () => void
   /** Another way to begin, beside the templates. */
   extraAction?: ReactNode
 }) {
@@ -295,85 +291,49 @@ export function DesignDialog({ view, onView, onChange, disabled, tabs, costs, ti
   const id = useId()
   const dialog = useRef<HTMLDialogElement>(null)
   const body = useRef<HTMLDivElement>(null)
-  const open = view !== null
-  const [allReady, setAllReady] = useState(false)
   useEffect(() => {
     if (open && !dialog.current?.open) dialog.current?.showModal()
     if (!open) dialog.current?.close()
   }, [open])
-  const { choice, examples, ready } = source
+  const { choice } = source
   const { viewed } = tabs
-  // The picked design is what the dialog opens on, in the tab on show; without one, its top (never the colours below).
+  // The picked template is what the dialog opens on; without one, its top (never the colours below).
   useEffect(() => {
-    if (view !== 'all') return
+    if (!open) return
     if (body.current) body.current.scrollTop = 0
     dialog.current?.querySelector('[data-looks] [aria-checked=true]')?.scrollIntoView({ block: 'nearest' })
-  }, [view, viewed])
+  }, [open, viewed])
   const used = useUsedName(source)
   const look = viewed === choice.mode ? lookOf(source) : null
-  const brandTile = useBrandTile({ choice, examples, onChange, onExamples: () => onView('examples') })
-  const packs = allReady ? ready : ready.slice(0, READY_SHOWN)
   // A single page would repeat on every slide; the editor's own gallery offers it.
   const sets = OFFERED_SETS.filter((set) => set.doc.pages.length > 1 && (!choice.kind || set.kinds.includes(choice.kind))).map((set) => set.slug)
-  const looks: readonly string[] = viewed === 'ai' ? AI_STYLES : [AUTO_TEMPLATE, ...sets]
-  const shown = look !== null && (look === BRAND || looks.includes(look) || packs.some((item) => packReference(item.id) === look))
-  const pick = (item: string) => onChange(viewed === 'ai' ? { mode: 'ai', style: item as AiStyle } : { mode: 'template', slug: item })
-  const grid = `grid grid-cols-2 gap-x-3 gap-y-4 p-1 sm:grid-cols-3 ${viewed === 'ai' ? 'lg:grid-cols-5' : 'lg:grid-cols-4'}`
+  const looks: readonly string[] = [AUTO_TEMPLATE, ...sets]
+  const shown = look !== null && looks.includes(look)
   return (
-    <dialog ref={dialog} onClose={() => onView(null)} aria-labelledby={`${id}-judul`}
+    <dialog ref={dialog} onClose={(event) => { if (event.target === event.currentTarget) onClose() }} aria-labelledby={`${id}-judul`}
       className="m-auto h-[min(54rem,calc(100%-2rem))] w-[min(66rem,calc(100%-2rem))] flex-col overflow-hidden rounded-2xl p-0 text-left backdrop:bg-[rgba(20,21,31,0.3)] backdrop:backdrop-blur-[2px] open:flex max-sm:m-0 max-sm:h-dvh max-sm:max-h-none max-sm:w-full max-sm:max-w-none max-sm:rounded-none">
       <div className="flex shrink-0 items-center gap-1 border-b border-hairline px-4 py-2 sm:px-6">
-        {view === 'examples' && (
-          <button type="button" onClick={() => onView('all')} aria-label={t('back')} className="-ml-2 flex size-11 items-center justify-center rounded-full text-ink transition-colors hover:bg-zinc-100"><ChevronLeft size={20} aria-hidden="true" /></button>
-        )}
-        <h2 id={`${id}-judul`} className="min-w-0 flex-1 text-lg font-semibold text-ink">{view === 'examples' ? t('brandRef.name') : t('choose')}</h2>
-        {view === 'all' && <DifferenceButton tabs={tabs} id={id} />}
+        <h2 id={`${id}-judul`} className="min-w-0 flex-1 text-lg font-semibold text-ink">{t('choose')}</h2>
+        {open && <DifferenceButton tabs={tabs} id={id} />}
         <button type="button" onClick={() => dialog.current?.close()} aria-label={t('close')} className="-mr-2 flex size-11 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-zinc-100 hover:text-ink"><X size={18} aria-hidden="true" /></button>
       </div>
-      {view === 'all' && <div className="shrink-0 border-b border-hairline px-4 py-3 sm:px-6"><DesignTabs id={id} tabs={tabs} mode={choice.mode} used={used} costs={costs} disabled={disabled} /></div>}
+      {open && <div className="shrink-0 border-b border-hairline px-4 py-3 sm:px-6"><DesignTabs id={id} tabs={tabs} mode={choice.mode} used={used} costs={costs} disabled={disabled} /></div>}
       <div ref={body} className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4 [scrollbar-width:thin] sm:p-6">
-        {view === 'examples' && <div className="mx-auto max-w-md">{acuan}</div>}
-        {view === 'all' && (
+        {open && (
           <div role="tabpanel" id={`${id}-panel`} aria-labelledby={`${id}-tab-${viewed}`} className="grid gap-6 md:grid-cols-[minmax(0,1fr)_15rem]">
             <div className="min-w-0 space-y-4">
-              {viewed === 'template' && <KindFilter value={choice.kind} onChange={(kind) => onChange(kindPatch(choice, kind))} disabled={disabled} />}
-              <div data-looks role="radiogroup" aria-labelledby={`${id}-tab-${viewed}`} onKeyDown={onArrows} className="space-y-6">
-                <div className={grid}>
-                  {looks.map((item, index) => <Tile key={item} mode={viewed} look={item} on={item === look} first={index === 0 && !shown} disabled={disabled} onPick={() => pick(item)} {...source} />)}
-                  {viewed === 'ai' && (
-                    <button type="button" role="radio" aria-checked={brandTile.on} tabIndex={brandTile.on ? 0 : -1} disabled={disabled || examples.state === 'loading'} onClick={brandTile.onPick} data-opens={brandTile.focusOnly || undefined}
-                      className="group min-w-0 self-start text-left focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-60">
-                      <span className={FRAME(brandTile.on)}><LookCover mode="ai" look={BRAND} width={280} {...source} />{brandTile.on && PICKED}</span>
-                      <span className={`mt-2 block text-[13px] leading-tight font-semibold ${brandTile.on ? 'text-accent' : 'text-ink'}`}>{t('brandRef.name')}</span>
-                      <span className="mt-0.5 block text-xs text-pretty text-ink-muted">{brandTile.hint}</span>
-                    </button>
-                  )}
-                </div>
-                {viewed === 'ai' && ready.length > 0 && (
-                  <div>
-                    <h3 className="text-sm font-semibold text-ink">{t('ready.title')}</h3>
-                    <p className="mt-0.5 mb-2 text-xs text-pretty text-ink-muted">{t('ready.hint')}</p>
-                    <div className={grid}>
-                      {packs.map((item) => {
-                        const reference = packReference(item.id)
-                        return <Tile key={item.id} mode="ai" look={reference} on={reference === look} first={false} disabled={disabled} onPick={() => pick(reference)} {...source} />
-                      })}
-                    </div>
-                    {packs.length < ready.length && (
-                      <button type="button" onClick={() => setAllReady(true)} className="mt-3 min-h-11 rounded-full border border-hairline px-4 text-sm font-medium text-ink transition-colors hover:bg-zinc-50">{t('ready.all', { count: ready.length })}</button>
-                    )}
+              {viewed === 'ai' ? (
+                <AiDesigns {...source} acuan={acuan} instagramUsername={instagramUsername} disabled={disabled} onChange={(style) => onChange({ mode: 'ai', style })} options={null} />
+              ) : (
+                <>
+                  <KindFilter value={choice.kind} onChange={(kind) => onChange(kindPatch(choice, kind))} disabled={disabled} />
+                  <div data-looks role="radiogroup" aria-labelledby={`${id}-tab-${viewed}`} onKeyDown={onArrows} className="grid grid-cols-2 gap-x-3 gap-y-4 p-1 sm:grid-cols-3 lg:grid-cols-4">
+                    {looks.map((item, index) => <Tile key={item} mode="template" look={item} on={item === look} first={index === 0 && !shown} disabled={disabled} onPick={() => onChange({ mode: 'template', slug: item })} {...source} />)}
                   </div>
-                )}
-              </div>
+                </>
+              )}
             </div>
             <div className="space-y-5 md:sticky md:top-0 md:self-start">
-              {viewed === 'ai' && examples.picked && (
-                <button type="button" disabled={disabled} onClick={() => onView('examples')}
-                  className="flex min-h-11 w-full items-center gap-2 rounded-xl border border-hairline p-3 text-left text-[13px] font-semibold text-ink transition-colors hover:border-accent hover:bg-accent-soft/40 disabled:opacity-60">
-                  <span className="min-w-0 flex-1">{t('brandRef.change')}</span>
-                  <ChevronRight size={16} className="shrink-0 text-accent" aria-hidden="true" />
-                </button>
-              )}
               <DesignColors choice={{ ...choice, mode: viewed }} onChange={onChange} tint={tint} suggested={source.suggested} disabled={disabled} />
               {viewed === 'ai' ? options : extraAction}
             </div>

@@ -1517,20 +1517,61 @@
         "hint": "Dark, digital"
       }
     },
-    "brandRef": {
-      "name": "Follow your brand's examples",
-      "loading": "Loading examples…",
-      "failed": "Examples couldn't load. Tap to try again",
-      "used": "In use. The AI follows {count, plural, one {this example} other {these # examples}}",
-      "has": "{count, plural, one {# saved example} other {# saved examples}}. Tap to use",
-      "empty": "The AI follows your Instagram's look or pictures you upload",
-      "change": "Change examples"
-    },
-    "ready": {
-      "name": "Ready example",
-      "title": "Ready examples",
-      "hint": "The AI follows this whole example carousel, from the cover to the last slide. The text and photos are replaced with yours.",
-      "all": "See all {count} examples"
+    "inUse": "Design for all slides",
+    "change": "Change",
+    "attached": "Following the image you attached",
+    "backTo": "Back to {name}",
+    "ways": {
+      "ig": {
+        "title": "Follow an Instagram design",
+        "hint": "Tap one example. The AI follows its style and layout, not its words or photos.",
+        "loading": "Loading design examples",
+        "mine": "Your Instagram posts",
+        "others": "From other accounts and your uploads",
+        "all": "All posts ({count})",
+        "allTitle": "All design examples",
+        "more": "Get more posts from your Instagram",
+        "other": "Another account",
+        "upload": "Upload a sample",
+        "used": "Used for all slides. Tap again to remove.",
+        "empty": "No carousels on your Instagram yet. Type another account or upload an example.",
+        "failed": "Posts could not be loaded",
+        "retry": "Try again",
+        "full": "You have saved {max} design examples. Delete one in Brand › References to add a new one.",
+        "off": {
+          "account": "Get from an Instagram account",
+          "accountHint": "Just type the account name, no login.",
+          "upload": "Upload an example picture",
+          "uploadHint": "Screenshots work too."
+        }
+      },
+      "gallery": {
+        "title": "Or follow a Carousely example",
+        "all": "Search and see all",
+        "allShort": "All"
+      },
+      "style": {
+        "title": "Or just pick a style"
+      },
+      "size": "Colors, image size & logo",
+      "close": "Close",
+      "untitled": "Carousel, {count, plural, one {# slide} other {# slides}}",
+      "uploaded": "Uploaded example",
+      "picked": "Your chosen design",
+      "full": {
+        "mine": "Follows your Instagram post: {name}",
+        "other": "Follows a post from {name}",
+        "uploaded": "Follows the example you uploaded",
+        "example": "Carousely example: {name}"
+      },
+      "topics": {
+        "kafe": "Cafe",
+        "roti": "Bakery",
+        "restoran": "Restaurant",
+        "kecantikan": "Beauty",
+        "wisata": "Travel",
+        "kesehatan": "Health"
+      }
     }
   },
   "slideEdits": {

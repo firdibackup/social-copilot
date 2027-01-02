@@ -5,7 +5,7 @@ import { intlLocale } from '@/i18n/locale-config'
 
 import { Check, ChevronLeft, ChevronRight, ExternalLink, Grid2x2, ImagePlus, Sparkles, Trash2, UserSearch } from 'lucide-react'
 import { useRouter } from 'next/navigation'
-import { useEffect, useRef, useState, type FormEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from 'react'
 import { confirmDialog } from '@/components/confirm-dialog'
 import { GridSplitter, type GridSelection, type GridTile } from '@/components/grid-splitter'
 import { LoadingState } from '@/components/loading-state'
@@ -214,7 +214,8 @@ function useMissingPalettes(references: BrandReference[]) {
   }, [references, router])
 }
 
-function UploadReferences({ disabled }: { disabled: boolean }) {
+/** The upload button with its notices. Buat shows it under its own words. */
+export function UploadReferences({ disabled, label, className = BUTTON }: { disabled: boolean; label?: ReactNode; className?: string }) {
   const t = useTranslations('brand')
   const router = useRouter()
   const storageFull = useStorageFull()
@@ -345,10 +346,10 @@ function UploadReferences({ disabled }: { disabled: boolean }) {
         type="button"
         onClick={() => inputRef.current?.click()}
         disabled={disabled || progress !== null}
-        className={BUTTON}
+        className={className}
       >
-        <ImagePlus size={16} aria-hidden="true" />
-        {progress ?? t('referencesPanel.text13')}
+        <ImagePlus size={16} className="shrink-0" aria-hidden="true" />
+        {progress ?? label ?? t('referencesPanel.text13')}
       </button>
       {notice && <Notice tone="warning">{notice}</Notice>}
       {errors.length > 0 && (
@@ -651,7 +652,7 @@ interface PickerProps {
   onDone: () => void
 }
 
-function OwnPosts({ room, imported, onDone }: PickerProps) {
+export function OwnPosts({ room, imported, onDone }: PickerProps) {
   const t = useTranslations('brand')
   const [result, setResult] = useState<PostsResult | null>(null)
 
@@ -671,7 +672,7 @@ function OwnPosts({ room, imported, onDone }: PickerProps) {
 }
 
 /** Another public account's posts, scraped on the server (Apify) from a pasted profile link or @username. */
-function OtherAccountPosts({ room, imported, onDone }: PickerProps) {
+export function OtherAccountPosts({ room, imported, onDone }: PickerProps) {
   const t = useTranslations('brand')
   const [input, setInput] = useState('')
   const [loading, setLoading] = useState<string | null>(null)

@@ -1517,20 +1517,61 @@
         "hint": "Gelap, digital"
       }
     },
-    "brandRef": {
-      "name": "Ikuti contoh brand-mu",
-      "loading": "Memuat contoh…",
-      "failed": "Contoh belum bisa dimuat. Ketuk untuk coba lagi",
-      "used": "Dipakai. AI meniru {count} contoh ini",
-      "has": "{count} contoh tersimpan. Ketuk untuk pakai",
-      "empty": "AI meniru gaya Instagram-mu atau gambar yang kamu unggah",
-      "change": "Ganti contoh"
-    },
-    "ready": {
-      "name": "Contoh siap pakai",
-      "title": "Contoh siap pakai",
-      "hint": "AI meniru seluruh carousel contoh ini, dari sampul sampai slide terakhir. Teks dan foto diganti dengan punyamu.",
-      "all": "Lihat semua {count} contoh"
+    "inUse": "Desain untuk semua slide",
+    "change": "Ganti",
+    "attached": "Meniru gambar yang kamu lampirkan",
+    "backTo": "Kembali ke {name}",
+    "ways": {
+      "ig": {
+        "title": "Ikuti desain Instagram",
+        "hint": "Ketuk satu contoh. AI meniru gaya dan tata letaknya, bukan kata atau fotonya.",
+        "loading": "Memuat contoh desain",
+        "mine": "Post Instagram-mu",
+        "others": "Dari akun lain dan unggahanmu",
+        "all": "Semua post ({count})",
+        "allTitle": "Semua contoh desain",
+        "more": "Ambil post lain dari Instagram-mu",
+        "other": "Akun lain",
+        "upload": "Unggah contoh",
+        "used": "Dipakai untuk semua slide. Ketuk lagi untuk melepas.",
+        "empty": "Belum ada carousel di Instagram-mu. Tulis nama akun lain atau unggah contoh.",
+        "failed": "Post belum bisa dimuat",
+        "retry": "Coba lagi",
+        "full": "Kamu sudah menyimpan {max} contoh desain. Hapus satu di Brand › Referensi untuk menambah yang baru.",
+        "off": {
+          "account": "Ambil dari akun Instagram",
+          "accountHint": "Cukup tulis nama akunnya, tanpa login.",
+          "upload": "Unggah gambar contoh",
+          "uploadHint": "Tangkapan layar juga bisa."
+        }
+      },
+      "gallery": {
+        "title": "Atau tiru contoh dari Carousely",
+        "all": "Cari dan lihat semua",
+        "allShort": "Semua"
+      },
+      "style": {
+        "title": "Atau pilih gaya saja"
+      },
+      "size": "Warna, ukuran gambar & logo",
+      "close": "Tutup",
+      "untitled": "Carousel {count} slide",
+      "uploaded": "Contoh unggahan",
+      "picked": "Desain pilihanmu",
+      "full": {
+        "mine": "Ikut post Instagram-mu: {name}",
+        "other": "Ikut post {name}",
+        "uploaded": "Ikut contoh yang kamu unggah",
+        "example": "Contoh Carousely: {name}"
+      },
+      "topics": {
+        "kafe": "Kafe",
+        "roti": "Roti & kue",
+        "restoran": "Restoran",
+        "kecantikan": "Kecantikan",
+        "wisata": "Wisata",
+        "kesehatan": "Kesehatan"
+      }
     }
   },
   "slideEdits": {

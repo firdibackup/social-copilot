@@ -3,10 +3,13 @@ import en from '../../../../messages/en/editor.json'
 import id from '../../../../messages/id/editor.json'
 import { OFFERED_SETS } from '@/content/templates'
 import { AUTO_TEMPLATE } from '@/app/(app)/buat/design-panel'
+import type { BrandReference } from '@/lib/brand-options'
+import { shownGroups } from './ai-designs'
 import { AI_STYLES, aiTile, extraSet, readyExamples, rowSets } from './design-picker'
 
 vi.mock('./template-picker', () => ({ brandedPreview: vi.fn(), TemplateThumb: vi.fn(), KindFilter: vi.fn(), kindNames: vi.fn() }))
 vi.mock('@/components/font-previews', () => ({}))
+vi.mock('@/app/(app)/(halaman)/brand/references-panel', () => ({}))
 
 describe('the template row', () => {
   const own = rowSets(null).slice(1)
@@ -33,16 +36,26 @@ describe('the AI design tiles', () => {
     }
   })
 
-  it('follows the brand\'s saved examples until a style is picked', () => {
-    expect(aiTile(null, { state: 'has', picked: true })).toBe('brand')
-    expect(aiTile(null, { state: 'has', picked: false })).toBe('auto')
-    expect(aiTile(null, { state: 'loading', picked: false })).toBeNull()
-    expect(aiTile('bold', { state: 'has', picked: true })).toBe('bold')
-    expect(aiTile('pack:x', { state: 'loading', picked: false })).toBe('pack:x')
+  it('follows exactly the design that was tapped, and Otomatis until one is', () => {
+    const groups = [{ id: 'satu' }, { id: 'dua' }]
+    expect(aiTile(null, groups)).toBe('auto')
+    expect(aiTile('ref:dua', groups)).toBe('ref:dua')
+    expect(aiTile('ref:dua', null)).toBe('ref:dua')
+    expect(aiTile('ref:dihapus', groups)).toBe('auto')
+    expect(aiTile('bold', groups)).toBe('bold')
+    expect(aiTile('pack:x', null)).toBe('pack:x')
+  })
+
+  it('keeps the design in use among the covers on show, the brand\'s own carousels first', () => {
+    const group = (id: string, source: string, images: number) => ({ id, source, images: Array.from({ length: images }) }) as unknown as BrandReference
+    const groups = [group('a', 'discovery', 3), group('b', 'instagram', 1), group('c', 'instagram', 4), group('d', 'upload', 1), group('e', 'discovery', 2)]
+    expect(shownGroups(groups, null).map((item) => item.id)).toEqual(['c', 'b', 'a', 'd'])
+    expect(shownGroups(groups, 'ref:e').map((item) => item.id)).toEqual(['e', 'c', 'b', 'a'])
+    expect(shownGroups(groups, 'ref:a').map((item) => item.id)).toEqual(['c', 'b', 'a', 'd'])
   })
 
   it('shows the ready examples of every style among its first ones', () => {
     const pack = (id: string, style: 'bold' | 'elegan') => ({ id, title: id, style, urls: { cover: id } })
-    expect(readyExamples([pack('a', 'bold'), pack('b', 'bold'), pack('c', 'elegan')]).map((entry) => entry.id)).toEqual(['a', 'b', 'c'])
+    expect(readyExamples([pack('a', 'bold'), pack('b', 'bold'), pack('c', 'elegan')]).map((entry) => entry.reference)).toEqual(['pack:a', 'pack:b', 'pack:c'])
   })
 })

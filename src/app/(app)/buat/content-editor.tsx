@@ -24,7 +24,6 @@ import type { BillingCatalog } from '@/lib/billing-catalog-options'
 import { CAPTION_MAX_HASHTAGS, CAPTION_MAX_LENGTH, CAPTION_MAX_MENTIONS, inspectCaption } from '@/lib/caption'
 import {
   AUTO_PRODUCT,
-  AUTO_REFERENCE,
   type ProductOption,
 } from '@/lib/content-options'
 import type { TextDensity } from '@/lib/density-options'
@@ -71,7 +70,7 @@ import { brandedPreview, TemplateCover, TemplateStart } from './template-picker'
 import { startTemplateAction } from './template-actions'
 import { photoSlotIds } from '@/lib/template-photos'
 import { AUTO_TEMPLATE, chosenTemplate, designTint, keepDesign, rememberTemplate, useEditorDesign, useLastTemplate } from './design-panel'
-import { aiTile, DesignButton, DesignDialog, DesignRow, readyExamples } from './design-picker'
+import { aiTile, DesignDialog, DesignInUse, DesignRow, readyExamples } from './design-picker'
 import { useDesignTabs } from './design-tabs'
 import { IdeaChoice } from './idea-choice'
 import { ConnectLine, StartBar, StartHead, TopicCard } from './start-screen'
@@ -79,7 +78,7 @@ import { NEW_CHAT_HREF } from '../mimo/mimo-query'
 import { templateSet, type TemplateSet } from '@/content/templates'
 import { PlatformDialog, type ThreadsLink } from './platform-dialog'
 import { PostMockup, type SlideItem, type SlideView } from './post-mockup'
-import { AcuanPoolPanel, brandExamples, useAcuanPool } from './acuan-pool-panel'
+import { useAcuanData } from './reference-picker'
 import { ScheduleButton } from './schedule-button'
 import { removeTikTokAction, saveTikTokAction } from './tiktok-actions'
 import { TikTokDialog } from './tiktok-dialog'
@@ -334,14 +333,13 @@ export function ContentEditor({
   // Boost FYP: an idea made from a trend opens as a news template (AI's pick) that the worker writes from the article.
   const boost = post === null && Boolean(idea?.trendId)
   const [design, setDesign, changedDesign] = useEditorDesign(boost ? idea?.id : undefined, job?.post_id, idea?.id)
-  // Examples picked in the panel are what the next carousel follows.
-  const acuanPool = useAcuanPool(scope, showAcuan, () => setDesign({ mode: 'ai', style: null }))
-  const acuanProps = { pool: acuanPool, instagramUsername: ownInstagram, labelCredits: TASK_CREDITS.reference_labels }
-  const examples = brandExamples(acuanPool)
-  const packs = acuanPool.acuan.data?.packs
+  // A design just brought in (another account, an upload, one of the account's own posts) is the one to follow.
+  const acuan = useAcuanData(showAcuan, (_, added) => { if (added) setDesign({ mode: 'ai', style: groupReference(added) }) })
+  const groups = acuan.data?.groups ?? null
+  const packs = acuan.data?.packs
   const ready = useMemo(() => readyExamples(packs ?? []), [packs])
   const designTabs = useDesignTabs(scope, design.mode)
-  const [designView, setDesignView] = useState<'all' | 'examples' | null>(null)
+  const [designOpen, setDesignOpen] = useState(false)
   // The image that goes along: a template puts it on its cover, Desain AI and a slide change follow it.
   // It stays with an idea until its carousel is made, so it is still here after a reload.
   const pictureOf = post ? null : idea?.id ?? null
@@ -782,15 +780,15 @@ export function ContentEditor({
     const topic = script
       ? [idea?.title, script.intro].filter(Boolean).join('\n\n') || scriptHeadline(script.script[0])
       : text
-    const look = aiTile(design.style, examples)
+    const look = aiTile(design.style, groups)
     const result = await createContentAction({
       requestKey: submissionKey,
       topic,
       slides: newSlides,
       format,
-      // A picked style is the whole look, and Otomatis is Carousely's own, so neither follows a reference. The brand's
-      // examples give one entry of the pool; before they loaded, the server picks the starting one.
-      referenceId: look === null ? AUTO_REFERENCE : look === 'brand' ? (acuanPool.next() ?? AUTO_REFERENCE) || null : look.startsWith('pack:') ? look : null,
+      // A picked style is the whole look, and Otomatis is Carousely's own, so neither follows a reference. A design of
+      // the brand's goes by its own id: the one tapped is the one the slides follow.
+      referenceId: look.startsWith('ref:') ? look.slice(4) : look.startsWith('pack:') ? look : null,
       // The planner picks the owner's photo for each slide whenever one fits.
       productGroupId: products.length > 0 ? AUTO_PRODUCT : null,
       // The planner picks the pillar itself; a post from an idea keeps the idea's.
@@ -1005,22 +1003,8 @@ export function ContentEditor({
     <MimoPanel trial={trial !== null} chat={chat} mode="script" blocked={busy} slides={cards ?? []} attachment={picture} target={target} onUntarget={() => setTouched(null)} onSlides={draft.setSlides} onClose={sheet ? closeMimo : undefined} />
   )
 
-  const designLook = { choice: design, examples, ready, suggested: pickTemplate({ ...design, slug: AUTO_TEMPLATE }), brand: templateBrand }
-  const designRow = { ...designLook, onChange: setDesign, disabled: busy !== null || mimoWorking, tabs: designTabs, costs: designCosts, onAll: () => setDesignView('all'), onExamples: () => setDesignView('examples') }
-  const designButton = <DesignButton {...designLook} disabled={busy !== null || mimoWorking} onClick={() => setDesignView('all')} />
-  const designDialog = composing && (
-    <DesignDialog
-      {...designLook}
-      view={designView}
-      onView={setDesignView}
-      tabs={designTabs}
-      costs={designCosts}
-      onChange={setDesign}
-      disabled={busy !== null || mimoWorking}
-      tint={tint}
-      acuan={<AcuanPoolPanel {...acuanProps} />}
-      extraAction={starting && <TemplateStart brand={templateBrand} onError={storageFull} onCreated={(id, assetIds) => { setDesignView(null); openPost(id, assetIds[0]) }} />}
-      options={(
+  const designLook = { choice: design, groups, ready, suggested: pickTemplate({ ...design, slug: AUTO_TEMPLATE }), brand: templateBrand }
+  const designOptions = (
         <div className="flex flex-wrap items-center gap-2">
           <label className={CHIP}>
             {startText('format')}
@@ -1035,7 +1019,15 @@ export function ContentEditor({
             </label>
           )}
         </div>
-      )}
+  )
+  const designProps = { ...designLook, acuan, instagramUsername: ownInstagram, tint, options: designOptions, onChange: setDesign, disabled: busy !== null || mimoWorking, tabs: designTabs, costs: designCosts }
+  const designInUse = <DesignInUse {...designLook} attached={null} disabled={busy !== null || mimoWorking} onClick={() => { designTabs.view(design.mode); setDesignOpen(true) }} />
+  const designDialog = composing && (
+    <DesignDialog
+      {...designProps}
+      open={designOpen}
+      onClose={() => setDesignOpen(false)}
+      extraAction={starting && <TemplateStart brand={templateBrand} onError={storageFull} onCreated={(id, assetIds) => { setDesignOpen(false); openPost(id, assetIds[0]) }} />}
     />
   )
   const photoNote = templateMode ? designText(photoSlotIds(template.doc).length ? 'photoCover' : 'photoNoSlot') : undefined
@@ -1059,7 +1051,7 @@ export function ContentEditor({
       onSend={create}
       secondary={trial === null && !short(writeCost) ? { label: startText('writeFirst'), onSend: async () => { await draft.write(); return false } } : undefined}
     >
-      {designButton}
+      {designInUse}
     </Composer>
   )
 
@@ -1224,7 +1216,7 @@ export function ContentEditor({
                 onNoIdea={() => findIdeas(draft.topic.trim(), (href) => router.push(href))}
                 field={topicField}
               />
-              <DesignRow {...designRow} />
+              <DesignRow {...designProps} onAll={() => setDesignOpen(true)} />
               {busy === null && (
                 <div className="flex flex-wrap items-center gap-2">
                   <button type="button" onClick={openPicker} className="min-h-10 rounded-full px-3 text-sm font-medium text-ink-muted transition-colors hover:bg-zinc-100 hover:text-ink">
@@ -1265,8 +1257,7 @@ export function ContentEditor({
                 </div>
               </div>
               {job?.status === 'failed' && job.error && <Notice tone="warning">{jobError(job.error)}</Notice>}
-              {/* A phone keeps its first slide in sight: there the bar below has the design. */}
-              <DesignRow {...designRow} className="hidden [@media(min-width:48rem)_and_(min-height:38rem)]:block" />
+              {designInUse}
               <SlideCards slides={cards} onChange={draft.setSlides} readOnly={busy !== null || mimoWorking} changed={mimoChanged} before={lastTurn?.slides?.before ?? cards} target={target} onTarget={setTouched} />
             </>
           ) : (
@@ -1388,7 +1379,6 @@ export function ContentEditor({
         </div>
       ) : cards ? (
         <CreateBar
-          design={designButton}
           mimo={(
             <>
               <LastChange chat={chat} slides={cards} onSlides={draft.setSlides} disabled={busy !== null} />
