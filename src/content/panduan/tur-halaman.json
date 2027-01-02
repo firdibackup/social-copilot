@@ -11,24 +11,18 @@
       {
         "target": "tulis-topik",
         "title": "Mulai dari satu topik",
-        "body": "Satu kalimat sudah cukup. Contoh: **3 cara menyeduh kopi di rumah**. Mimo yang menulis isi dan petunjuk gambar tiap slide."
+        "body": "Satu topik jadi satu carousel. Satu kalimat sudah cukup. Contoh: **3 cara menyeduh kopi di rumah**. Mimo yang menulis isi dan petunjuk gambar tiap slide. Belum punya ide? Cari dulu di **Mimo Chat**."
       },
       {
-        "target": "desain",
-        "title": "Pilih cara desainnya",
-        "body": "**Desain AI** sudah terpilih: tiap slide digambar dari nol. Mau lebih hemat kuota? Ketuk salah satu **template** di sebelahnya. **Lihat semua** menampilkan pilihan lainnya, juga warnanya.",
+        "target": "desain-tab",
+        "title": "Dua cara mendesain",
+        "body": "**Desain AI** digambar dari nol, cocok kalau mau tampil unik. **Template Carousely** tinggal diisi, lebih cepat dan hemat kuota. Ketuk tab untuk pindah.",
         "fallback": ""
       },
       {
-        "target": "desain-template",
-        "title": "Bingung pilih template?",
-        "body": "Ketuk **Template otomatis**. AI memilihkan yang cocok dengan topikmu.",
-        "optional": true
-      },
-      {
         "target": "tombol-buat",
-        "title": "Tekan Tulis isi slide",
-        "body": "Kamu cek teks dan petunjuk gambarnya dulu, baru tekan **Buat carousel**. Paket gratis langsung **Buat carousel**. Kuota yang dipakai tertulis di tombolnya.",
+        "title": "Lanjut untuk cek isi",
+        "body": "Kamu cek teks dan petunjuk gambarnya dulu, baru tekan **Buat carousel**. Paket gratis langsung **Buat carousel**.",
         "fallback": "topik"
       },
       {
@@ -42,24 +36,18 @@
       {
         "target": "tulis-topik",
         "title": "Start with one topic",
-        "body": "One sentence is enough. Example: **3 ways to brew coffee at home**. Mimo writes the text and picture instruction of every slide."
+        "body": "One topic makes one carousel. One sentence is enough. Example: **3 ways to brew coffee at home**. Mimo writes the text and picture instruction of every slide. No idea yet? Look in **Mimo Chat** first."
       },
       {
-        "target": "desain",
-        "title": "Pick how it is designed",
-        "body": "**AI design** is picked already: every slide is drawn from scratch. Want to use less quota? Tap one of the **templates** beside it. **See all** shows the rest, and their colours.",
+        "target": "desain-tab",
+        "title": "Two ways to design",
+        "body": "**AI design** is drawn from scratch, good for a unique look. **Carousely template** is ready to fill in, quicker and uses less quota. Tap a tab to switch.",
         "fallback": ""
       },
       {
-        "target": "desain-template",
-        "title": "Not sure which template?",
-        "body": "Tap **Auto template**. The AI chooses one that fits your topic.",
-        "optional": true
-      },
-      {
         "target": "tombol-buat",
-        "title": "Press Write the slides",
-        "body": "You check the text and picture instructions first, then press **Create carousel**. The free plan goes straight to **Create carousel**. The button shows the quota it uses.",
+        "title": "Next: check the text",
+        "body": "You check the text and picture instructions first, then press **Create carousel**. The free plan goes straight to **Create carousel**.",
         "fallback": "topik"
       },
       {
@@ -174,7 +162,7 @@
       {
         "target": "acuan",
         "title": "Tiru gaya desain lain",
-        "body": "Klik **Lihat semua** di **Pilih desain**, buka **Pakai contoh sendiri**, lalu pilih contoh yang gayanya mau ditiru. Ukuran gambar dan logo juga diatur di **Lihat semua**. Ambil dari galeri, unggah gambar, atau pakai desain Instagram-mu.",
+        "body": "Klik **Lihat semua** di **Pilih desain**, ketuk **Ikuti contoh brand-mu**, lalu pilih contoh yang gayanya mau ditiru. Ukuran gambar dan logo juga diatur di **Lihat semua**. Ambil dari galeri, unggah gambar, atau pakai desain Instagram-mu.",
         "fallback": "desain"
       },
       {
@@ -192,7 +180,7 @@
       {
         "target": "acuan",
         "title": "Copy the style of another design",
-        "body": "Click **See all** in **Choose a design**, open **Use your own examples**, then pick an example whose style you want. Picture size and logo are set in **See all** too. Take one from the gallery, upload a picture, or use your Instagram designs.",
+        "body": "Click **See all** in **Choose a design**, tap **Follow your brand's examples**, then pick an example whose style you want. Picture size and logo are set in **See all** too. Take one from the gallery, upload a picture, or use your Instagram designs.",
         "fallback": "desain"
       },
       {

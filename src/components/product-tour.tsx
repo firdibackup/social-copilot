@@ -9,6 +9,7 @@ import { resolveLocale } from '@/i18n/locale-config'
 import { centredTourSteps, phoneCallout, phoneSheet, remainingTourSteps, scrollIntoBand, tourBeak, tourHole, tourKeys, tourPlacement, visibleShare, visibleTourSteps, waitForTargets, waitsForTarget, type TourRect } from '@/lib/tour'
 import { guideImage, tourVideo } from '@/lib/panduan-images'
 import { APP_TOUR, APP_TOUR_NEXT, awaited, findTour, inlineParts, pendingTours, skippedWith, TOUR_EVENT, tourForNow, tourHref, tourPageKey, type TourPage, type TourStep } from '@/lib/tours'
+import { tellTourStep } from '@/lib/tour-events'
 import { findTourTarget } from '@/lib/tour-target'
 import { MimoMascot } from './mimo-mascot'
 
@@ -356,6 +357,11 @@ export function ProductTour({ userId, instagramConnected }: { userId: string; in
     focus()
     return () => cancelAnimationFrame(frame)
   }, [step, cardSize, viewport])
+
+  // The page under the tour steps aside for it: its own callout stays closed (tour-events.ts).
+  const showing = step ? step.target ?? '' : null
+  useEffect(() => tellTourStep(showing), [showing])
+  useEffect(() => () => tellTourStep(null), [])
 
   if (!steps || !step) return null
   const sheet = viewport.width > 0 && viewport.width < SHEET_WIDTH

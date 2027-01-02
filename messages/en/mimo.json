@@ -4,46 +4,43 @@
     "cutOff": "The connection dropped before the reply finished. Reload the page to see it.",
     "history": "History",
     "newChat": "New chat",
-    "hello": "Hi, I’m Mimo",
+    "startTitle": "What do you want to ask or find ideas for?",
     "suggestions": "Suggested messages",
-    "intro": "Pick a shortcut below or type your own. Mimo can read your account analytics, research other accounts with Competitor Intel, write carousel scripts, build your strategy, and schedule content.",
+    "startText": "Here you get answers and lists of ideas. When you like one, tap “Make a carousel from this idea”.",
+    "haveTopic": "Already have a topic?",
+    "toCreate": "Go to Create",
     "shortcuts": {
       "label": "Shortcuts",
+      "groups": { "ideas": "Find ideas", "ask": "Ask and learn" },
       "pillar": {
-        "title": "Build content pillars",
-        "description": "From your brand and best-performing posts",
+        "title": "Which themes suit my account?",
         "prompt": "Build content pillars from my brand. Check my account analytics first so each pillar’s share follows the topics my audience responds to most, then propose the strategy."
       },
       "weekIdeas": {
-        "title": "5 ideas for this week",
-        "description": "Matched to your pillars and their shares",
+        "title": "Give me 5 content ideas for this week",
         "prompt": "Give me 5 content ideas for this week that fit my pillars and their shares. Use what worked in my best-performing posts."
       },
       "learnAccount": {
-        "title": "Study another account",
-        "description": "Get its hooks, pillars, and posting rhythm",
+        "title": "What can I learn from another account?",
         "prompt": "Study the account @"
       },
       "topContent": {
-        "title": "Break down top posts",
-        "description": "Why your best posts worked",
+        "title": "Why did my best posts do well?",
         "prompt": "Break down my 5 best-performing posts from the last 90 days: why they worked, their hook patterns, topics, and formats, and what I should repeat or avoid."
       },
       "moreLikeTop": {
-        "title": "Ideas from top posts",
-        "description": "Same proven pattern, fresh angle",
+        "title": "Ideas like my best posts",
         "prompt": "Look at my best-performing posts, then give me 5 new ideas that follow the same pattern from a different angle."
       },
       "scheduleWeek": {
-        "title": "Schedule this week",
-        "description": "When your posts get the most engagement",
+        "title": "Help me plan this week’s posts",
         "prompt": "Schedule my content for this week. Use my best posting times from analytics."
       }
     }
   },
   "composer": {
     "imageError": "Your browser couldn't read this image. Try another one.",
-    "placeholder": "Ask Mimo… (Enter to send, Shift + Enter for a new line)",
+    "placeholder": "Ask for ideas or a question, e.g. post ideas for a rainy day",
     "message": "Message for Mimo",
     "attach": "Attach an image or PDF (max. 5 MB)",
     "intel": "Competitor Intel",
@@ -51,7 +48,7 @@
     "sending": "Sending…",
     "send": "Send (Enter)",
     "active": "On · {count} searches/day",
-    "locked": "Available on the Pro and Max plans",
+    "locked": "Not included in your plan",
     "remove": "Remove {name}",
     "imageName": "image"
   },
@@ -234,7 +231,8 @@
     "slotAverage": "avg {count} interactions, {posts} posts",
     "formatLine": "{format}: {posts} posts, avg {count} interactions",
     "ideaNumber": "Select idea {number}: {title}",
-    "makeIdea": "Open in Create",
+    "makeIdea": "Make a carousel from this idea",
+    "ideasNotYet": "Nothing is made yet, so pick the ones you like first.",
     "ideasPicked": "{count, plural, one {# idea} other {# ideas}} selected",
     "pickAll": "Select all",
     "pickNone": "Clear",

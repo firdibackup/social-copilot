@@ -278,7 +278,7 @@
       {
         "target": "desain",
         "title": "Acuan untuk post baru",
-        "body": "Acuan dipakai untuk **Desain AI**. Klik **Lihat semua** di sini, lalu buka **Pakai contoh sendiri**. Panel acuannya muncul di sana.",
+        "body": "Acuan dipakai untuk **Desain AI**. Klik **Lihat semua** di sini, lalu ketuk **Ikuti contoh brand-mu**. Panel acuannya muncul di sana.",
         "fallback": ""
       },
       {
@@ -308,14 +308,14 @@
       {
         "target": "topik",
         "title": "Lanjut buat konten",
-        "body": "Tulis topik di sini atau pakai **Cari ide**. Desainnya mengikuti acuan yang dipilih."
+        "body": "Tulis topik di sini atau pakai **Ide siap pakai**. Desainnya mengikuti acuan yang dipilih."
       }
     ],
     "en": [
       {
         "target": "desain",
         "title": "References for new posts",
-        "body": "References are for **AI design**. Click **See all** here, then open **Use your own examples**. The reference panel shows there.",
+        "body": "References are for **AI design**. Click **See all** here, then tap **Follow your brand's examples**. The reference panel shows there.",
         "fallback": ""
       },
       {
@@ -345,7 +345,7 @@
       {
         "target": "topik",
         "title": "Then create",
-        "body": "Write a topic here or use **Find ideas**. The design follows the references you picked."
+        "body": "Write a topic here or use **Ready-to-use ideas**. The design follows the references you picked."
       }
     ]
   },
@@ -354,7 +354,7 @@
     "id": [
       {
         "target": "cari-ide",
-        "title": "Klik Cari ide",
+        "title": "Klik Ide siap pakai",
         "body": "Mimo membuat 3 ide lengkap dengan skrip dari isi Brand-mu."
       },
       {
@@ -383,7 +383,7 @@
     "en": [
       {
         "target": "cari-ide",
-        "title": "Click Find ideas",
+        "title": "Click Ready-to-use ideas",
         "body": "Mimo makes 3 complete ideas with scripts from your Brand."
       },
       {

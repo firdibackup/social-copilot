@@ -416,7 +416,7 @@
     "steps": [
       {
         "title": "Buka halaman Buat",
-        "body": "Klik **Buat** di menu kiri, klik **Lihat semua** di kartu **Pilih desain**, lalu buka **Pakai contoh sendiri**. Panel **Acuan desain** muncul di sana.",
+        "body": "Klik **Buat** di menu kiri, klik **Lihat semua** di kartu **Pilih desain**, lalu ketuk **Ikuti contoh brand-mu**. Panel **Acuan desain** muncul di sana.",
         "image": "pilih-acuan-di-buat/1.png",
         "alt": "Panel Acuan desain di halaman Buat ditandai"
       },
@@ -480,10 +480,10 @@
         "alt": "Halaman Buat dengan Daftar konten ditandai"
       },
       {
-        "title": "Klik Cari ide",
-        "body": "Klik **Cari ide**. Mimo menyusun **3 ide lengkap beserta skrip** dari Brand-mu. Tunggu sampai muncul **Skrip siap**.",
+        "title": "Klik Ide siap pakai",
+        "body": "Klik **Ide siap pakai**. Mimo menyusun **3 ide lengkap beserta skrip** dari Brand-mu. Tunggu sampai muncul **Skrip siap**.",
         "image": "cari-ide-dan-skrip/2.png",
-        "alt": "Tombol Cari ide dan daftar Ide ditandai"
+        "alt": "Tombol Ide siap pakai dan daftar Ide ditandai"
       },
       {
         "title": "Pilih satu ide",

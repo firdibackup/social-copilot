@@ -11,6 +11,8 @@
     "settings": "Settings",
     "admin": "Admin",
     "mimoShort": "Mimo",
+    "mimoHint": "Find ideas and ask",
+    "createHint": "Make one post",
     "video": "Video editor",
     "more": "More"
   },

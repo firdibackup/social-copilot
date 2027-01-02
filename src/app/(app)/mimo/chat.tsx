@@ -31,7 +31,7 @@ import { ConversationLink as Link } from './conversation-link'
 import { useMimoScope } from './mimo-provider'
 import { NEW_CHAT_HREF, receiveAnswer, mimoKeys } from './mimo-query'
 import { RichText } from './rich-text'
-import { MimoShortcuts } from './shortcuts'
+import { MimoShortcuts, StraightToCreate } from './shortcuts'
 
 
 interface MimoChatProps {
@@ -346,7 +346,7 @@ export function MimoChat({ sessionId, messages, activeJob, products, defaultDens
         className="min-h-0 flex-1 overflow-y-auto"
       >
         <div className="mx-auto w-full max-w-3xl space-y-5 px-4 py-6">
-          {shown.length === 0 && !pending && !resumed && <EmptyState onPick={pickShortcut} />}
+          {shown.length === 0 && !pending && !resumed && <EmptyState research={researchDaily > 0} onPick={pickShortcut} />}
           {shown.map((message) =>
             message.role === 'user' ? (
               <UserMessage key={message.id} content={message.content} parts={message.parts} />
@@ -387,18 +387,21 @@ export function MimoChat({ sessionId, messages, activeJob, products, defaultDens
   )
 }
 
-function EmptyState({ onPick }: { onPick: (shortcut: MimoShortcut) => void }) {
+/** What this page is for, said before anything else: answers and lists of ideas, not a finished post. */
+function EmptyState({ research, onPick }: { research: boolean; onPick: (shortcut: MimoShortcut) => void }) {
   const t = useTranslations('mimo.chat')
   return (
-    <div className="flex flex-col items-center py-8 text-center">
-      <MimoMascot size={104} composer />
-      <h1 className="mt-2 text-xl font-semibold tracking-tight text-ink">{t('hello')}</h1>
-      <p className="mt-1 max-w-md text-sm text-ink-muted">
-        {t('intro')}
-      </p>
-      <div className="mt-6 w-full">
-        <MimoShortcuts onPick={onPick} />
+    <div className="space-y-5 sm:pt-4">
+      <div className="flex items-start gap-3 sm:items-center sm:gap-4">
+        <MimoMascot size={64} composer className="shrink-0" />
+        <div className="min-w-0 rounded-2xl rounded-tl-md border border-hairline bg-white px-4 py-3 sm:px-5 sm:py-4">
+          <h1 className="text-base font-semibold text-ink sm:text-lg">{t('startTitle')}</h1>
+          <p className="mt-1 text-sm text-pretty text-ink-muted">{t('startText')}</p>
+        </div>
       </div>
+      <StraightToCreate className="sm:hidden" />
+      <MimoShortcuts research={research} onPick={onPick} />
+      <StraightToCreate className="max-sm:hidden" />
     </div>
   )
 }

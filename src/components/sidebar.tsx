@@ -139,7 +139,10 @@ function NavLink({ item, active }: { item: NavItem; active: boolean }) {
         aria-hidden="true"
         className={`shrink-0 ${active ? 'ml-2 text-accent-deep' : 'text-ink-muted group-hover:text-ink'} transition-[margin] duration-150 motion-reduce:transition-none`}
       />
-      <span className="min-w-0 truncate">{t(`nav.${item.labelKey}`)}</span>
+      <span className="min-w-0">
+        <span className="block truncate">{t(`nav.${item.labelKey}`)}</span>
+        {item.hintKey && <span className="block truncate text-xs font-normal text-ink-muted">{t(`nav.${item.hintKey}`)}</span>}
+      </span>
     </Link>
   )
 }

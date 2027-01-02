@@ -416,7 +416,7 @@
     "steps": [
       {
         "title": "Open the Create page",
-        "body": "Click **Create** in the left menu, click **See all** on the **Choose a design** card, then open **Use your own examples**. The **Design reference** panel shows there.",
+        "body": "Click **Create** in the left menu, click **See all** on the **Choose a design** card, then tap **Follow your brand's examples**. The **Design reference** panel shows there.",
         "image": "pilih-acuan-di-buat/1.png",
         "alt": "Design reference panel on the Create page highlighted"
       },
@@ -480,10 +480,10 @@
         "alt": "Create page with the Content list highlighted"
       },
       {
-        "title": "Click Find ideas",
-        "body": "Click **Find ideas**. Mimo writes **3 complete ideas with scripts** from your Brand. Wait until **Script ready** appears.",
+        "title": "Click Ready-to-use ideas",
+        "body": "Click **Ready-to-use ideas**. Mimo writes **3 complete ideas with scripts** from your Brand. Wait until **Script ready** appears.",
         "image": "cari-ide-dan-skrip/2.png",
-        "alt": "Find ideas button and the Ideas list highlighted"
+        "alt": "Ready-to-use ideas button and the Ideas list highlighted"
       },
       {
         "title": "Choose one idea",
