@@ -28,9 +28,15 @@ describe('what Mimo suggests', () => {
     expect(targetAsks({ slide: 0, part: 'slide' }, [SLIDES[0]])).toContain('warning')
   })
 
+  it('writes a picture that is still empty instead of changing it', () => {
+    const asks = targetAsks({ slide: 1, part: 'picture' }, [SLIDES[0], slide('Isi', ' ')])
+    expect(asks).toContain('pictureFill')
+    expect(asks).not.toContain('pictureBright')
+  })
+
   it('has a short name and a whole request in both languages for each, four at a time', () => {
     const lists = [...SCRIPT_TOPICS.flatMap((topic) => [topicAsks(topic, SLIDES), topicAsks(topic, [slide('1', ''), slide('2', '')])]),
-      targetAsks({ slide: 1, part: 'slide' }, SLIDES), targetAsks({ slide: 1, part: 'picture' }, SLIDES), captionAsks('post'), captionAsks('reel')]
+      targetAsks({ slide: 1, part: 'slide' }, SLIDES), targetAsks({ slide: 1, part: 'picture' }, SLIDES), targetAsks({ slide: 0, part: 'picture' }, [slide('1', '')]), captionAsks('post'), captionAsks('reel')]
     for (const list of lists) expect(list).toHaveLength(SHOWN)
     const used = new Set<string>(lists.flat())
     for (const { mimoChat } of [id, en]) {

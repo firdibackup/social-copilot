@@ -18,10 +18,12 @@ const TOPIC_ASKS = {
 } as const
 const SLIDE_ASKS = ['slideShorter', 'slideExample', 'slidePlain', 'slideCasual'] as const
 const PICTURE_ASKS = ['pictureBright', 'pictureClose', 'pictureAngle', 'pictureNoPeople'] as const
+// For a picture that isn't described yet: there is nothing to change, so these write it.
+const EMPTY_PICTURE_ASKS = ['pictureFill', 'pictureReal', 'pictureDetail', 'picturePeople'] as const
 const POST_ASKS = ['captionHook', 'captionShorter', 'captionInvite', 'slidePicture'] as const
 const REEL_ASKS = ['captionHook', 'captionShorter', 'captionInvite', 'captionTags'] as const
 
-export type MimoAsk = (typeof TOPIC_ASKS)[ScriptTopic][number] | (typeof SLIDE_ASKS | typeof PICTURE_ASKS | typeof POST_ASKS | typeof REEL_ASKS)[number]
+export type MimoAsk = (typeof TOPIC_ASKS)[ScriptTopic][number] | (typeof SLIDE_ASKS | typeof PICTURE_ASKS | typeof EMPTY_PICTURE_ASKS | typeof POST_ASKS | typeof REEL_ASKS)[number]
 
 const hasPicture = (slide: ScriptSlide) => Boolean(slide.visual?.trim())
 
@@ -37,7 +39,7 @@ export function topicAsks(topic: ScriptTopic, slides: readonly ScriptSlide[]): M
 
 /** The suggestions for the slide or picture the owner touched: the first slide is the hook, the last one the call to action. */
 export function targetAsks({ slide, part }: ChatTarget, slides: readonly ScriptSlide[]): MimoAsk[] {
-  if (part === 'picture') return [...PICTURE_ASKS]
+  if (part === 'picture') return [...(slides[slide] && hasPicture(slides[slide]) ? PICTURE_ASKS : EMPTY_PICTURE_ASKS)]
   if (slide === 0) return topicAsks('opening', slides)
   return slide === slides.length - 1 ? topicAsks('closing', slides) : [...SLIDE_ASKS]
 }

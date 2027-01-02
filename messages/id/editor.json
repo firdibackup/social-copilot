@@ -1721,7 +1721,7 @@
       "myth": { "name": "Patahkan anggapan", "request": "Ubah judul slide 1 supaya membantah anggapan yang sering dipercaya orang soal topik ini. Jawabannya harus ada di isi." },
       "shorter": { "name": "Lebih ringkas", "request": "Ringkas teks di slide isi. Poin pentingnya jangan hilang." },
       "example": { "name": "Tambah contoh", "request": "Tambahkan satu contoh sehari-hari yang singkat di tiap slide isi, supaya gampang dibayangkan. Jangan pakai angka baru." },
-      "noRepeat": { "name": "Buang yang berulang", "request": "Cari poin yang berulang di slide isi, lalu ganti dengan hal penting yang belum dibahas." },
+      "noRepeat": { "name": "Hapus yang dobel", "request": "Cari poin yang berulang di slide isi, lalu ganti dengan hal penting yang belum dibahas." },
       "keepSwiping": { "name": "Bikin lanjut geser", "request": "Rapikan urutan dan sambungan slide isi, supaya tiap slide bikin orang mau lanjut ke slide berikutnya." },
       "casual": { "name": "Lebih santai", "request": "Ubah gaya bahasa semua slide jadi lebih santai, seperti ngobrol dengan teman." },
       "firm": { "name": "Lebih tegas", "request": "Ubah gaya bahasa semua slide jadi lebih tegas dan langsung ke intinya." },
@@ -1740,15 +1740,19 @@
       "slideExample": { "name": "Tambah contoh", "request": "Tambahkan satu contoh sehari-hari yang singkat di slide ini. Jangan pakai angka baru." },
       "slidePlain": { "name": "Lebih jelas", "request": "Tulis ulang slide ini dengan kata sehari-hari, supaya langsung paham sekali baca." },
       "slideCasual": { "name": "Lebih santai", "request": "Ubah gaya bahasa slide ini jadi lebih santai, seperti ngobrol dengan teman." },
+      "pictureFill": { "name": "Pilihkan gambarnya", "request": "Tulis petunjuk gambar yang paling cocok dengan teks slide ini." },
+      "pictureReal": { "name": "Suasana nyata", "request": "Tulis petunjuk gambar slide ini berupa suasana nyata sehari-hari yang cocok dengan teksnya." },
+      "pictureDetail": { "name": "Satu benda", "request": "Tulis petunjuk gambar slide ini berupa satu benda dari dekat yang cocok dengan teksnya." },
+      "picturePeople": { "name": "Ada orangnya", "request": "Tulis petunjuk gambar slide ini berupa orang yang sedang melakukan hal yang dibahas di teksnya." },
       "pictureBright": { "name": "Lebih terang", "request": "Buat gambar ini lebih terang dan cerah." },
       "pictureClose": { "name": "Lebih dekat", "request": "Ambil gambar ini dari lebih dekat, fokus ke satu benda utamanya." },
       "pictureAngle": { "name": "Ganti sudut", "request": "Ganti gambar ini ke sudut pandang atau situasi lain yang tetap cocok dengan teks slidenya." },
       "pictureNoPeople": { "name": "Tanpa orang", "request": "Ubah gambar ini jadi tanpa orang." },
-      "captionHook": { "name": "Pembuka lebih kuat", "request": "Ubah kalimat pertama caption supaya bikin orang mau baca lanjutannya. Isinya tetap sesuai post ini." },
+      "captionHook": { "name": "Hook lebih kuat", "request": "Ubah kalimat pertama caption supaya bikin orang mau baca lanjutannya. Isinya tetap sesuai post ini." },
       "captionShorter": { "name": "Ringkas caption", "request": "Ringkas caption ini. Poin penting dan tagarnya tetap." },
       "captionInvite": { "name": "Tambah ajakan", "request": "Tambahkan satu ajakan yang cocok dengan isi post ini di akhir caption, sebelum tagar." },
       "captionTags": { "name": "Tagar yang pas", "request": "Tambahkan 3 sampai 5 tagar yang pas dengan isi caption ini." },
-      "slidePicture": { "name": "Ganti gambar slide", "request": "Ganti gambar di slide ini dengan situasi lain yang tetap cocok dengan teksnya." }
+      "slidePicture": { "name": "Ganti gambar", "request": "Ganti gambar di slide ini dengan situasi lain yang tetap cocok dengan teksnya." }
     }
   },
   "slideCards": {
