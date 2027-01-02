@@ -30,8 +30,11 @@ function take(key: string): string | null {
 /** Call right before opening a new chat (NEW_CHAT_HREF); `scope` is the user and the account. */
 export function carryToMimo(scope: string, text: string) {
   put(`${KEYS.mimo}:${scope}`, text)
-  put(`${KEYS.topic}:${scope}`, text)
+  leaveTopic(scope, text)
 }
+
+/** Call before leaving Buat's start for anywhere else: the topic is there again on the way back. */
+export const leaveTopic = (scope: string, text: string) => put(`${KEYS.topic}:${scope}`, text)
 
 export const takeForMimo = (scope: string) => take(`${KEYS.mimo}:${scope}`)
 /** The topic as it was when the owner left for Mimo, for when they come back and the page had to start over. */

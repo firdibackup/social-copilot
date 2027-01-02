@@ -2,9 +2,10 @@
 
 import { ArrowUp, LoaderCircle } from 'lucide-react'
 import { useTranslations } from 'next-intl'
-import { useRef, useState, type ClipboardEvent, type KeyboardEvent, type ReactNode } from 'react'
+import { useRef, useState, type ReactNode } from 'react'
 import { CancelGenerationButton } from '@/components/cancel-generation-button'
-import { AttachedImage, AttachImageButton, pastedImage, useImageAttachment, type ImageAttachment } from './image-attachment'
+import { AttachedImage, AttachImageButton, useImageAttachment, type ImageAttachment } from './image-attachment'
+import { TopicText } from './topic-text'
 
 interface ComposerProps {
   placeholder: string
@@ -38,10 +39,6 @@ interface ComposerProps {
   /** Options above the text: new content's slide count and format, or what the edit is for. */
   children?: ReactNode
 }
-
-
-// One box model for the textarea and the copy under it, so both wrap the same.
-const TEXT = 'min-h-[43px] w-full whitespace-pre-wrap break-words px-1 text-[13px] leading-relaxed'
 
 /**
  * The AI box at the foot of the editor, typed like a text editor: Enter is a new line, Ctrl/⌘+Enter or the button
@@ -106,20 +103,6 @@ export function Composer({
     }
   }
 
-  function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
-    if (event.key !== 'Enter' || !(event.metaKey || event.ctrlKey) || event.nativeEvent.isComposing) return
-    event.preventDefault()
-    void send()
-  }
-
-  function onPaste(event: ClipboardEvent<HTMLTextAreaElement>) {
-    if (!canAttach || readOnly) return
-    const image = pastedImage(event)
-    if (!image) return
-    event.preventDefault()
-    void picture.attach(image)
-  }
-
   const idle = picture.error ?? blocked ?? [sendLabel ? null : cost, secondary ? null : SEND_HINT].filter(Boolean).join(' · ')
 
   return (
@@ -127,26 +110,17 @@ export function Composer({
       {children && <div className="mb-2 flex flex-wrap items-center gap-2">{children}</div>}
       {canAttach && <AttachedImage attachment={picture} note={photoNote ?? t('message8')} />}
       <div data-tour="tulis-topik" className="max-h-[30vh] overflow-y-auto md:max-h-[40vh] overscroll-contain [scrollbar-width:thin]">
-        <div className="relative">
-          {/* Sizes the box to its text, also in browsers without field-sizing, and shows the formatted text. */}
-          <div
-            aria-hidden="true"
-            className={`${TEXT} pointer-events-none ${format ? 'text-ink' : 'invisible'} ${readOnly ? 'opacity-50' : ''}`}
-          >
-            {format ? format(text) : text}
-            {'\u200b'}
-          </div>
-          <textarea
-            value={text}
-            onChange={(event) => type(event.target.value)}
-            onKeyDown={onKeyDown}
-            onPaste={onPaste}
-            readOnly={readOnly}
-            placeholder={attachment && !photoNote ? ATTACH_PLACEHOLDER : placeholder}
-            aria-label={placeholder}
-            className={`${TEXT} absolute inset-0 resize-none overflow-hidden border-0 bg-transparent caret-accent selection:bg-accent/20 placeholder:text-ink-soft focus:outline-none ${format ? 'text-transparent' : 'text-ink'}`}
-          />
-        </div>
+        <TopicText
+          text={text}
+          onText={type}
+          onSend={() => void send()}
+          format={format}
+          readOnly={readOnly}
+          placeholder={attachment && !photoNote ? ATTACH_PLACEHOLDER : placeholder}
+          label={placeholder}
+          picture={canAttach ? picture : undefined}
+          className="min-h-[43px] px-1 text-[13px]"
+        />
       </div>
       <div className={`mt-1 flex items-center gap-2 ${secondary ? 'flex-wrap justify-end' : ''}`}>
         {canAttach && <AttachImageButton attachment={picture} disabled={readOnly} />}

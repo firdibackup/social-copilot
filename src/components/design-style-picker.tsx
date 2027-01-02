@@ -14,24 +14,30 @@ interface Palette {
   accent: string
 }
 
-/** Generated cover plus real fonts make the style choice visible. */
-function CoverPreview({ id, palette }: { id: DesignStyleId; palette: Palette }) {
+/**
+ * Generated cover plus real fonts make the style choice visible. `brand` is the small
+ * tile of Buat: the brand's name and the title only, both big enough to read at 110 px.
+ */
+export function CoverPreview({ id, palette, brand }: { id: DesignStyleId; palette: Palette; brand?: string }) {
   const t = useTranslations('common')
   const style = DESIGN_STYLES[id]
   const sample = style.sample
   const heading = { fontFamily: FONT_FAMILY[style.headingFont], color: palette.ink }
   const body = { fontFamily: FONT_FAMILY[style.bodyFont], color: palette.ink }
+  const small = brand !== undefined
 
   return (
-    <div className="relative mx-auto aspect-[4/5] w-full max-w-52 overflow-hidden rounded-lg border border-black/5 shadow-sm" style={{ background: palette.background }}>
+    <div className={`@container relative mx-auto aspect-[4/5] w-full overflow-hidden ${small ? '' : 'max-w-52 rounded-lg border border-black/5 shadow-sm'}`} style={{ background: palette.background }}>
       <Image src={sample.image} alt="" fill sizes="208px" className="object-cover" />
       <div className={`absolute inset-0 bg-gradient-to-b ${id === 'tech' ? 'from-black/75 via-black/25' : 'from-white/65 via-white/25'} to-transparent`} aria-hidden="true" />
-      <div className="absolute inset-0 flex flex-col p-5">
-        <p className="mb-3 text-[8px] font-bold uppercase tracking-[0.18em]" style={{ ...body, color: palette.accent }}>{t(`design.styles.${id}.samples.cover.label`)}</p>
-        <p className="text-[22px] font-bold leading-[0.98]" style={heading}>{t(`design.styles.${id}.samples.cover.title`)}</p>
-        <p className="mt-3 text-[9px] leading-snug opacity-75" style={body}>{t(`design.styles.${id}.samples.cover.copy`)}</p>
+      <div className={`absolute inset-0 flex flex-col ${small ? 'p-[9cqw]' : 'p-5'}`}>
+        {small
+          ? brand && <p className="mb-[5cqw] truncate text-[7cqw] font-bold" style={{ ...body, color: palette.accent }}>{brand}</p>
+          : <p className="mb-3 text-[8px] font-bold uppercase tracking-[0.18em]" style={{ ...body, color: palette.accent }}>{t(`design.styles.${id}.samples.cover.label`)}</p>}
+        <p className={`font-bold leading-[0.98] ${small ? 'text-[12cqw]' : 'text-[22px]'}`} style={heading}>{t(`design.styles.${id}.samples.cover.title`)}</p>
+        {!small && <p className="mt-3 text-[9px] leading-snug opacity-75" style={body}>{t(`design.styles.${id}.samples.cover.copy`)}</p>}
       </div>
-      <span className="absolute bottom-3 right-3 rounded-full bg-black/10 px-2 py-0.5 text-[8px] font-semibold" style={body}>{t('design.roles.cover')}</span>
+      {!small && <span className="absolute bottom-3 right-3 rounded-full bg-black/10 px-2 py-0.5 text-[8px] font-semibold" style={body}>{t('design.roles.cover')}</span>}
     </div>
   )
 }

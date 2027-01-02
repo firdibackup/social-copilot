@@ -125,7 +125,7 @@ export function ContentList({ posts, ideas, strategy }: ContentListProps) {
           )}
         </ListSection>
 
-        <ListSection title={t('message9')} count={shownIdeas.length} action={<FindIdeasButton />}>
+        <ListSection id="ide-siap-pakai" title={t('message9')} count={shownIdeas.length} action={<FindIdeasButton />}>
           <Link href="/boost" className="mb-1 flex items-center gap-2 rounded-lg px-2 py-2 text-sm font-medium text-accent-deep hover:bg-accent-soft/50">
             <Lightbulb size={16} aria-hidden="true" />{t('trendIdeas')}
           </Link>
@@ -172,9 +172,9 @@ export function ContentList({ posts, ideas, strategy }: ContentListProps) {
   )
 }
 
-function ListSection({ title, count, action, children }: { title: string; count: number; action?: ReactNode; children: ReactNode }) {
+function ListSection({ id, title, count, action, children }: { id?: string; title: string; count: number; action?: ReactNode; children: ReactNode }) {
   return (
-    <section className="mt-3 first:mt-0">
+    <section id={id} tabIndex={id ? -1 : undefined} className="mt-3 scroll-mt-4 rounded-lg first:mt-0">
       <div className="flex items-center gap-2 border-b border-hairline pt-2 pb-2">
         <h2 className="text-[11px] font-medium tracking-wide text-ink-muted uppercase">{title}</h2>
         <span className="text-[11px] text-ink-muted">{count}</span>

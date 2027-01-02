@@ -10,6 +10,7 @@ import { isOldStartingPool, livePool, nextReference, OWN_INSTAGRAM, POOL_MODES, 
 import { MAX_REFERENCES } from '@/lib/brand-options'
 import { DESIGN_STYLE_IDS, type DesignStyleId } from '@/lib/design-styles'
 import { packReference } from '@/lib/template-options'
+import type { BrandExamples } from './design-picker'
 import { GroupOption, LoadError, SearchField, SelectMark, SlideStrip, shownOf, useAcuanData, usePackFilter, type AcuanData, type Pack } from './reference-picker'
 import type { BrandReference } from '@/lib/brand-options'
 
@@ -58,8 +59,9 @@ const sourceOf = (data: AcuanData): PoolSource => ({
 /**
  * Buat's Acuan pool, kept per account in the browser: what new posts may follow and how each picks one. A new
  * account starts from its own carousels (else none: the Carousely pola); a reference added from the panel joins it.
+ * `onPicked` hears of every change the owner makes to it.
  */
-export function useAcuanPool(scope: string, enabled: boolean) {
+export function useAcuanPool(scope: string, enabled: boolean, onPicked?: () => void) {
   const [saved, setSaved] = useState<Saved | null>(null)
   const latest = useRef<Saved | null>(null)
   const update = useCallback((next: Saved) => {
@@ -72,6 +74,7 @@ export function useAcuanPool(scope: string, enabled: boolean) {
     const current = latest.current ?? readSaved(scope) ?? { pool: startingPool(sourceOf(data)), mode: null, turn: 0 }
     const pool = added ? (current.mode === 'satu' ? [added] : [...current.pool, added]) : current.pool
     update({ ...current, pool })
+    if (added) onPicked?.()
   })
 
   const source = useMemo(() => (acuan.data ? sourceOf(acuan.data) : null), [acuan.data])
@@ -89,12 +92,14 @@ export function useAcuanPool(scope: string, enabled: boolean) {
       if (!saved) return
       const has = pool.includes(entry)
       update({ ...saved, pool: has ? pool.filter((item) => item !== entry) : saved.mode === 'satu' ? [entry] : [...pool, entry] })
+      onPicked?.()
     },
     /** The template packs picked in the gallery, in place of the pool's packs. */
     setPacks(packs: string[]) {
       if (!saved) return
       const kept = pool.filter((entry) => !entry.startsWith('pack:'))
       update({ ...saved, pool: saved.mode === 'satu' ? [packs[0] ?? kept[0]].filter(Boolean) : [...kept, ...packs] })
+      onPicked?.()
     },
     setMode(next: PoolMode) {
       if (!saved) return
@@ -134,6 +139,20 @@ export function poolCover(pool: AcuanPool): string | null {
   const first = pool.pool[0]
   const slides = first === OWN_INSTAGRAM ? data?.groups.find(isOwnCarousel)?.images : shownOf(data, first ?? '')?.slides
   return slides?.[0]?.url ?? null
+}
+
+/** The brand's own examples as the design picker shows them: how many, whether a carousel follows them, and their cover. */
+export function brandExamples(pool: AcuanPool): BrandExamples {
+  const { data, error, retry } = pool.acuan
+  const own = data?.groups.filter(isOwnCarousel).length ?? 0
+  const picked = pool.pool.length > 0
+  return {
+    state: !data ? (error ? 'failed' : 'loading') : picked || data.groups.length > 0 ? 'has' : 'empty',
+    count: picked ? pool.pool.reduce((sum, entry) => sum + (entry === OWN_INSTAGRAM ? own : 1), 0) : data?.groups.length ?? 0,
+    picked,
+    cover: poolCover(pool) ?? data?.groups[0]?.images[0]?.url ?? null,
+    retry,
+  }
 }
 
 /** The chip's summary: one entry's name, or how many and how they are used. */

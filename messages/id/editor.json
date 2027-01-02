@@ -182,7 +182,7 @@
     "message9": "Ide",
     "generating": "sedang dibuat",
     "trendIdeas": "Boost FYP: tren & momen jualan",
-    "emptyIdeas": "Pilih Cari ide: Mimo menyusun 3 ide lengkap beserta skrip dari Brand Anda.",
+    "emptyIdeas": "Ketuk Ide siap pakai: Mimo menyusun 3 ide lengkap dengan skripnya, dari brand-mu. Pilih satu, lalu jadi carousel.",
     "openingIdea": "Membuka ide…",
     "scriptReady": "Skrip siap · {count} slide"
   },
@@ -235,8 +235,8 @@
   },
   "ideaButtons": {
     "message1": "Gagal menghubungi server. Coba lagi.",
-    "message3": "Mencari ide…",
-    "message4": "Cari ide",
+    "message3": "Menyiapkan ide…",
+    "message4": "Ide siap pakai",
     "message5": "Hapus ide",
     "message6": "Ide tidak dapat dihapus",
     "leave": "Boleh tutup halaman. Ide muncul di sini setelah selesai, biasanya kurang dari 1 menit."
@@ -1429,15 +1429,10 @@
     "autoAny": "Semua jenis",
     "picked": "Dipilih",
     "choose": "Pilih desain",
-    "chooseHint": "Ketuk satu. Bisa diganti kapan saja sebelum carousel dibuat.",
     "seeAll": "Lihat semua",
-    "aiCover": "Digambar dari nol",
-    "recommended": "Disarankan",
     "autoTemplate": "Template otomatis",
     "autoHint": "Dipilihkan AI",
     "autoBadge": "Otomatis",
-    "examples": "Pakai contoh sendiri",
-    "examplesHint": "AI meniru gaya desain yang kamu pilih",
     "back": "Semua desain",
     "close": "Tutup",
     "use": "Pakai desain ini",
@@ -1452,7 +1447,86 @@
     "photoCover": "Gambar ini jadi foto di slide sampul.",
     "photoNoSlot": "Sampul template ini tidak punya tempat foto, jadi gambar ini tidak dipakai. Pilih template lain.",
     "visualNote": "Template memakai petunjuk gambar di slide yang punya tempat foto.",
-    "photoEmpty": "{count} slot foto masih kosong. Di Edit desain, pilih slotnya lalu Isi gambar, atau seret foto ke dalamnya."
+    "photoEmpty": "{count} slot foto masih kosong. Di Edit desain, pilih slotnya lalu Isi gambar, atau seret foto ke dalamnya.",
+    "next": "Contoh berikutnya",
+    "tabs": {
+      "label": "Cara mendesain",
+      "difference": "Apa bedanya?",
+      "closeDifference": "Mengerti, tutup penjelasan",
+      "inUse": "dipakai",
+      "quota": "Kuota ≈ {cost}.",
+      "usedNow": "Yang dipakai sekarang: <b>{name}</b>.",
+      "ai": {
+        "name": "Desain AI",
+        "short": "Digambar dari nol",
+        "explain": "AI menggambar tiap slide dari nol. Pilih ini kalau ingin tampil unik.",
+        "lead": "<b>AI menggambar tiap slide, jadi tampilannya unik.</b>",
+        "button": "Desain AI",
+        "cheaper": "Template lebih hemat."
+      },
+      "template": {
+        "name": "Template Carousely",
+        "short": "Tinggal diisi",
+        "explain": "Desain jadi, diisi teks dan fotomu. Pilih ini kalau ingin cepat dan hemat.",
+        "lead": "<b>Desain jadi, diisi teks dan fotomu.</b>",
+        "button": "Template",
+        "quickCheaper": "Lebih cepat dan hemat, kuota ≈ {cost}.",
+        "quick": "Lebih cepat jadi, kuota ≈ {cost}."
+      }
+    },
+    "looks": {
+      "auto": {
+        "name": "Otomatis",
+        "hint": "Gaya andalan Carousely"
+      },
+      "minimalis": {
+        "name": "Minimalis",
+        "hint": "Bersih dan lega"
+      },
+      "bold": {
+        "name": "Berani",
+        "hint": "Warna kuat"
+      },
+      "elegan": {
+        "name": "Elegan",
+        "hint": "Mewah, tenang"
+      },
+      "ceria": {
+        "name": "Ceria",
+        "hint": "Lucu dan riang"
+      },
+      "editorial": {
+        "name": "Majalah",
+        "hint": "Seperti sampul"
+      },
+      "profesional": {
+        "name": "Profesional",
+        "hint": "Rapi untuk bisnis"
+      },
+      "natural": {
+        "name": "Natural",
+        "hint": "Hangat, alami"
+      },
+      "tech": {
+        "name": "Teknologi",
+        "hint": "Gelap, digital"
+      }
+    },
+    "brandRef": {
+      "name": "Ikuti contoh brand-mu",
+      "loading": "Memuat contoh…",
+      "failed": "Contoh belum bisa dimuat. Ketuk untuk coba lagi",
+      "used": "Dipakai. AI meniru {count} contoh ini",
+      "has": "{count} contoh tersimpan. Ketuk untuk pakai",
+      "empty": "AI meniru gaya Instagram-mu atau gambar yang kamu unggah",
+      "change": "Ganti contoh"
+    },
+    "ready": {
+      "name": "Contoh siap pakai",
+      "title": "Contoh siap pakai",
+      "hint": "AI meniru seluruh carousel contoh ini, dari sampul sampai slide terakhir.",
+      "all": "Lihat semua {count} contoh"
+    }
   },
   "slideEdits": {
     "undo": "Urungkan edit AI",
@@ -1664,16 +1738,47 @@
     "blank": "Slide kosong tidak ikut dibuat."
   },
   "start": {
-    "title": "Mau posting tentang apa?",
-    "hint": "Tulis topiknya. Mimo menyiapkan isi dan gambar tiap slide, kamu cek dulu sebelum dibuat.",
-    "placeholder": "Misal: 5 kesalahan saat menyeduh kopi di rumah",
-    "write": "Tulis isi slide",
-    "writing": "Menyiapkan…",
-    "direct": "Langsung jadi carousel · {cost}",
+    "title": "Buat satu carousel",
+    "placeholder": "Contoh: menu baru Kopi Senja, kopi gula aren",
+    "write": "Lanjut: cek isi",
+    "writing": "Menulis isi slide…",
+    "direct": "Langsung jadi",
     "open": "Buka per slide",
     "writeFirst": "Tulis isi slide dulu",
     "format": "Ukuran gambar",
     "logo": "Pasang logo brand",
-    "create": "Buat carousel"
+    "create": "Buat carousel",
+    "steps": {
+      "label": "Langkah",
+      "topic": "Topik",
+      "check": "Cek isi",
+      "done": "Jadi"
+    },
+    "topic": "Topik",
+    "topicHint": "satu topik untuk satu carousel",
+    "topicLabel": "Topik, satu topik untuk satu carousel",
+    "attach": "Lampirkan gambar",
+    "attachShort": "Gambar",
+    "noIdea": "Belum punya ide? Cari di Mimo Chat",
+    "noIdeaShort": "Belum punya ide? Tanya Mimo",
+    "noIdeaReady": "Belum punya ide? Lihat ide siap pakai",
+    "needTopic": "Isi topik dulu untuk lanjut.",
+    "checkFirst": "Kamu cek isinya dulu sebelum gambar dibuat.",
+    "backToIdeas": "Kembali ke daftar ide",
+    "choice": {
+      "title": "Kamu mau cari ide dulu?",
+      "explain": "Halaman ini mengubah satu topik jadi satu carousel. Kuota belum terpakai.",
+      "mimo": "Cari ide di Mimo Chat",
+      "mimoHint": "Dapat daftar ide. Tulisanmu ikut terbawa.",
+      "ready": "Lihat ide siap pakai",
+      "readyHint": "Ada di daftar idemu. Minta ide baru memakai kuota ≈ {cost}.",
+      "readyHintFree": "Melihatnya gratis. Minta ide baru memakai 1 jatah menulis gratismu.",
+      "keep": "Tetap buat satu carousel",
+      "keepHint": "Tulisanmu jadi topiknya.",
+      "close": "Tutup",
+      "left": "Sisa pesan gratis di Mimo Chat: {count}.",
+      "noneLeft": "Pesan gratismu di Mimo Chat sudah habis.",
+      "notConnected": "Mimo Chat bisa dipakai setelah Instagram tersambung."
+    }
   }
 }

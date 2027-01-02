@@ -182,7 +182,7 @@
     "message9": "Ideas",
     "generating": "generating",
     "trendIdeas": "Boost FYP: trends & sales moments",
-    "emptyIdeas": "Choose Find ideas: Mimo creates 3 complete ideas with scripts from your Brand.",
+    "emptyIdeas": "Tap Ready-to-use ideas: Mimo prepares 3 complete ideas with scripts, from your brand. Pick one and it becomes a carousel.",
     "openingIdea": "Opening idea…",
     "scriptReady": "Script ready · {count, plural, one {# slide} other {# slides}}"
   },
@@ -235,8 +235,8 @@
   },
   "ideaButtons": {
     "message1": "Couldn't reach the server. Try again.",
-    "message3": "Finding ideas…",
-    "message4": "Find ideas",
+    "message3": "Getting ideas ready…",
+    "message4": "Ready-to-use ideas",
     "message5": "Delete idea",
     "message6": "Couldn't delete idea",
     "leave": "You can close this page. The ideas show up here when ready, usually in under a minute."
@@ -1429,15 +1429,10 @@
     "autoAny": "All types",
     "picked": "Selected",
     "choose": "Choose a design",
-    "chooseHint": "Tap one. You can change it any time before the carousel is made.",
     "seeAll": "See all",
-    "aiCover": "Drawn from scratch",
-    "recommended": "Recommended",
     "autoTemplate": "Auto template",
     "autoHint": "Picked by AI",
     "autoBadge": "Auto",
-    "examples": "Use your own examples",
-    "examplesHint": "AI follows the style of the designs you pick",
     "back": "All designs",
     "close": "Close",
     "use": "Use this design",
@@ -1452,7 +1447,86 @@
     "photoCover": "This image becomes the photo on the cover slide.",
     "photoNoSlot": "This template's cover has no room for a photo, so this image won't be used. Pick another template.",
     "visualNote": "Templates use picture instructions on slides that have room for a photo.",
-    "photoEmpty": "{count, plural, one {# photo slot is} other {# photo slots are}} still empty. In Edit design, select it and choose Add image, or drag a photo into it."
+    "photoEmpty": "{count, plural, one {# photo slot is} other {# photo slots are}} still empty. In Edit design, select it and choose Add image, or drag a photo into it.",
+    "next": "More examples",
+    "tabs": {
+      "label": "How to design",
+      "difference": "What's the difference?",
+      "closeDifference": "Got it, close the explanation",
+      "inUse": "in use",
+      "quota": "Quota ≈ {cost}.",
+      "usedNow": "In use now: <b>{name}</b>.",
+      "ai": {
+        "name": "AI design",
+        "short": "Drawn from scratch",
+        "explain": "The AI draws every slide from scratch. Pick this to stand out.",
+        "lead": "<b>AI draws every slide, so the look is unique.</b>",
+        "button": "AI design",
+        "cheaper": "A template uses less."
+      },
+      "template": {
+        "name": "Carousely template",
+        "short": "Just fill it in",
+        "explain": "A ready-made design, filled with your text and photos. Pick this for quick and low quota.",
+        "lead": "<b>A ready-made design, filled with your text and photos.</b>",
+        "button": "Template",
+        "quickCheaper": "Quicker and uses less, quota ≈ {cost}.",
+        "quick": "Quicker, quota ≈ {cost}."
+      }
+    },
+    "looks": {
+      "auto": {
+        "name": "Automatic",
+        "hint": "Carousely's signature style"
+      },
+      "minimalis": {
+        "name": "Minimalist",
+        "hint": "Clean and airy"
+      },
+      "bold": {
+        "name": "Bold",
+        "hint": "Strong colours"
+      },
+      "elegan": {
+        "name": "Elegant",
+        "hint": "Luxurious, calm"
+      },
+      "ceria": {
+        "name": "Cheerful",
+        "hint": "Cute and fun"
+      },
+      "editorial": {
+        "name": "Magazine",
+        "hint": "Like a cover"
+      },
+      "profesional": {
+        "name": "Professional",
+        "hint": "Tidy for business"
+      },
+      "natural": {
+        "name": "Natural",
+        "hint": "Warm, natural"
+      },
+      "tech": {
+        "name": "Tech",
+        "hint": "Dark, digital"
+      }
+    },
+    "brandRef": {
+      "name": "Follow your brand's examples",
+      "loading": "Loading examples…",
+      "failed": "Examples couldn't load. Tap to try again",
+      "used": "In use. The AI follows {count, plural, one {this example} other {these # examples}}",
+      "has": "{count, plural, one {# saved example} other {# saved examples}}. Tap to use",
+      "empty": "The AI follows your Instagram's look or pictures you upload",
+      "change": "Change examples"
+    },
+    "ready": {
+      "name": "Ready example",
+      "title": "Ready examples",
+      "hint": "The AI follows this whole example carousel, from the cover to the last slide.",
+      "all": "See all {count} examples"
+    }
   },
   "slideEdits": {
     "undo": "Undo AI edit",
@@ -1664,16 +1738,47 @@
     "blank": "An empty slide is left out."
   },
   "start": {
-    "title": "What do you want to post about?",
-    "hint": "Write the topic. Mimo prepares the text and picture of every slide, and you check them before anything is made.",
-    "placeholder": "For example: 5 mistakes when brewing coffee at home",
-    "write": "Write the slides",
-    "writing": "Getting ready…",
-    "direct": "Straight to a carousel · {cost}",
+    "title": "Make one carousel",
+    "placeholder": "Example: Kopi Senja's new drink, palm sugar coffee",
+    "write": "Next: check text",
+    "writing": "Writing the slides…",
+    "direct": "Straight to done",
     "open": "Open as slides",
     "writeFirst": "Write the slides first",
     "format": "Picture size",
     "logo": "Add the brand logo",
-    "create": "Create carousel"
+    "create": "Create carousel",
+    "steps": {
+      "label": "Steps",
+      "topic": "Topic",
+      "check": "Check text",
+      "done": "Done"
+    },
+    "topic": "Topic",
+    "topicHint": "one topic for one carousel",
+    "topicLabel": "Topic, one topic for one carousel",
+    "attach": "Attach a picture",
+    "attachShort": "Picture",
+    "noIdea": "No idea yet? Find one in Mimo Chat",
+    "noIdeaShort": "No idea yet? Ask Mimo",
+    "noIdeaReady": "No idea yet? See ready-to-use ideas",
+    "needTopic": "Add a topic first to continue.",
+    "checkFirst": "You check the text before any picture is made.",
+    "backToIdeas": "Back to the ideas",
+    "choice": {
+      "title": "Want to look for ideas first?",
+      "explain": "This page turns one topic into one carousel. No quota is used yet.",
+      "mimo": "Find ideas in Mimo Chat",
+      "mimoHint": "Get a list of ideas. Your text goes with you.",
+      "ready": "See ready-to-use ideas",
+      "readyHint": "They are in your list. Asking for new ones uses ≈ {cost} of your quota.",
+      "readyHintFree": "Looking is free. Asking for new ones uses 1 of your free writing turns.",
+      "keep": "Still make one carousel",
+      "keepHint": "Your text becomes the topic.",
+      "close": "Close",
+      "left": "Free messages left in Mimo Chat: {count}.",
+      "noneLeft": "Your free messages in Mimo Chat are used up.",
+      "notConnected": "Mimo Chat works once Instagram is connected."
+    }
   }
 }

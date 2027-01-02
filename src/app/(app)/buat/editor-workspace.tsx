@@ -78,6 +78,7 @@ export function EditorWorkspace({ initial }: { initial: EditorInitial }) {
   const rawId = firstValue(params.id)
   const id = rawId && hidden.has(rawId) ? undefined : rawId
   const ideaParam = firstValue(params.ide)
+  const chatParam = firstValue(params.dari)
   const postId = isUuid(id) ? id : null
   const ideaKey = !postId && isUuid(ideaParam) ? ideaParam : ''
   const seeded = initial.id === (postId ?? '') && initial.idea === ideaKey
@@ -97,7 +98,7 @@ export function EditorWorkspace({ initial }: { initial: EditorInitial }) {
   if (!detail.data || !support.data) return <LoadingState variant="editor" className="h-full" label={t('message17')} />
   const data = detail.data
   const { post, slides, edits, idea, threadItems } = data
-  const { instagram, kit, products, credits, trial, plan, threads, defaultDensity, tiktok } = support.data
+  const { instagram, kit, products, credits, trial, plan, threads, defaultDensity, tiktok, mimoLeft } = support.data
   const density = data.job?.kind === 'script' ? data.job.payload.density ?? DEFAULT_DENSITY : defaultDensity
   const now = new Date()
   const queue = data.queue.flatMap((slot) => { const picked = pickedSlot(slot.value, now, locale); return picked ? [picked] : [] })
@@ -183,6 +184,8 @@ export function EditorWorkspace({ initial }: { initial: EditorInitial }) {
           credits={credits}
           trial={trial}
           planCredits={plan.credits}
+          mimo={{ open: Boolean(instagram) && !instagram?.provisional, left: mimoLeft }}
+          backTo={isUuid(chatParam) ? chatParam : null}
           rates={support.data!.rates}
           slot={kalenderSlot ?? daySlot ?? queue[0] ?? suggestedSlot(now, locale)}
           queue={queue}

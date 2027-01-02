@@ -83,7 +83,8 @@ export function pastedImage(event: ClipboardEvent): File | null {
   return pasted && pasted !== image.name ? null : image
 }
 
-export function AttachImageButton({ attachment, disabled = false }: { attachment: ImageAttachment; disabled?: boolean }) {
+/** `label` writes the words beside the icon; `short` is what a phone has room for. */
+export function AttachImageButton({ attachment, disabled = false, label, short }: { attachment: ImageAttachment; disabled?: boolean; label?: string; short?: string }) {
   const t = useTranslations('editor.composer')
   const picker = useRef<HTMLInputElement>(null)
   return (
@@ -94,13 +95,15 @@ export function AttachImageButton({ attachment, disabled = false }: { attachment
         disabled={attachment.reading || disabled}
         aria-label={t('message9')}
         title={t('message10')}
-        className="flex size-10 shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-zinc-100 hover:text-ink disabled:opacity-60 md:size-8"
+        className={`flex shrink-0 items-center justify-center rounded-full text-ink-muted transition-colors hover:bg-zinc-100 hover:text-ink disabled:opacity-60 ${label ? 'min-h-11 gap-1.5 px-2 text-sm font-medium' : 'size-10 md:size-8'}`}
       >
         {attachment.reading ? (
           <LoaderCircle size={20} className="animate-spin" aria-hidden="true" />
         ) : (
           <ImagePlus size={20} strokeWidth={1.75} aria-hidden="true" />
         )}
+        {label && <span className="hidden sm:inline">{label}</span>}
+        {label && <span className="sm:hidden">{short ?? label}</span>}
       </button>
       <input
         ref={picker}

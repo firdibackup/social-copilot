@@ -7,6 +7,7 @@ import { useId, useMemo, useState, useSyncExternalStore, type ReactNode } from '
 import { OFFERED_SETS, TEMPLATE_SETS, templateSet, type TemplateSet } from '@/content/templates'
 import { palettePreset, paletteShortlist, presetColors } from '@/lib/brand-presets'
 import { isDesignStyle, type DesignStyleId } from '@/lib/design-styles'
+import { isPackReference } from '@/lib/content-basics'
 import { PaletteDialog, PaletteOption } from '@/components/palette-dialog'
 import { brandTint, TEMPLATE_COLOR_ROLES, type BrandTint } from '@/lib/template-brand'
 import { ideaShape, isTemplateKind, shapePair, topicField, type IdeaShape, type TemplateKind } from '@/lib/template-pick'
@@ -29,9 +30,15 @@ export interface DesignChoice {
   original: boolean
   /** A ready palette (PALETTE_PRESETS id) for this content instead of the brand's colours; null for the brand's. */
   palette: string | null
-  /** Desain AI only: a design style for this content instead of the brand's; null leaves it to AI. */
-  style: DesignStyleId | null
+  /** Desain AI only: what its slides look like in this content. */
+  style: AiStyle
 }
+
+/** Otomatis: Carousely's own pattern, whatever examples the account keeps. */
+export const AUTO_STYLE = 'auto'
+/** A design style, Otomatis, one ready example (`pack:<id>`), or null: the brand's own examples, else Otomatis. */
+export type AiStyle = DesignStyleId | typeof AUTO_STYLE | `pack:${string}` | null
+const isAiStyle = (value: unknown): value is AiStyle => isDesignStyle(value) || value === AUTO_STYLE || (typeof value === 'string' && isPackReference(value))
 
 const CHOICE_KEY = 'carousely:desain'
 const lastKey = (scope: string) => `carousely:template-terakhir:${scope}`
@@ -40,7 +47,7 @@ const lastKey = (scope: string) => `carousely:template-terakhir:${scope}`
 const listeners = new Set<() => void>()
 /** What the browser would not store (blocked or full): it lasts until the page closes. */
 const unstored = new Map<string, string>()
-function subscribe(listener: () => void) {
+export function subscribe(listener: () => void) {
   listeners.add(listener)
   window.addEventListener('storage', listener)
   return () => {
@@ -48,14 +55,14 @@ function subscribe(listener: () => void) {
     window.removeEventListener('storage', listener)
   }
 }
-function readStored(key: string): string | null {
+export function readStored(key: string): string | null {
   try {
     return unstored.get(key) ?? window.localStorage.getItem(key)
   } catch {
     return null
   }
 }
-function writeStored(key: string, value: string) {
+export function writeStored(key: string, value: string) {
   try {
     window.localStorage.setItem(key, value)
     unstored.delete(key)
@@ -72,7 +79,7 @@ function parseChoice(raw: string | null): DesignChoice {
     return {
       mode: value?.mode === 'ai' ? 'ai' : 'template', slug, kind: isTemplateKind(value?.kind) ? value.kind : null,
       original: value?.original === true, palette: palettePreset(value?.palette)?.id ?? null,
-      style: isDesignStyle(value?.style) ? value.style : null,
+      style: isAiStyle(value?.style) ? value.style : null,
     }
   } catch {
     return { mode: 'template', slug: AUTO_TEMPLATE, kind: null, original: false, palette: null, style: null }
