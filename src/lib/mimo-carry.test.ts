@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { carryToMimo, joinCarried, takeForMimo, takeLeftTopic } from './mimo-carry'
+import { carryToMimo, joinCarried, leaveTopic, takeForMimo, takeLeftTopic, topicOwner } from './mimo-carry'
 
 function storage(): Storage {
   const kept = new Map<string, string>()
@@ -42,6 +42,15 @@ describe('carryToMimo', () => {
     expect(takeForMimo('u:a')).toBe('kasih ide dong')
     expect(takeForMimo('u:a')).toBeNull()
     expect(takeLeftTopic('u:a')).toBe('kasih ide dong')
+  })
+})
+
+describe('leaveTopic', () => {
+  it('keeps what was typed through an Instagram login, which changes the account', () => {
+    leaveTopic(topicOwner('u:pra-u'), 'menu baru')
+    expect(takeLeftTopic('lain:17841')).toBeNull()
+    expect(takeLeftTopic('u:17841')).toBe('menu baru')
+    expect(takeLeftTopic('u:17841')).toBeNull()
   })
 })
 

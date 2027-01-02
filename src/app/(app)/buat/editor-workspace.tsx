@@ -43,7 +43,7 @@ function pickedSlot(value: string | undefined, now: Date, locale: Locale) {
  * Two columns: the post list and ideas, and the editor. `?id=` opens a post, `?ide=` starts a new one from an idea,
  * `?baru=1` starts an empty one, `?tanggal=` (a day picked in Kalender) starts one suggested for that day, and
  * `?slot=` (an empty slot picked in Kalender) one for that slot. `?platform=threads` shows the Threads version. On a
- * phone only one column shows at a time.
+ * phone only one column shows at a time: the editor, or with `?daftar=1` the list.
  */
 export function EditorWorkspace({ initial }: { initial: EditorInitial }) {
   const t = useTranslations('editor.editorWorkspace')
@@ -123,7 +123,7 @@ export function EditorWorkspace({ initial }: { initial: EditorInitial }) {
       {id && !post && (
         <Notice tone="error">
            {t('message19')}{' '}
-          <Link href="/buat" className="underline">
+          <Link href="/buat?daftar=1" className="underline">
              {t('message20')} </Link>
         </Notice>
       )}
@@ -156,7 +156,7 @@ export function EditorWorkspace({ initial }: { initial: EditorInitial }) {
   )
 
   return (
-      <section aria-label="Editor" className={`min-h-0 min-w-0 flex-1 flex-col ${editing ? 'flex' : 'hidden lg:flex'}`}>
+      <section aria-label="Editor" className={`min-h-0 min-w-0 flex-1 flex-col ${editing || !params.daftar ? 'flex' : 'hidden lg:flex'}`}>
         <ContentEditor
           key={`${post?.id ?? `baru-${idea?.id ?? ''}-${platform}`}-${data.job?.kind ?? ''}-${data.job?.kind === 'content' && data.job.status === 'ready' ? 'ready' : ''}`}
           post={data.job?.kind === 'script' ? null : post}
@@ -174,6 +174,8 @@ export function EditorWorkspace({ initial }: { initial: EditorInitial }) {
             description: product.description,
             imageCount: product.imageCount,
           }))}
+          noInstagram={!instagram || instagram.provisional}
+          listBeside={!editing}
           ownInstagram={instagramReady ? instagram.username : null}
           hasLogo={kit.logoUrl !== null}
           brandColors={kit.colors ?? []}

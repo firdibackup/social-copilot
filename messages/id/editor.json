@@ -127,7 +127,7 @@
     "message34": "Tulis ulang",
     "unmadeOne": "Slide {number} belum jadi",
     "unmadeMany": "{count} slide belum jadi",
-    "slidesFailed": "{count, plural, one {Satu slide gagal dibuat.} other {# slide gagal dibuat.}} Coba lagi tidak memotong kuota.",
+    "slidesFailed": "{count, plural, one {Satu gambar belum jadi.} other {# gambar belum jadi.}} Skripmu aman, dan coba lagi tidak memakai kuota.",
     "retryAll": "{count, plural, one {Coba lagi} other {Coba semua lagi}}",
     "message36": "Tulis lagi",
     "message37": "Ubah:",
@@ -171,6 +171,9 @@
     "resizeConfirm": "Ubah jumlah slide"
   },
   "contentList": {
+    "failed": "{count} gambar gagal",
+    "retry": "Coba lagi",
+    "retryFailed": "Belum bisa dicoba lagi. Periksa internetmu, lalu tekan lagi.",
     "message1": "Carousel {v0} slide",
     "message2": "terbit {v0} {v1}",
     "message3": "Daftar konten",
@@ -313,6 +316,8 @@
     "tiktokSetUpLabel": "Atur posting ke TikTok"
   },
   "postMockup": {
+    "failedSafe": "Skripmu aman. Coba lagi tidak memakai kuota.",
+    "refused": "AI tidak bisa membuat gambar ini. Ubah petunjuk gambarnya, lalu coba lagi.",
     "message1": "Pratinjau post",
     "message2": "Slide sebelumnya",
     "message3": "Slide berikutnya",
@@ -321,7 +326,7 @@
     "message6": "Pembuatan gambar dibatalkan.",
     "message7": "Buat lagi (gratis)",
     "message8": "Hapus slide",
-    "message9": "Slide gagal dibuat.",
+    "message9": "Gambarnya belum jadi.",
     "message10": "Bersihkan di Aset",
     "message11": "Coba lagi (gratis)",
     "message12": "Gagal sebentar, dicoba lagi otomatis…",
@@ -1400,6 +1405,7 @@
     "topicMissing": "Tulis topik atau skripnya dulu."
   },
   "design": {
+    "createTrialEmpty": "Jatah gratis habis, lihat paket",
     "coverLabel": "Contoh {name} · {page}/{total}",
     "coverRemove": "Hapus template {name}, biar AI pilih",
     "coverPrevious": "Halaman sebelumnya",
@@ -1775,6 +1781,9 @@
     "blank": "Slide kosong tidak ikut dibuat."
   },
   "start": {
+    "connect": "Instagram belum tersambung. Sambungkan dulu supaya konten bisa dibuat. Tulisanmu tetap tersimpan.",
+    "connectButton": "Sambungkan Instagram",
+    "drafts": "Draf dan ide",
     "title": "Buat satu carousel",
     "placeholder": "Contoh: menu baru Kopi Senja, kopi gula aren",
     "write": "Lanjut: cek isi",

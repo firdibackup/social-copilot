@@ -28,7 +28,7 @@ import { MediaImage } from '@/components/media-image'
 import { isStorageFull, STORAGE_CLEANUP_HREF } from '@/components/storage-full'
 import { GenerationProgress } from './generation-progress'
 import { SlideEditNote } from './slide-edit-note'
-import type { ImageFormat } from '@/lib/image-options'
+import { PICTURE_REFUSED, type ImageFormat } from '@/lib/image-options'
 import type { PostMedia } from '@/lib/posts'
 import type { SlideEdit, SlideVersions } from '@/lib/slide-edit-options'
 
@@ -233,7 +233,13 @@ function Stage({ item, items, edits, remaking, running, onRetry, onDropSlide, on
     return (
       <div className="absolute inset-0 flex flex-col items-center justify-center gap-3 bg-red-50 p-6 text-center">
         <AlertTriangle size={22} className="text-red-600" aria-hidden="true" />
-        <p className="text-sm text-red-800">{slide.error ?? t('message9')}</p>
+        {isStorageFull(slide.error) ? <p className="text-sm text-red-800">{slide.error}</p> : (
+          <div className="flex flex-col gap-1 text-sm text-pretty text-red-800">
+            <p className="font-semibold">{t('message9')}</p>
+            {slide.error === PICTURE_REFUSED && <p>{t('refused')}</p>}
+            <p>{t('failedSafe')}</p>
+          </div>
+        )}
         {isStorageFull(slide.error) && (
           <Link href={STORAGE_CLEANUP_HREF} className="text-sm font-medium text-red-800 underline underline-offset-2 hover:text-red-950">
              {t('message10')} </Link>

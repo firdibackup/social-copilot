@@ -100,6 +100,15 @@ describe('localized posts', () => {
     expect((await listContentPosts('user-1', 'ig-1')).map((post) => [post.id, post.reel])).toEqual([['reel', true], ['photos', false]])
   })
 
+  it('names the slides whose picture failed, for Coba lagi in the list', async () => {
+    const { query } = queryMock({ data: [{
+      id: 'post-1', title: 'Kopi', caption: '', status: 'draft', updated_at: '2026-01-01', scheduled_at: null, post_media: [],
+      post_slides: [{ id: 's1', status: 'ready' }, { id: 's2', status: 'failed' }], post_threads: null, instagram_enabled: true, content_jobs: null, post_videos: null,
+    }], error: null })
+    vi.mocked(db).mockReturnValue(query as never)
+    expect((await listContentPosts('user-1', 'ig-1'))[0]).toMatchObject({ failedSlides: ['s2'], failedJob: false })
+  })
+
   it('localizes save and schedule lock failures', async () => {
     const { query } = queryMock({ data: null, error: { message: 'post_locked' } })
     vi.mocked(db).mockReturnValue(query as never)

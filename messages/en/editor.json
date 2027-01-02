@@ -127,7 +127,7 @@
     "message34": "Write again",
     "unmadeOne": "Slide {number} isn't ready yet",
     "unmadeMany": "{count} slides aren't ready yet",
-    "slidesFailed": "{count, plural, one {One slide} other {# slides}} couldn't be made. Trying again uses no quota.",
+    "slidesFailed": "{count, plural, one {One picture isn't ready.} other {# pictures aren't ready.}} Your script is safe, and trying again uses no quota.",
     "retryAll": "{count, plural, one {Try again} other {Try all again}}",
     "message36": "Try writing again",
     "message37": "Edit:",
@@ -171,6 +171,9 @@
     "resizeConfirm": "Change slide count"
   },
   "contentList": {
+    "failed": "{count, plural, one {# picture failed} other {# pictures failed}}",
+    "retry": "Try again",
+    "retryFailed": "That didn't go through. Check your internet, then press again.",
     "message1": "{v0}-slide carousel",
     "message2": "publishes {v0} {v1}",
     "message3": "Content list",
@@ -313,6 +316,8 @@
     "tiktokSetUpLabel": "Set up posting to TikTok"
   },
   "postMockup": {
+    "failedSafe": "Your script is safe. Trying again uses no quota.",
+    "refused": "AI can't make this picture. Change its picture note, then try again.",
     "message1": "Post preview",
     "message2": "Previous slide",
     "message3": "Next slide",
@@ -321,7 +326,7 @@
     "message6": "Image generation cancelled.",
     "message7": "Generate again (free)",
     "message8": "Delete slide",
-    "message9": "Couldn't generate this slide.",
+    "message9": "This picture isn't ready.",
     "message10": "Free up space in Assets",
     "message11": "Try again (free)",
     "message12": "Temporary issue. Retrying automatically…",
@@ -1400,6 +1405,7 @@
     "topicMissing": "Write a topic or the script first."
   },
   "design": {
+    "createTrialEmpty": "Free carousels used up, see plans",
     "coverLabel": "Sample {name} · {page}/{total}",
     "coverRemove": "Remove the {name} template and let AI pick",
     "coverPrevious": "Previous page",
@@ -1775,6 +1781,9 @@
     "blank": "An empty slide is left out."
   },
   "start": {
+    "connect": "Instagram isn't connected yet. Connect it first so content can be made. Your text stays saved.",
+    "connectButton": "Connect Instagram",
+    "drafts": "Drafts and ideas",
     "title": "Make one carousel",
     "placeholder": "Example: Kopi Senja's new drink, palm sugar coffee",
     "write": "Next: check text",

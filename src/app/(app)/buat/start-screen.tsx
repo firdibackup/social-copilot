@@ -4,6 +4,7 @@ import { ArrowRight, Lightbulb, LoaderCircle } from 'lucide-react'
 import { useTranslations } from 'next-intl'
 import type { ReactNode, Ref } from 'react'
 import { CancelGenerationButton } from '@/components/cancel-generation-button'
+import { InstagramIcon } from '@/components/platform-icons'
 import { AttachedImage, AttachImageButton, type ImageAttachment } from './image-attachment'
 import { TopicText } from './topic-text'
 
@@ -25,6 +26,20 @@ export function StartHead({ checked }: { checked: boolean }) {
           </li>
         ))}
       </ol>
+    </div>
+  )
+}
+
+/** Said before anything is typed: without Instagram nothing can be made yet. */
+export function ConnectLine() {
+  const t = useTranslations('editor.start')
+  return (
+    <div role="note" className="flex flex-wrap items-center gap-x-4 gap-y-2 rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-900">
+      <p className="min-w-0 flex-1 basis-56">{t('connect')}</p>
+      {/* eslint-disable-next-line @next/next/no-html-link-for-pages -- a route handler that leaves the site, not a page */}
+      <a href="/api/auth/instagram/start" target="_self" className="inline-flex min-h-11 items-center gap-2 rounded-full bg-accent px-4 font-semibold text-white transition-colors hover:bg-accent-deep">
+        <InstagramIcon size={16} />{t('connectButton')}
+      </a>
     </div>
   )
 }

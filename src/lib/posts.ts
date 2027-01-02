@@ -319,6 +319,10 @@ export interface ContentListItem {
   reel: boolean
   /** Slides still waiting, being made or being revised. */
   inProgress: number
+  /** Slides whose picture failed, to try again. */
+  failedSlides: string[]
+  /** Its text could not be written. */
+  failedJob: boolean
   instagramEnabled: boolean
   threadsEnabled: boolean
 }
@@ -388,6 +392,8 @@ export async function listContentPosts(userId: string, accountId: string, locale
       reel: Boolean([row.post_videos].flat()[0]),
       inProgress: (pending ? 1 : 0) + unfinished.filter((slide) => slide.status === 'pending' || slide.status === 'generating').length
         + activeEdits(row.slide_edit_jobs),
+      failedSlides: unfinished.filter((slide) => slide.status === 'failed').map((slide) => slide.id),
+      failedJob: job?.status === 'failed',
       instagramEnabled: row.instagram_enabled,
       threadsEnabled: threadsEnabledOf(row.post_threads),
     }

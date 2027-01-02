@@ -36,9 +36,12 @@ export function carryToMimo(scope: string, text: string) {
 /** Call before leaving Buat's start for anywhere else: the topic is there again on the way back. */
 export const leaveTopic = (scope: string, text: string) => put(`${KEYS.topic}:${scope}`, text)
 
+/** Where the topic waits during the Instagram login, which puts the user on another account. */
+export const topicOwner = (scope: string) => scope.split(':')[0]
+
 export const takeForMimo = (scope: string) => take(`${KEYS.mimo}:${scope}`)
 /** The topic as it was when the owner left for Mimo, for when they come back and the page had to start over. */
-export const takeLeftTopic = (scope: string) => take(`${KEYS.topic}:${scope}`)
+export const takeLeftTopic = (scope: string) => take(`${KEYS.topic}:${scope}`) ?? take(`${KEYS.topic}:${topicOwner(scope)}`)
 
 /** Carried text goes after what already waits in the box, once. */
 export function joinCarried(box: string, carried: string): string {

@@ -105,3 +105,6 @@ export interface SlideDesign {
   cover: string | null
   previous: string | null
 }
+
+/** What a slide keeps when the image service turned its picture down: only another instruction helps. */
+export const PICTURE_REFUSED = 'AI tidak bisa membuat gambar ini. Ubah instruksinya, lalu coba lagi.'

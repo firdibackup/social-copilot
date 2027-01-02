@@ -4,7 +4,7 @@ import { intlLocale } from '@/i18n/locale-config'
 
 import { useLocale, useTranslations } from 'next-intl'
 
-import { ArrowLeft, RefreshCw } from 'lucide-react'
+import { ArrowLeft, List, RefreshCw } from 'lucide-react'
 import Link from 'next/link'
 import dynamic from 'next/dynamic'
 import { useRouter, useSearchParams } from 'next/navigation'
@@ -32,7 +32,7 @@ import { isDesignStyle } from '@/lib/design-styles'
 import type { Slot } from '@/lib/format'
 import { ideaRequest } from '@/lib/idea-request'
 import type { Idea } from '@/lib/ideas'
-import { carryToMimo, leaveTopic } from '@/lib/mimo-carry'
+import { carryToMimo, leaveTopic, topicOwner } from '@/lib/mimo-carry'
 import type { ContentJob } from '@/lib/content-jobs'
 import { IMAGE_FORMATS, isImageFormat, type ImageFormat } from '@/lib/image-options'
 import { isEditable } from '@/lib/post-status'
@@ -74,7 +74,7 @@ import { AUTO_TEMPLATE, chosenTemplate, designTint, keepDesign, rememberTemplate
 import { aiTile, DesignButton, DesignDialog, DesignRow, readyExamples } from './design-picker'
 import { useDesignTabs } from './design-tabs'
 import { IdeaChoice } from './idea-choice'
-import { StartBar, StartHead, TopicCard } from './start-screen'
+import { ConnectLine, StartBar, StartHead, TopicCard } from './start-screen'
 import { NEW_CHAT_HREF } from '../mimo/mimo-query'
 import { templateSet, type TemplateSet } from '@/content/templates'
 import { PlatformDialog, type ThreadsLink } from './platform-dialog'
@@ -138,6 +138,10 @@ interface ContentEditorProps {
   products: ProductOption[]
   /** The connected Instagram account, whose posts the Acuan panel can add as references; null without one. */
   ownInstagram: string | null
+  /** No Instagram account behind this brand yet: nothing can be made, which is said before anything is typed. */
+  noInstagram: boolean
+  /** The list of drafts stands beside this page from `lg` up. */
+  listBeside: boolean
   hasLogo: boolean
   /** The brand kit's colours, which Carousely templates take on. */
   brandColors: BrandColor[]
@@ -205,6 +209,8 @@ export function ContentEditor({
   defaultDensity,
   products,
   ownInstagram,
+  noInstagram,
+  listBeside,
   hasLogo,
   brandColors,
   brandName,
@@ -361,6 +367,13 @@ export function ContentEditor({
   },
     job,
   )
+  // Logging in leaves the page and changes the account: what was typed waits under the user alone.
+  const keepTopic = useEffectEvent(() => { if (noInstagram && draft.topic.trim()) leaveTopic(topicOwner(scope), draft.topic.trim()) })
+  useEffect(() => {
+    const keep = () => keepTopic()
+    window.addEventListener('pagehide', keep)
+    return () => window.removeEventListener('pagehide', keep)
+  }, [])
   const read = post ? null : draft.read
   const script = read && 'script' in read ? read : null
   const scriptError = read && 'error' in read ? read.error : null
@@ -904,7 +917,7 @@ export function ContentEditor({
     template: script ? share(templateMax) : t('priceRange', { min: share(aiTemplateCost(AUTO_SLIDES.min, TASK_CREDITS)).replace('%', ''), max: share(templateMax) }),
     cheaper: templateMax < aiCost,
   }
-  const createLabel = trial !== null ? designText('createTrial', { left: trial }) : designText('create', { cost: quota(createShare) })
+  const createLabel = trial !== null ? designText(trial > 0 ? 'createTrial' : 'createTrialEmpty', { left: trial }) : designText('create', { cost: quota(createShare) })
 
   // The steps of a new Instagram post: the topic, its slides to check, and the carousel being made.
   const composing = showAcuan && media.length === 0 && !draft.writing && job?.kind !== 'content'
@@ -1067,7 +1080,7 @@ export function ContentEditor({
     if (list?.checkVisibility()) {
       list.scrollIntoView({ block: 'start' })
       list.focus({ preventScroll: true })
-    } else go(`/buat#${READY_IDEAS_ID}`)
+    } else go(`/buat?daftar=1#${READY_IDEAS_ID}`)
   }
   const back = backTo && (starting || cards) && (
     <Link href={`/mimo?sesi=${backTo}`} className="-ml-2 inline-flex min-h-11 items-center gap-1.5 self-start rounded-full px-2 text-sm font-medium text-ink-muted transition-colors hover:text-ink">
@@ -1128,9 +1141,9 @@ export function ContentEditor({
     <div className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div ref={page} onScroll={noticeScroll} className="min-h-0 flex-1 overflow-y-auto px-4 pt-3 md:px-8">
         <div className="mx-auto flex max-w-[680px] flex-col gap-4 pb-6">
-          <Link href="/buat" className="inline-flex min-h-10 items-center gap-1 self-start text-sm text-ink-muted xl:hidden">
-            <ArrowLeft size={16} aria-hidden="true" />
-             {t('message44')} </Link>
+          <Link href={`/buat?daftar=1${platform === 'threads' ? '&platform=threads' : ''}`} className={`inline-flex min-h-10 items-center gap-1.5 self-start text-sm text-ink-muted ${listBeside ? 'lg:hidden' : 'xl:hidden'}`}>
+            {starting ? <><List size={16} aria-hidden="true" />{startText('drafts')}</> : <><ArrowLeft size={16} aria-hidden="true" />{t('message44')}</>}
+          </Link>
           {notices}
           {notice && !(starting && notice.tone === 'error') && <Notice tone={notice.tone}>{notice.text}</Notice>}
 
@@ -1197,6 +1210,7 @@ export function ContentEditor({
             <div className="flex flex-col gap-4 md:pt-2">
               {back}
               <StartHead checked={checked} />
+              {noInstagram && <ConnectLine />}
               {unreadable && <Notice tone="warning">{jobError(job.error)}</Notice>}
               <TopicCard
                 text={draft.topic}

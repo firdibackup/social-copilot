@@ -6,10 +6,10 @@ import type { Locale } from '@/i18n/locale-config'
 import idMessages from '@/../messages/id/editor.json'
 import enMessages from '@/../messages/en/editor.json'
 
-import { Lightbulb, LoaderCircle, Plus } from 'lucide-react'
+import { AlertTriangle, Lightbulb, LoaderCircle, Plus, RefreshCw } from 'lucide-react'
 import Link from 'next/link'
 import { useSearchParams } from 'next/navigation'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { useEffect, useRef, useState, useTransition, type ReactNode } from 'react'
 import { useQueryClient } from '@tanstack/react-query'
 import { detailQuery } from './editor-query'
 import { useEditorScope } from './editor-provider'
@@ -18,6 +18,7 @@ import { formatShortDate, formatTime } from '@/lib/format'
 import type { Idea } from '@/lib/ideas'
 import type { ContentListItem } from '@/lib/posts'
 import { pillarOf, type ContentStrategy } from '@/lib/strategy-options'
+import { retrySlidesAction } from './content-actions'
 import { DeleteIdeaButton, FindIdeasButton, OpenIdeaButton } from './idea-buttons'
 import { ContentQueuePoll } from './content-queue-poll'
 import { Thumbnail } from './thumbnail'
@@ -75,7 +76,7 @@ export function ContentList({ posts, ideas, strategy }: ContentListProps) {
   const shown = posts.filter((post) => !hiddenPosts.has(post.id) && (threads ? post.threadsEnabled : post.instagramEnabled))
   const shownIdeas = ideas.filter((idea) => !hiddenIdeas.has(idea.id))
   return (
-    <aside data-tour="daftar-konten" aria-label={t('message3')} className={`${editing ? 'hidden xl:flex' : 'flex'} min-h-0 w-full shrink-0 flex-col lg:w-[320px] lg:border-r lg:border-hairline`}>
+    <aside data-tour="daftar-konten" aria-label={t('message3')} className={`${editing ? 'hidden xl:flex' : params.get('daftar') ? 'flex' : 'hidden lg:flex'} min-h-0 w-full shrink-0 flex-col lg:w-[320px] lg:border-r lg:border-hairline`}>
       <ContentQueuePoll posts={posts} />
       <div className="px-4 pt-3 pb-2">
         {/* data-tour: the Cari ide tour's "write your own topic" step on a phone, where this list hides the composer. */}
@@ -99,7 +100,7 @@ export function ContentList({ posts, ideas, strategy }: ContentListProps) {
           ) : (
             <ul>
               {shown.map((post) => (
-                <li key={post.id}>
+                <li key={post.id} className="relative">
                   <Link
                     href={`/buat?id=${post.id}${tab}`}
                     onMouseEnter={() => prefetch(post.id)}
@@ -116,9 +117,14 @@ export function ContentList({ posts, ideas, strategy }: ContentListProps) {
                     )}
                     <span className="min-w-0">
                       <span className="line-clamp-2 text-[14px] leading-snug font-semibold text-ink">{post.label}</span>
-                      <span className="mt-0.5 block text-xs text-ink-muted">{meta(post, statusText(post.status), locale)}</span>
+                      {post.failedSlides.length > 0 && post.inProgress === 0 ? (
+                        <span className="mt-0.5 flex items-center gap-1 pr-24 text-xs font-medium text-red-700">
+                          <AlertTriangle size={13} className="shrink-0" aria-hidden="true" />{t('failed', { count: post.failedSlides.length })}
+                        </span>
+                      ) : <span className={`mt-0.5 block text-xs ${post.failedJob ? 'font-medium text-red-700' : 'text-ink-muted'}`}>{meta(post, statusText(post.status), locale)}</span>}
                     </span>
                   </Link>
+                  {post.failedSlides.length > 0 && post.inProgress === 0 && <RetrySlidesButton ids={post.failedSlides} label={post.label} />}
                 </li>
               ))}
             </ul>
@@ -168,6 +174,27 @@ export function ContentList({ posts, ideas, strategy }: ContentListProps) {
         </ListSection>
       </div>
     </aside>
+  )
+}
+
+/** Puts a draft's failed pictures back in the queue; it costs nothing. */
+function RetrySlidesButton({ ids, label }: { ids: string[]; label: string }) {
+  const t = useTranslations('editor.contentList')
+  const [busy, start] = useTransition()
+  const [error, setError] = useState<string | null>(null)
+  return (
+    <>
+      <button
+        type="button"
+        disabled={busy}
+        aria-label={`${t('retry')}: ${label}`}
+        onClick={() => start(async () => setError(await retrySlidesAction(ids).catch(() => t('retryFailed'))))}
+        className="absolute right-0 bottom-1 inline-flex min-h-9 items-center gap-1 rounded-full border border-hairline bg-white px-3 text-xs font-semibold text-ink transition-colors hover:bg-zinc-100 disabled:opacity-60"
+      >
+        <RefreshCw size={13} className={busy ? 'animate-spin motion-reduce:animate-none' : ''} aria-hidden="true" />{t('retry')}
+      </button>
+      {error && <p role="alert" className="pb-2 text-xs text-red-700">{error}</p>}
+    </>
   )
 }
 
